@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "indexes": [
+    {
+      "name": "products",
+      "table": "public.products",
+      "key": "id",
+      "search": { "name": 5, "description": 1 },
+      "highlight": ["name", "description"],
+      "filter": ["brand", "price"],
+      "facet": ["brand"],
+      "sort": ["price"],
+      "return": ["id", "name", "description", "brand", "price", "image_url"],
+      "where": { "published": true },
+      "roles": ["anon", "authenticated"],
+      "typos": "auto",
+      "prefix": true
+    }
+  ]
+}
