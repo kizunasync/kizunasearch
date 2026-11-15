@@ -1,0 +1,16 @@
+[package]
+name = "kizunasearch-core"
+description = "Validate KizunaSearch planner fields, projection, and diffs."
+edition.workspace = true
+publish.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+unused_must_use = "deny"
