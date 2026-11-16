@@ -1,0 +1,17 @@
+[package]
+name = "kizunasearch-wasm"
+description = "Byte-buffer WebAssembly bridge for KizunaSearch planner validation."
+edition.workspace = true
+publish.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+kizunasearch-core = { path = "../kizunasearch-core" }
+
+[lints.rust]
+missing_docs = "deny"
+unused_must_use = "deny"
