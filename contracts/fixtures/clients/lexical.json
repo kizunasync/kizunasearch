@@ -1,0 +1,1 @@
+{"rpc":"kizunasearch_products","args":{"q":"café","search_field":"name"},"hits":[{"id":"9223372036854775807","fields":{"name":"🎵 café"},"positions":{"name":[[2,4]]},"score":2}]}
