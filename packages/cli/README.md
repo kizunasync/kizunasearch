@@ -1,0 +1,55 @@
+# KizunaSearch
+
+Add search to an existing Supabase table. The CLI prepares SQL for you to review. Your app calls a Postgres function with its current Supabase client.
+
+```sh
+npx kizunasearch
+npx kizunasearch plan --table products --key id --search name --return name,brand --out search.sql
+```
+
+Choose one of these commands. The bare command starts the control panel. Use `plan` to generate SQL from a script. Omit `--out` to print the SQL. Add `--json` to get the configuration, SQL and client example in one response.
+
+To select columns in your browser, run `npx kizunasearch studio`. If the project is already connected in your terminal, [pair Studio](https://search.kizunasync.com/setup/connections#pair-studio-with-your-terminal) with `npx kizunasearch studio --remote="$PROJECT_REF"`. Pairing starts a read-only session by default.
+
+To index other types, pass a list such as `--search 'name,price:float8,tags:text[]'`. You can also save a configuration in [Studio](https://search.kizunasync.com/studio) and run `npx kizunasearch plan --config kizunasearch.json`.
+
+## Query your table
+
+Use the Supabase client that holds the current user’s session. In a new Vite app, set the two public values in `.env.local` and initialize the client once.
+
+```sh
+pnpm add kizunasearch
+```
+
+```js
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)
+```
+
+The SDK in `0.1.1-alpha.1` and direct Supabase calls use the same search function. If you have the CLI-only `0.1.0-alpha-1` release, call the function with Supabase directly.
+
+```js
+const { data, error } = await supabase.rpc('kizunasearch_products', {
+  q: 'headphones',
+})
+
+if (error) throw error
+console.log(data)
+```
+
+With the SDK, pass your existing Supabase client to `withSearch`.
+
+```js
+import { withSearch } from 'kizunasearch'
+
+const products = withSearch(supabase).from('products')
+const hits = await products.search('headphones')
+```
+
+To print a client example for a particular platform, add `--platform expo` to the plan command with `--out` or `--json`. Run `npx kizunasearch docs read examples/platforms` for the complete examples.
+
+The CLI prints SQL by default. A managed connection can apply a change after you confirm the project. Review the table, returned columns, roles, existing policies and index build cost before running SQL. See the [setup guide](https://search.kizunasync.com/guide) and [CLI reference](https://search.kizunasync.com/reference/cli).
