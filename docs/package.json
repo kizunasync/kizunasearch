@@ -1,0 +1,23 @@
+{
+  "name": "kizunasearch-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview:local": "node scripts/preview.mjs",
+    "build:studio": "node scripts/local-studio.mjs",
+    "prepare:skill": "node scripts/prepare.mjs --write-skill",
+    "prepare:example": "node scripts/prepare.mjs",
+    "dev": "node scripts/highlight.mjs && vitepress dev .",
+    "build": "node scripts/highlight.mjs && vitepress build . && node scripts/export.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check:site": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@lucide/vue": "1.89.0",
+    "shiki": "4.6.1",
+    "vitepress": "2.0.0-alpha.21",
+    "vue": "3.5.47"
+  }
+}
