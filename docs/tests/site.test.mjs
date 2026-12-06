@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { fromCatalog } from '../generated/planner.mjs'
+import { columnHelp } from '../.vitepress/theme/column-help.mjs'
+import { readSchema } from '../.vitepress/theme/schema-input.mjs'
+import {
+  analyticsAllowed, isolatePrivatePages, publicPage, readChoice, saveChoice, syncAnalytics,
+} from '../.vitepress/theme/analytics.mjs'
+import { origin, pages } from '../navigation.mjs'
+
+test('Studio accepts the tables cell, a raw editor export and JSON-encoded cells', () => {
+  const tables = [{
+    name: 'invoices', key: 'id', rls: true,
+    columns: [{ name: 'id', type: 'uuid' }, { name: 'amount', type: 'numeric(14,2)' }],
+  }]
+  for (const value of [tables, { tables }, [{ tables }], [{ tables: JSON.stringify(tables) }], JSON.stringify(tables)]) {
+    const data = readSchema(JSON.stringify(value), fromCatalog)
+    assert.equal(data.error, '')
+    assert.equal(data.tables.length, 1)
+    assert.equal(data.columns, 2)
+    assert.equal(data.tables[0].columns[1].type, 'numeric(14,2)')
+  }
+})
+
+test('Studio explains each import failure without echoing the supplied input', () => {
+  for (const [input, message] of [
+    [' ', /^$/], ['-- Read metadata\nselect 1', /SQL/], ['with c as (', /SQL/],
+    ['sb_example', /key/], ['postgresql://example', /URL/], ['https://example.com', /URL/],
+    ['[]', /no public tables/], ['[{', /incomplete/], ['{"tables":[{}]}', /column types/],
+  ]) {
+    const result = readSchema(input, fromCatalog)
+    assert.deepEqual(result.tables, [])
+    assert.match(result.error, message)
+    if (input.length > 4) assert(!result.error.includes(input))
+  }
+})
+
+test('display-only fields get a useful alternative for their storage type', () => {
+  for (const [type, message] of [
+    ['date', /timestamp/], ['extensions.vector(384)', /Embedding/], ['json', /generated/],
+    ['geography(Point,4326)', /Location/], ['geometry', /WGS 84/], ['money', /numeric/],
+    ['bytea', /file name/], ['char(4)', /text/], ['uuid[]', /uuid/], ['custom', /immutable/],
+  ]) assert.match(columnHelp(type), message)
+})
+
+function browser(path = '/') {
+  const tags = new Map()
+  const preferences = new Map()
+  const navigation = []
+  return {
+    tags, preferences, navigation, navigator: {},
+    localStorage: {
+      getItem: key => preferences.get(key) ?? null,
+      setItem: (key, value) => preferences.set(key, value),
+    },
+    location: Object.assign(new URL(path, origin), {
+      assign: href => navigation.push(href),
+      reload: () => navigation.push('reload'),
+    }),
+    document: {
+      getElementById: id => tags.get(id),
+      createElement: name => ({ name }),
+      head: { appendChild: tag => tags.set(tag.id, tag) },
+      cookie: '',
+    },
+  }
+}
+
+test('only public production pages without query state can load analytics', () => {
+  for (const { slug } of pages) {
+    const path = '/' + (slug === 'index' ? '' : slug)
+    const expected = slug !== 'studio' && !path.startsWith('/examples/')
+    assert.equal(publicPage(new URL(path, origin)), expected, path)
+  }
+  assert(publicPage(new URL('/privacy#optional-analytics', origin)))
+  for (const path of ['/studio', '/demos/cmdk', '/api/search', '/?q=product', '/#access_token=example',
+    'http://127.0.0.1:64420/', 'https://preview.example.org/', '/missing']) {
+    const b = browser(path)
+    assert(saveChoice(b, true))
+    syncAnalytics(b)
+    assert.equal(b.tags.size, 0)
+    assert.equal(b.dataLayer, undefined)
+  }
+})
+
+test('GTM needs opt-in, initializes once and is disabled on withdrawal', () => {
+  const b = browser('/intro')
+  assert.equal(readChoice(b), null)
+  syncAnalytics(b)
+  assert.equal(b.tags.size, 0)
+  assert(saveChoice(b, false))
+  syncAnalytics(b)
+  assert.equal(b.tags.size, 0)
+  assert(saveChoice(b, true))
+  syncAnalytics(b)
+  syncAnalytics(b)
+  assert.equal(b.tags.size, 1)
+  assert.equal(b.tags.get('ks-analytics').src, 'https://www.googletagmanager.com/gtm.js?id=GTM-W2QCD4RM')
+  assert.equal(b.dataLayer.length, 3)
+  assert.equal(b.dataLayer[0][2].ad_storage, 'denied')
+  assert.equal(b.dataLayer[0][2].analytics_storage, 'granted')
+  assert.equal(b.dataLayer[1][1].cookie_domain, 'none')
+  assert.equal(b.dataLayer[2].event, 'gtm.js')
+  const router = {}
+  isolatePrivatePages(router, b)
+  assert.equal(router.onBeforeRouteChange('/guide'), undefined)
+  assert.equal(router.onBeforeRouteChange('/studio'), false)
+  assert.equal(router.onBeforePageLoad('/examples/places'), false)
+  assert.deepEqual(b.navigation, [origin + '/studio', origin + '/examples/places'])
+  b.document.cookie = 'ks_ga_TS25NJHNXS=test'
+  assert(saveChoice(b, false))
+  syncAnalytics(b)
+  assert.equal(b.dataLayer.at(-1)[2].analytics_storage, 'denied')
+  assert.match(b.document.cookie, /Max-Age=0/)
+  assert.equal(b.navigation.at(-1), 'reload')
+})
+
+test('analytics stays off for browser privacy signals, expired choices and blocked storage', () => {
+  for (const settings of [{globalPrivacyControl: true}, {doNotTrack: '1'}]) {
+    const b = browser()
+    b.navigator = settings
+    saveChoice(b, true)
+    assert(!analyticsAllowed(b))
+    syncAnalytics(b)
+    assert.equal(b.tags.size, 0)
+  }
+  const b = browser()
+  saveChoice(b, true)
+  const [key] = b.preferences.keys()
+  for (const value of ['not json', '{}', JSON.stringify({ accepted: true, until: 1 })]) {
+    b.preferences.set(key, value)
+    assert.equal(readChoice(b), null)
+  }
+  Object.defineProperty(b, 'localStorage', { get() { throw Error('unavailable') } })
+  Object.defineProperty(b.document, 'cookie', { get() { throw Error('unavailable') } })
+  assert.equal(saveChoice(b, true), false)
+  syncAnalytics(b)
+  assert.equal(b.tags.size, 0)
+})
