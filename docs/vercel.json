@@ -1,0 +1,106 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "npm run build",
+  "outputDirectory": ".vitepress/dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).md",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/roadmap/overview",
+      "destination": "/getting-started/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/overview.md",
+      "destination": "/getting-started/how-it-works.md",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/studio",
+      "destination": "/setup/connections",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/studio.md",
+      "destination": "/setup/connections.md",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/automation",
+      "destination": "/agents/mcp",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/automation.md",
+      "destination": "/agents/mcp.md",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/clients",
+      "destination": "/clients/overview",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/clients.md",
+      "destination": "/clients/overview.md",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/geo",
+      "destination": "/search/geo",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/geo.md",
+      "destination": "/search/geo.md",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/hybrid",
+      "destination": "/search/hybrid",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap/hybrid.md",
+      "destination": "/search/hybrid.md",
+      "permanent": true
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { createHash } from 'node:crypto'
+import { origin as deployed, pages } from '../navigation.mjs'
+import { defaultPlace } from '../shared/places.mjs'
+
+const local = process.argv.includes('--local')
+const origin = local ? 'http://127.0.0.1:64420' : deployed
+
+async function read(path, options, expected = 200) {
+  const response = await fetch(origin + path, { signal: AbortSignal.timeout(15000), ...options })
+  assert.equal(response.status, expected, path + ' returned ' + response.status)
+  return response
+}
+// The production alias can briefly serve the previous release while Vercel routes the new deployment.
+if (!local && process.env.RUNNER_TEMP) {
+  const expected = readFileSync(process.env.RUNNER_TEMP + '/site/.vitepress/dist/docs/index.json', 'utf8')
+  const deadline = Date.now() + 120000
+  for (;;) {
+    try {
+      const actual = await read('/docs/index.json', { cache: 'no-store' })
+      if (await actual.text() === expected) break
+    } catch (error) {
+      if (Date.now() >= deadline) throw error
+    }
+    if (Date.now() >= deadline) throw Error('Production does not match this build')
+    await wait(3000)
+  }
+}
+const homepage = await (await read('/')).text()
+assert(homepage.includes('Use KizunaSync for free'))
+const index = await (await read('/docs/index.json')).json()
+assert.deepEqual(index.pages.map(page => page.id), pages.map(page => page.slug))
+if (local) {
+  const files = new Set()
+  for (const entry of index.pages) {
+    const path = new URL(entry.url).pathname
+    const page = await read(path)
+    const html = await page.text()
+    assert.match(html, /<title>[^<]+<\/title>/)
+    assert.match(html, /<meta name="description" content="[^"]+"/)
+    for (const section of entry.sections) {
+      const fragment = new URL(section.url).hash.slice(1)
+      assert(html.includes('id="' + fragment + '"'), section.url)
+    }
+    for (const [,asset] of html.matchAll(/(?:src|href)="(\/assets\/[^"#]+)"/g)) files.add(asset)
+    const raw = await read(new URL(entry.source).pathname)
+    assert.match(raw.headers.get('content-type'), /^text\/markdown/)
+    assert.equal(createHash('sha256').update(await raw.text()).digest('hex'),entry.sha256,entry.id)
+  }
+  const chunks = new URL('../.vitepress/dist/assets/chunks/', import.meta.url)
+  for (const name of readdirSync(chunks)) {
+    if (name.endsWith('.js')) files.add('/assets/chunks/' + name)
+  }
+  assert([...files].some(path => path.includes('@localSearchIndex')), 'Missing documentation search index')
+  for (const path of files) {
+    const asset = await read(path)
+    if (path.endsWith('.js')) assert.match(asset.headers.get('content-type'), /javascript/, path)
+    assert((await asset.arrayBuffer()).byteLength > 0, path)
+  }
+  console.log('Verified ' + index.pages.length + ' page pairs and ' + files.size + ' assets')
+}
+const doc = await read('/search/highlights.md')
+assert.match(doc.headers.get('content-type'), /^text\/markdown/)
+const hash = createHash('sha256').update(await doc.text()).digest('hex')
+assert.equal(hash, index.pages.find(page => page.id === 'search/highlights').sha256)
+assert.equal(index.version, '0.1.1-alpha.1')
+assert(homepage.includes('npx kizunasearch'))
+assert((await (await read('/studio')).text()).includes('Connect to Supabase'))
+assert((await (await read('/reference/types.md')).text()).includes('timestamptz'))
+await read('/intro')
+const palette = await (await read('/demos/cmdk')).text()
+assert.match(palette, /\/demos\/cmdk\.js/)
+const react = await (await read('/clients/react.md')).text()
+assert.match(react, /pnpm add kizunasearch/)
+assert.match(react, /createClient\(url, key\)/)
+assert.doesNotMatch(react, /\bvendor\/|\.tgz\b|file:\.{1,2}\//)
+await read('/downloads/kizunasearch-' + index.version + '.tgz', {}, 404)
+const retired = await read('/roadmap/overview', { redirect: 'manual' }, 308)
+assert.equal(new URL(retired.headers.get('location'), origin).pathname, '/getting-started/how-it-works')
+await read('/llms.txt')
+const [skill] = (await (await read('/.well-known/agent-skills/index.json')).json()).skills
+assert.equal(skill.name, 'kizunasearch')
+assert.equal(skill.url, '/downloads/kizunasearch-skill.zip')
+const archive = new Uint8Array(await (await read(skill.url)).arrayBuffer())
+assert.equal('sha256:' + createHash('sha256').update(archive).digest('hex'), skill.digest)
+assert.match(await (await read('/.well-known/skills/kizunasearch/SKILL.md')).text(), /^name: kizunasearch$/m)
+await read('/PLAN.md', {}, 404)
+await read('/kizunasearch/queue.json', {}, 404)
+async function post(route, input, expected = 200) {
+  const response = await read('/api/' + route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  }, expected)
+  return response.json()
+}
+const query = (q, brand = '', fuzzy = true) => post('search', { q, brand, fuzzy })
+for (const term of ['head phones', 'headpphones', 'heapones']) {
+  const { hits } = await query(term)
+  assert.deepEqual(hits.map(hit => hit.id), [1, 2, 3, 8])
+  for (const hit of hits) {
+    const marked = hit.name_ranges.map(([a,b]) => hit.name.slice(a,b)).join('')
+    assert.equal(marked, term === 'heapones' ? 'Heapones' : 'Headphones')
+  }
+}
+for (const [q, parts] of [['wir less', ['Wir','less']], ['wir phones', ['Wir','phones']], ['wirehdpones', ['Wire','H','dp','ones']]]) {
+  const hit = (await query(q)).hits[0]
+  assert.deepEqual(hit.name_ranges.map(([a,b]) => hit.name.slice(a,b)), parts)
+}
+const compact = await query('wispeker')
+assert.deepEqual(compact.hits.map(hit => hit.id), [4])
+assert.deepEqual(compact.hits[0].name_ranges, [[0, 2], [9, 12], [13, 16]])
+assert.equal((await query('heapones', 'Audio')).total, 2)
+assert.equal((await query('heapones', '', false)).total, 0)
+assert.equal((await query('prototype')).total, 0)
+assert.equal((await query('')).total, 128)
+for (const term of ['turntble','vinyl','drum','cassette','guitar','piano']) {
+  assert.ok((await query(term)).total, term)
+}
+const { source, page: first } = await post('catalog', { q: '' })
+assert.ok(['sample', 'postgres'].includes(source))
+assert.equal(first.total, 128)
+assert.equal(first.hits.length, 5)
+assert.equal(first.facets.brand.values.reduce((total, entry) => total + entry.count, 0), 128)
+assert.ok(first.next_cursor)
+const second = await post('catalog', { q: '', cursor: first.next_cursor })
+assert.equal(second.source, source)
+assert.equal(new Set([...first.hits, ...second.page.hits].map(hit => hit.id)).size, 10)
+const matched = await post('catalog', { q: 'wispeker' })
+assert.deepEqual(matched.page.hits[0].positions.name, [[0, 2], [9, 3], [13, 3]])
+assert.equal((await post('catalog', { q: 'headpones', fuzzy: false })).page.total, 0)
+assert.equal((await post('catalog', { q: 'prototype' })).page.total, 0)
+await post('catalog', { q: '', price: -1 }, 400)
+const nearby = await post('places', defaultPlace)
+assert.equal(nearby.mode, 'semantic')
+assert.equal(nearby.hits[0].fields.title, 'Jazz club open until midnight')
+const close = await post('places', { ...defaultPlace, radius: 500 })
+assert.equal(close.hits.length, 2)
+assert(close.hits.every(hit => hit.distance_m >= 0 && hit.distance_m <= 500))
+const keyword = await post('places', { ...defaultPlace, mode: 'lexical', query: 'jazz' })
+assert.equal(keyword.mode, 'lexical')
+assert.equal(keyword.hits.length, 1)
+await post('places', { ...defaultPlace, radius: 0 }, 400)
+console.log('Verified guides, examples, catalog (' + source + ') and map (' + nearby.source + ') on ' + origin)
