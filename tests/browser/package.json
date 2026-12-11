@@ -1,0 +1,20 @@
+{
+  "name": "kizunasearch-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node site.mjs",
+    "test:apps": "node apps.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@vue/compiler-sfc": "3.5.47",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native-web": "0.21.4",
+    "svelte": "5.60.2",
+    "vue": "3.5.47"
+  }
+}
