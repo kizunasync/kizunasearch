@@ -1,0 +1,27 @@
+{
+  "id": "S01",
+  "cases": [
+    {
+      "suite": "javascript",
+      "minimum": 2,
+      "argv": [
+        "node",
+        "--test",
+        "sdks/javascript/client.test.mjs"
+      ]
+    },
+    {
+      "suite": "python",
+      "minimum": 1,
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "sdks/python"
+      ]
+    }
+  ]
+}

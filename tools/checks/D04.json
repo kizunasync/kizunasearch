@@ -1,0 +1,22 @@
+{
+  "id": "D04",
+  "cases": [
+    {
+      "suite": "web",
+      "minimum": 38,
+      "argv": [
+        "node",
+        "scripts/verify.mjs"
+      ]
+    },
+    {
+      "suite": "workflows",
+      "minimum": 7,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/workflows.test.mjs"
+      ]
+    }
+  ]
+}

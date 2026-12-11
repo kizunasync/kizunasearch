@@ -1,0 +1,14 @@
+{
+  "id": "W03",
+  "cases": [
+    {
+      "suite": "matcher",
+      "minimum": 13,
+      "argv": [
+        "node",
+        "--test",
+        "docs/tests/search.test.mjs"
+      ]
+    }
+  ]
+}
