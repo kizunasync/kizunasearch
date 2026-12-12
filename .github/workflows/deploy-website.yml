@@ -1,0 +1,148 @@
+name: deploy-website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-website.yml'
+      - 'docs/.vitepress/**'
+      - 'docs/api/**'
+      - 'docs/navigation.mjs'
+      - 'docs/package*.json'
+      - 'docs/scripts/**'
+      - 'docs/shared/**'
+      - 'docs/site/**'
+      - 'docs/tests/**'
+      - 'docs/vercel.json'
+      - 'examples/**'
+      - 'tests/acceptance/**'
+      - 'tests/browser/**'
+      - 'sdks/javascript/**'
+      - 'packages/cli/**'
+      - 'skills/kizunasearch/**'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'scripts/build-core.mjs'
+      - 'LICENSE'
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-website.yml'
+      - 'docs/**'
+      - 'examples/**'
+      - 'tests/acceptance/**'
+      - 'tests/browser/**'
+      - 'sdks/javascript/**'
+      - 'packages/cli/**'
+      - 'skills/kizunasearch/**'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'scripts/build-core.mjs'
+      - 'LICENSE'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kizunasearch-website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare the public site
+        run: |
+          rustup target add wasm32-unknown-unknown
+          node scripts/build-core.mjs
+          npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
+          npm --prefix docs run prepare:example
+          node docs/scripts/stage.mjs "$RUNNER_TEMP/site"
+      - name: Check catalog behavior and the public documentation
+        run: |
+          cd "$RUNNER_TEMP/site"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          NODE_ENV=production npm run build
+          npm run check:site
+      - name: Verify the CLI and generated migrations against Supabase Postgres
+        run: |
+          npm --prefix packages/cli ci --ignore-scripts --no-fund --no-audit
+          npm --prefix docs ci --ignore-scripts --no-fund --no-audit
+          NODE_ENV=production npm --prefix docs run build:studio
+          cargo test --workspace --locked
+          node --test packages/cli/*.test.mjs sdks/javascript/*.test.mjs tests/conformance/*.test.mjs
+          python3 -B -m unittest discover -s sdks/python
+          node packages/cli/test-postgres.mjs
+      - name: Exercise the packaged client and browser examples
+        run: |
+          export KS_WORK="$(mktemp -d)"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          npm --prefix tests/browser ci --ignore-scripts --no-fund --no-audit
+          node tests/acceptance/setup.mjs javascript
+          node tests/acceptance/run.mjs javascript typescript
+          node tests/browser/apps.mjs
+      - name: Check the downloadable example
+        run: |
+          unzip -q docs/site/public/downloads/kizunasearch-cmdk.zip -d "$RUNNER_TEMP/example"
+          cd "$RUNNER_TEMP/example"
+          npm ci --ignore-scripts --no-audit --no-fund
+          NODE_ENV=production npm run build
+          npm run verify:demo
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: website
+      url: https://search.kizunasync.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare the production build
+        run: |
+          rustup target add wasm32-unknown-unknown
+          node scripts/build-core.mjs
+          npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
+          npm --prefix docs run prepare:example
+          node docs/scripts/stage.mjs "$RUNNER_TEMP/site"
+          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit vercel@68.9.0
+          npm install --prefix "$RUNNER_TEMP/builder" --no-fund --no-audit vercel@59.1.3
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Authenticate for this job
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ secrets.VERCEL_ORG_ID }}
+          audience: https://github.com/kizunasync
+      - name: Build and deploy the public site
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          cd "$RUNNER_TEMP/site"
+          vercel pull --yes --environment=production --project="$VERCEL_PROJECT_ID" --token="$VERCEL_TOKEN"
+          # The JS builder consumes the linked project settings without a team lookup or a token.
+          env -u VERCEL_TOKEN -u VERCEL_PROJECT_ID -u VERCEL_ORG_ID NODE_ENV=production "$RUNNER_TEMP/builder/node_modules/.bin/vercel" build --prod --yes
+          npm run check:site
+          vercel deploy --prebuilt --prod --yes --meta "sourceCommit=$GITHUB_SHA" --token="$VERCEL_TOKEN"
+      - name: Verify the production domain
+        run: node docs/scripts/smoke.mjs
