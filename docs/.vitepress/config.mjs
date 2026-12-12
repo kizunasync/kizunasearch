@@ -1,0 +1,100 @@
+import { defineConfig } from 'vitepress'
+
+import { origin, sidebar } from '../navigation.mjs'
+import { version } from '../generated/release.mjs'
+
+const organization = {
+  '@type': 'Organization', '@id': 'https://smartsquad.io/#organization',
+  name: 'Smart Squad', legalName: 'Smart Squad Srl', url: 'https://smartsquad.io/',
+  email: 'team@smartsquad.io',
+}
+const publisher = { '@id': organization['@id'] }
+const site = {
+  '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/',
+  name: 'KizunaSearch', publisher, inLanguage: 'en',
+}
+const image = origin + '/images/search.jpg'
+const imageDescription = 'KizunaSearch shows matching products and highlights the letters in a misspelled query.'
+
+function describePage(page, url) {
+  const home = page.relativePath === 'index.md'
+  const studio = page.relativePath === 'studio.md'
+  const legal = ['privacy.md', 'terms.md'].includes(page.relativePath)
+  const document = {
+    '@type': home || studio || legal ? 'WebPage' : 'TechArticle',
+    '@id': url + '#page', isPartOf: { '@id': site['@id'] }, name: page.title,
+    headline: page.title, author: publisher, publisher, inLanguage: 'en',
+    url, description: page.description, image,
+  }
+  const graph = [organization, site, document]
+  if (home || studio) {
+    document.mainEntity = { '@id': url + '#application' }
+    graph.push({
+      '@type': 'WebApplication', '@id': document.mainEntity['@id'],
+      name: studio ? 'KizunaSearch Studio' : 'KizunaSearch', url, publisher,
+      image, applicationCategory: 'DeveloperApplication', operatingSystem: 'Web',
+      softwareVersion: version, description: page.description,
+      featureList: ['Typo-tolerant search', 'Match highlighting', 'PostGIS geosearch', 'Vector search'],
+    })
+  }
+  return { '@context': 'https://schema.org', '@graph': graph }
+}
+
+export default defineConfig({
+  lang: 'en-US',
+  title: 'KizunaSearch',
+  description: 'Add typo-tolerant search to your Supabase tables with Studio or the CLI. Review the PGroonga migration and call it from your app.',
+  srcDir: 'site',
+  cleanUrls: true,
+  appearance: false,
+  vue: { template: { compilerOptions: { isCustomElement: tag => tag === 'ks-appearance' } } },
+  themeConfig: {
+    logo: '/mark.svg',
+    sidebar,
+    nav: [
+      { text: 'Playground', link: '/examples/playground' },
+      { text: 'Studio', link: '/studio' },
+      { text: 'Docs', link: '/intro', activeMatch: '^/(intro|guide|getting-started|setup|search|sdk|examples/(?!playground)|recipes|clients)' },
+      { text: 'Reference', link: '/reference/rpc', activeMatch: '^/reference/' },
+      { text: 'For agents', link: '/agents/start', activeMatch: '^/agents/' },
+      { text: 'KizunaSync', link: 'https://kizunasync.com/' }
+    ],
+    outline: { level: [2, 3], label: 'On this page' },
+    search: { provider: 'local', options: { miniSearch: { searchOptions: { fuzzy: 0.22, prefix: true } } } },
+    docFooter: { prev: 'Previous', next: 'Next' }
+  },
+  sitemap: { hostname: origin },
+  head: [
+    ['script', { src: '/assets/appearance.js' }],
+    ['link', { rel: 'stylesheet', href: '/assets/appearance.css' }],
+    ['link', { rel: 'icon', href: '/mark.svg', type: 'image/svg+xml' }],
+    ['link', { rel: 'alternate', href: '/llms.txt', type: 'text/plain', title: 'Agent documentation' }],
+    ['meta', { name: 'theme-color', content: '#CF3F80' }],
+    ['meta', { property: 'og:site_name', content: 'KizunaSearch' }],
+    ['meta', { property: 'og:locale', content: 'en_US' }],
+    ['meta', { name: 'author', content: 'Smart Squad' }]
+  ],
+  transformHead({ pageData }) {
+    if (pageData.isNotFound) return [['meta', { name: 'robots', content: 'noindex, follow' }]]
+    const url = origin + '/' + pageData.relativePath.replace(/(?:index)?\.md$/, '')
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:type', content: ['index.md', 'studio.md', 'privacy.md', 'terms.md'].includes(pageData.relativePath) ? 'website' : 'article' }],
+      ['meta', { property: 'og:image', content: image }],
+      ['meta', { property: 'og:image:alt', content: imageDescription }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+      ['meta', { name: 'twitter:image', content: image }],
+      ['meta', { name: 'twitter:image:alt', content: imageDescription }],
+      ['meta', { name: 'twitter:title', content: pageData.title }],
+      ['meta', { name: 'twitter:description', content: pageData.description }],
+      ['meta', { name: 'robots', content: 'index, follow, max-image-preview:large' }],
+      ['script', { type: 'application/ld+json' }, JSON.stringify(describePage(pageData, url)).replaceAll('<', '\\u003c')],
+      ['meta', { property: 'og:title', content: pageData.title }],
+      ['meta', { property: 'og:description', content: pageData.description || 'A working search example for Supabase projects.' }]
+    ]
+  },
+  vite: { build: { assetsInlineLimit: 0 } }
+})

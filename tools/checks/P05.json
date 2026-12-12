@@ -1,0 +1,34 @@
+{
+  "id": "P05",
+  "cases": [
+    {
+      "suite": "rust",
+      "minimum": 38,
+      "argv": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--locked",
+        "--offline"
+      ]
+    },
+    {
+      "suite": "planner",
+      "minimum": 6,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/planner.test.mjs"
+      ]
+    },
+    {
+      "suite": "runtime",
+      "minimum": 5,
+      "argv": [
+        "node",
+        "--test",
+        "tests/conformance/runtime.test.mjs"
+      ]
+    }
+  ]
+}

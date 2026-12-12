@@ -1,0 +1,10 @@
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const native=require('node:child_process').execFileSync('target/debug/preview-test',{encoding:'utf8'})
+const wasm = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('target/wasm32-unknown-unknown/debug/preview_test.wasm'))).exports
+const addr=wasm.preview_ptr()
+const n=wasm.preview_len()
+const browser=new TextDecoder().decode(new Uint8Array(wasm.memory.buffer,addr,n))
+assert.equal(native,browser)
+assert.deepEqual(native.split('\n'),["CREATE INDEX products_search ON public.products USING pgroonga ((ARRAY[description, name]));","UNKNOWN_COLUMN","INVALID_WEIGHT"])
+console.log(native,"\nNative and Wasm match, 3/3.")

@@ -1,0 +1,364 @@
+import { verifyRefresh } from './test-refresh.mjs'
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { setTimeout as pause } from 'node:timers/promises'
+import { diagnosticSQL } from './checks.mjs'
+import { catalogSQL, fromCatalog, fieldType, plan } from './planner.mjs'
+
+const docker = (args, input) => execFileSync('docker', args, {
+  input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe']
+}).trim()
+const container = docker(['run', '--detach', '--rm', '--tmpfs', '/var/lib/postgresql/data',
+  '-e', 'POSTGRES_PASSWORD=' + randomBytes(32).toString('hex'),
+  '-e', 'POSTGRES_DB=postgres', 'supabase/postgres:17.6.1.136',
+  'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf'])
+const sql = text => docker(['exec', '-i', container, 'psql', '-XqAt', '-U', 'postgres', '-d', 'postgres',
+  '-v', 'ON_ERROR_STOP=1'], text)
+try {
+  for (let i = 0; i < 120; i++) {
+    try {
+      if (docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).includes('accepting connections')) break
+    } catch {}
+    await pause(250)
+  }
+  sql(`create table public.products(id integer primary key, name text, brand varchar, published boolean);
+    alter table public.products enable row level security;
+    create policy visible on public.products for select to authenticated using (published);
+    grant select on public.products to authenticated;
+    insert into public.products values (1,'Wireless Headphones','Audio',true),
+      (2,'Prototype Headphones','Hidden',false), (3,'Travel Speaker','Radio',true);`)
+  const schema = fromCatalog(JSON.parse(sql(catalogSQL)))
+  const table = schema.find(t => t.name === 'products')
+  assert.equal(table.key, 'id')
+  assert.equal(table.rls, true)
+  const result = plan({ table: table.name, key: table.key, search: ['name', 'brand'], types: { name: 'text', brand: 'varchar' } })
+  sql(result.sql)
+  const query = word => JSON.parse(sql(`set role authenticated;
+    select coalesce(json_agg(h),'[]') from public.kizunasearch_products('${word}') h;`))
+  assert.equal(sql("select has_function_privilege('anon','public.kizunasearch_products(text,text,text)','EXECUTE')"), 'f')
+  assert.deepEqual(query('prototype'), [])
+  assert.deepEqual(query(''), [])
+  assert.deepEqual(query('x'.repeat(81)), [])
+  assert.deepEqual(query('headpones').map(h => h.id), ['1'])
+  assert.deepEqual(query('radio').map(h => h.id), ['3'])
+  const hit = query('headphones')[0]
+  assert.deepEqual(hit.fields, { name: 'Wireless Headphones', brand: 'Audio' })
+  assert.deepEqual(hit.positions.name, [[9, 10]])
+  console.log('Verified schema discovery, two search fields, grants, RLS, query limits, typo and literal positions.')
+  const uid = sql('select gen_random_uuid()')
+  const columns = [
+    ['text', 'Falcon', 'falcon'],
+    ['varchar', 'Juniper', 'juniper'],
+    ['text[]', '{Violet lake,Stone}', 'violet'],
+    ['varchar[]', '{Fruit,Audio}', 'Audio'],
+    ['jsonb', '{"label":"Emerald"}', 'emerald'],
+    ['int4[]', '{20,21}', '{20,21}'],
+    ['uuid', uid, uid],
+    ['bool', 'true', 'true'],
+    ['int2', '17', '17', '16'],
+    ['int4', '200000', '200000', '199999'],
+    ['int8', '9007199254740993', '9007199254740993', '9007199254740992'],
+    ['float4', '1.25', '1.25', '1.0'],
+    ['float8', '-0.125', '-0.125', '-1'],
+    ['timestamp', '2025-01-02 00:00:00', '2025-01-02', '2025-01-01'],
+    ['timestamptz', '2025-01-03T00:00:00Z', '2025-01-03T01:00:00+01', '2025-01-01T00:00:00Z']
+  ]
+  const indexed = sql(`select distinct opcintype::regtype::text from pg_opclass
+    join pg_am on pg_am.oid=opcmethod where amname='pgroonga'`).split('\n')
+  assert.deepEqual(indexed.map(t => fieldType(t)?.type).sort(), columns.map(c => c[0]).sort())
+  const names = columns.map((_, i) => 'c' + i)
+  sql(`create table public.typed_sample (id int primary key, ${columns.map(([type], i) => names[i] + ' ' + type)});
+    alter table public.typed_sample enable row level security;
+    create policy visible on public.typed_sample for select to authenticated using (id = 1);
+    grant select on public.typed_sample to authenticated, anon;
+    insert into public.typed_sample values (1,${columns.map(([, value]) => "'" + value + "'")});
+    insert into public.typed_sample select 2, ${names.join(',')} from public.typed_sample where id = 1;`)
+  const typed = fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'typed_sample')
+  const all = plan({ table: typed.name, key: typed.key, search: names, roles: ['authenticated', 'anon'],
+    types: Object.fromEntries(typed.columns.map(c => [c.name, c.type])) })
+  assert.deepEqual(plan(all.config), all)
+  sql(all.sql)
+  const run = (term, field, op = 'match', role = 'authenticated') => sql(`set role ${role};
+    select id from public.kizunasearch_typed_sample('${term}', ${field ? "'" + field + "'" : 'null'}, '${op}');`)
+  for (const [i, [type, , term, lower]] of columns.entries()) {
+    assert.equal(run(term, names[i]), '1', type)
+    assert.equal(run(term), '1', type + ' in a mixed search')
+    assert.equal(run('unrelated', names[i]), '', type + ' rejects unrelated input')
+    if (lower) {
+      assert.equal(run(lower, names[i], 'gt'), '1', type + ' range')
+      assert.equal(run(lower, names[i], 'lte'), '', type + ' upper bound')
+    }
+  }
+  assert.equal(run('{"label":"Emerald"}', 'c4'), '1')
+  assert.equal(run('fruit', 'c3'), '')
+  assert.equal(run('1', 'c7'), '')
+  assert.equal(run('t', 'c7'), '')
+  assert.equal(run('TRUE', 'c7'), '1')
+  assert.equal(run('17', null, 'gte'), '')
+  assert.equal(run('17', 'c8', 'match', 'anon'), '')
+  assert.equal(sql("select has_function_privilege('anon','public.kizunasearch_typed_sample(text,text,text)','EXECUTE')"), 't')
+  console.log('Verified all ' + indexed.length + ' PGroonga types, ranges, mixed queries, config round trips and anonymous RLS.')
+
+  sql(`create table public.invoices (id int primary key, title text, amount numeric(22,2), visible boolean);
+    alter table public.invoices enable row level security;
+    create policy visible on public.invoices for select to authenticated using (visible);
+    grant select on public.invoices to authenticated;
+    insert into public.invoices values
+      (1,'First',9007199254740993.01,true), (2,'Second',9007199254740993.02,true),
+      (3,'Private',9007199254740993.01,false), (4,'Refund',-0.01,true),
+      (5,'Unpaid',null,true), (6,'Small',9.00,true), (7,'Medium',11.00,true);`)
+  const invoiceTable = fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'invoices')
+  const decimal = plan({ table: 'invoices', key: 'id', search: ['amount'],
+    types: { amount: invoiceTable.columns.find(c => c.name === 'amount').type } })
+  sql(decimal.sql)
+  const exact = '9007199254740993.01'
+  const invoice = (term, op = 'match') => JSON.parse(sql(`set role authenticated;
+    select coalesce(json_agg(h order by id),'[]') from public.kizunasearch_invoices('${term}','amount','${op}') h;`))
+  assert.deepEqual(invoice(exact).map(h => h.id), ['1'])
+  assert.deepEqual(invoice(exact)[0].fields, { amount: exact })
+  assert.deepEqual(invoice(exact, 'gt').map(h => h.id), ['2'])
+  assert.deepEqual(invoice('0', 'lt').map(h => h.id), ['4'])
+  assert.deepEqual(invoice('invalid'), [])
+  assert.equal(sql(`select amname from pg_class join pg_am on relam=pg_am.oid where relname='ss_invoices_1'`), 'btree')
+  const mixed = plan({ ...decimal.config, search: ['title', 'amount'], types: { amount: 'decimal' }, filters: true },
+    'edit', decimal.config)
+  sql(mixed.sql)
+  const audit = JSON.parse(sql(diagnosticSQL(mixed.config)))
+  assert.deepEqual(audit.filter(c => !c.ok), [])
+  assert.equal(sql("set role authenticated; select id from kizunasearch_invoices('Refund')"), '4')
+  assert.deepEqual(invoice(exact).map(h => h.id), ['1'])
+  const invoices = (options = {}, settings = {}) => JSON.parse(sql(`set role authenticated;
+    select kizunasearch_invoices_page('', options=>'${JSON.stringify({ mode: 'browse', ...options })}',
+      page=>'${JSON.stringify({ sort_by: 'amount', ...settings })}');`))
+  const sorted = invoices({}, { facets: ['amount'] })
+  assert.deepEqual(sorted.hits.map(h => h.fields.amount), ['-0.01', '9.00', '11.00', exact, '9007199254740993.02', null])
+  assert.ok(sorted.facets.amount.values.some(bucket => bucket.value === exact && bucket.count === 1))
+  assert.equal(invoices({ filters: { amount: exact } }).hits[0].id, '1')
+  assert.equal(invoices({ filters: { amount: 9 } }).total, 1)
+  assert.equal(invoices({ filters: { amount: 'oops' } }).total, 0)
+  assert.equal(invoices({ ranges: { amount: { gte: 'oops' } } }).total, 0)
+  assert.equal(invoices({ ranges: { amount: { gte: exact, lte: exact } } }).total, 1)
+  const first = invoices({ ranges: { amount: { gte: exact } } }, { limit: 1 })
+  assert.equal(first.hits[0].fields.amount, exact)
+  const second = invoices({ ranges: { amount: { gte: exact } } }, { limit: 1, cursor: first.next_cursor })
+  assert.equal(second.hits[0].id, '2')
+  sql(plan(mixed.config, 'delete').sql)
+  assert.equal(sql("select to_regclass('public.ss_invoices_2') is null"), 't')
+  console.log('Verified exact decimals, guarded B-tree edits, diagnostics, RLS, sorting, facets, ranges and pagination.')
+  const page = (q, options = {}, request = {}) => JSON.parse(sql(`set role authenticated;
+    select public.kizunasearch_products_page('${q}',options=>'${JSON.stringify(options)}',page=>'${JSON.stringify(request)}');`))
+  sql(`insert into public.products
+    select n,'Acoustic guitar '||n,case when n%2=0 then 'Audio' else 'Strings' end,n<>29
+    from generate_series(5,29) as n;`)
+  const initial = page('acoustic', {}, {limit:12,facets:['brand']})
+  assert.equal(initial.total,24)
+  assert.equal(initial.hits.length,12)
+  assert.equal(initial.facets.brand.values.length,2)
+  assert.equal(initial.count_scope,'matches')
+  const next = page('acoustic', {}, {limit:12,facets:['brand'],cursor:initial.next_cursor})
+  assert.equal(new Set([...initial.hits,...next.hits].map(h=>h.id)).size,24)
+  assert.equal(next.next_cursor,null)
+  assert.equal(page('acoustic',{filters:{brand:'Audio'}}).total,12)
+  assert.equal(page('acoustic',{},{group_by:'brand',sort_by:'name'}).groups,2)
+  const installed = () => fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'products').installed
+  assert.deepEqual(installed(),result.config)
+  const fragments = plan({...result.config,fragments:true},'edit',installed())
+  sql(fragments.sql)
+  sql("insert into public.products values (30,'Wireless Speaker','Test',true)")
+  const examples = [
+    ['headpones','1',['Headp','ones']], ['head phones','1',['Head','phones']], ['headpphones','1',['Headphones']],
+    ['heapones','1',['Hea','p','ones']], ['hdpones','1',['H','dp','ones']], ['wire hdpones','1',['Wire','H','dp','ones']],
+    ['wirehdpones','1',['Wire','H','dp','ones']], ['wir less','1',['Wir','less']], ['wir phones','1',['Wir','phones']],
+    ['wispeker','30',['Wi','Spe','ker']]
+  ]
+  for (const [q,id,expected] of examples) {
+    const hit = query(q).find(row => row.id === id)
+    assert.ok(hit,q)
+    assert.deepEqual(hit.positions.name.map(([start,length])=>hit.fields.name.slice(start,start+length)),expected,q)
+    assert.equal(query(q).some(row=>row.id==='2'),false)
+  }
+  assert.deepEqual(query('wxypz'),[])
+  assert.deepEqual(query('wir phones').map(hit=>hit.id),['1'])
+  assert.deepEqual(page('wispeker').hits.map(hit=>hit.id),['30'])
+  assert.equal(page('wispeker', { typo_tolerance: false }).total, 0)
+  assert.deepEqual(page('wireless spe', { typo_tolerance: false }).hits.map(hit => hit.id), ['30'])
+  const allVisible = page('', { mode: 'browse' }, { limit: 100 })
+  const expectedIds = [1, 3, ...Array.from({ length: 24 }, (_, i) => i + 5), 30].map(String)
+  assert.equal(allVisible.total, expectedIds.length)
+  assert.deepEqual(allVisible.hits.map(hit => hit.id).sort(), expectedIds.sort())
+  assert.equal(page('', {}).total, 0)
+  assert.equal(page('wireless', { mode: 'browse' }).total, 0)
+  assert.equal(page('wireless', { ranges: { name: { lte: 99 } } }).total, 0)
+  console.log('Verified the ten label queries and their matched substrings through the installed search function.')
+  const edited = plan({...result.config,return:['brand']},'edit',installed())
+  sql(edited.sql)
+  assert.deepEqual(query('headphones')[0].fields,{brand:'Audio'})
+  assert.deepEqual(query('headphones')[0].positions,{brand:[]})
+  assert.deepEqual(installed(),edited.config)
+  sql(plan(edited.config,'delete').sql)
+  assert.equal(installed(),undefined)
+  assert.equal(sql('select count(*) from public.products'),'29')
+  console.log('Verified independent projections and guarded edit and removal on fixture-owned objects.')
+  sql(`create table public.priced (id int primary key, label text, price int, visible boolean);
+    alter table public.priced enable row level security;
+    create policy public_prices on public.priced for select to authenticated using (visible);
+    grant select on public.priced to authenticated;
+    insert into public.priced values
+      (1,'Speaker',40,true),(2,'Speaker',90,true),(3,'Speaker',null,true),
+      (4,'Speaker',70,false),(5,'Earphones',30,true);`)
+  sql(plan({ table: 'priced', key: 'id', search: ['label','price'], types: { price: 'int4' }, filters: true }).sql)
+  const ranged = (range, q = 'speaker') => JSON.parse(sql(`set role authenticated;
+    select public.kizunasearch_priced_page('${q}',options=>'${JSON.stringify({
+      ranges: { price: range }, ...(q ? {} : { mode: 'browse' }),
+    })}', page=>'{"sort_by":"price","facets":["price"]}');`))
+  assert.deepEqual(ranged({ gte: 40, lte: 90 }).hits.map(hit => hit.id), ['1','2'])
+  assert.deepEqual(ranged({ gte: 40, lte: 70 }).hits.map(hit => hit.id), ['1'])
+  assert.equal(ranged({ lte: 100 }).facets.price.values.length, 2)
+  assert.deepEqual(ranged({ lte: 70 }, '').hits.map(hit => hit.id), ['5','1'])
+  for (const range of [{}, { equals: 40 }, { gte: 100, lte: 60 }, { lte: '100' }, null]) {
+    assert.equal(ranged(range).total, 0)
+  }
+  const catalogPage = (settings, term = 'speaker') => JSON.parse(sql(`set role authenticated;
+    select public.kizunasearch_priced_page('${term}',page=>'${JSON.stringify(settings)}');`))
+  const sortByPrice = { limit:1, sort_by:'price' }
+  const firstPrice = catalogPage(sortByPrice)
+  assert.equal(firstPrice.hits[0].id, '1')
+  const resume = { ...sortByPrice, cursor:firstPrice.next_cursor }
+  sql(`insert into public.priced values (6,'Speaker',20,true);`)
+  assert.equal(catalogPage(resume).hits[0].id, '2', 'inserting a cheaper item must not repeat the last hit')
+  assert.equal(catalogPage({sort_by:'price',descending:true}).hits.at(-1).id, '3')
+  for (const invalid of [{limit:'2'}, {limit:null}, {limit:1.5}, {limit:101}, {sort_by:'visible'},
+      {descending:'yes'}, {facets:[null]}, {group_by:null}, {...resume,descending:true}]) {
+    assert.throws(() => catalogPage(invalid), invalid.cursor ? /Start a new page sequence/ : /Invalid page settings/)
+  }
+  sql('update public.priced set visible = false where id = 1;')
+  assert.throws(() => catalogPage(resume), /Start a new page sequence/)
+  console.log('Verified cursor continuity, row access changes, page validation and numeric sort order.')
+  console.log('Verified strict words, browse mode, numeric bounds and RLS across pages and facets.')
+  sql(`create extension if not exists postgis with schema extensions;
+    create extension if not exists vector with schema extensions;
+    set search_path = public,extensions;
+    create table public.places(id int primary key, title text, kind text, location geography(Point,4326), embedding vector(3), visible bool);
+    alter table public.places enable row level security;
+    create policy visible on public.places for select to authenticated using (visible);
+    grant select on public.places to authenticated;
+    insert into public.places values
+      (1,'Coffee shop','food',st_point(0,0.003,4326), '[0,1,0]',true),
+      (2,'Coffee and music shop','music',st_point(0,0.006,4326),'[1,0,0]',true),
+      (3,'Coffee shop','music',st_point(0,0.001,4326),'[1,0,0]',false),
+      (4,'Coffee bar','food',st_point(0,0.02,4326),'[0,0,1]',true),
+      (5,'Record store','music',null,'[0.9,0.1,0]',true);`)
+  const places = plan({ table:'places',key:'id',search:['title','kind'],return:['title'],geo:'location',vector:'embedding',proximity:true })
+  sql(places.sql)
+  const find = (q,options) => JSON.parse(sql(`set role authenticated;select coalesce(json_agg(h),'[]')
+    from public.kizunasearch_places('${q}', options=>'${JSON.stringify(options)}') h;`))
+  const ids = (q,options) => find(q,options).map(h => h.id)
+  const near = {lat:0,lng:0,radius_m:1000,sort:'distance'}
+  const music = {mode:'semantic',embedding:[1,0,0]}
+  const vectorPage = (component, cursor) => JSON.parse(sql(`set role authenticated;
+    select public.kizunasearch_places_page('coffee',
+      options=>'{"mode":"semantic","embedding":[1,${component},0]}',
+      page=>'${JSON.stringify({ limit: 1, cursor })}');`))
+  const initialVectorPage = vectorPage('1e-8')
+  assert(initialVectorPage.next_cursor)
+  assert.deepEqual(vectorPage('1.0E-8'), initialVectorPage)
+  assert.equal(vectorPage('1.0E-8', initialVectorPage.next_cursor).hits[0].id, '5')
+  assert.throws(() => vectorPage('0.2', initialVectorPage.next_cursor), /Start a new page sequence/)
+  assert.deepEqual(ids('coffee',near),['1','2'])
+  assert.ok(Math.abs(find('coffee',near)[0].distance_m-332)<2)
+  assert.deepEqual(ids('coffee',{...near,radius_m:0}),[])
+  assert.deepEqual(ids('coffee',{lat:1}),[])
+  assert.deepEqual(ids('coffee',{viewport:{west:-1,east:1,north:0.004,south:0}}),['1'])
+  assert.deepEqual(ids('coffee',{viewport:{west:179,east:-179,north:10,south:-10}}),[])
+  assert.deepEqual(ids('coffee',{viewport:{west:-1}}),[])
+  assert.deepEqual(ids('coffee shop',{max_gap:0}),['1'])
+  assert.deepEqual(ids('coffee shop',{max_gap:2}).sort(),['1','2'])
+  assert.deepEqual(ids('coffee',{filters:{kind:'music'}}),['2'])
+  assert.deepEqual(ids('coffee',{filters:{bogus:'music'}}),[])
+  assert.deepEqual(ids('',music).slice(0,2),['2','5'])
+  assert.deepEqual(ids('',{...music,...near,filters:{kind:'music'}}),['2'])
+  assert.deepEqual(ids('coffee',{...music,mode:'hybrid',...near}),['1','2'])
+  assert.deepEqual(ids('coffee',{...music,mode:'hybrid',filters:{kind:'music'}}),['2','5'])
+  assert.deepEqual(ids('coffee',{mode:'semantic'}),[])
+  sql(`insert into public.places
+    select n, 'Bakery', 'food', st_point(0,(142-n)::float8/20000,4326), null, true
+    from generate_series(10,141) n;`)
+  assert.equal(ids('bakery', near)[0], '141', 'distance must consider every matching bakery')
+  sql(plan(places.config,'delete').sql)
+  console.log('Verified PostGIS, ordered gaps, typed filters, pgvector, hybrid ranking and denied rows.')
+  sql(`create table public.stories (id int primary key, title text, body text, published boolean);
+    alter table public.stories enable row level security;
+    create policy visible on public.stories for select to authenticated using (published);
+    grant select on public.stories to authenticated;
+    insert into public.stories values
+      (1,'Essay', 'winter', true), (2,'Winter', 'notes', true),
+      (3,'Winter', 'winter', true), (4,'Winter', 'winter', false);`)
+  const stories = plan({ table:'stories', key:'id', search:['title','body'], weights:{ title:5 } })
+  sql(stories.sql)
+  const storiesPage = (settings, options = {}) => JSON.parse(sql(`set role authenticated;
+    select public.kizunasearch_stories_page('winter', page=>'${JSON.stringify(settings)}',
+      options=>'${JSON.stringify(options)}');`))
+  const storyIds = () => sql(`set role authenticated;
+    select string_agg(h.id, ',') from public.kizunasearch_stories('winter') h;`)
+  assert.equal(storyIds(), '3,2,1')
+  assert.deepEqual(storiesPage({}).hits.map(hit => hit.id), ['3','2','1'])
+  assert.deepEqual(storiesPage({}, {typo_tolerance:false}).hits.map(hit => hit.id), ['3','2','1'])
+  const oldStory = fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'stories').installed
+  assert.deepEqual(oldStory.weights, { title:5 })
+  const boostBody = plan({...oldStory, filters:true, weights:{body:4}}, 'edit', oldStory)
+  sql(boostBody.sql)
+  assert.equal(storyIds(), '3,1,2')
+  assert.deepEqual(storiesPage({}).hits.map(hit=>hit.id), ['3','1','2'])
+  console.log('Verified field weights against basic, advanced, strict and paged search.')
+  sql(`create table public.tickets (
+      id int primary key, team text, title text, category text, published boolean, archived boolean,
+      embedding extensions.vector(3)
+    );
+    alter table public.tickets enable row level security;
+    create policy own_team on public.tickets for select to authenticated
+      using (team = current_setting('request.jwt.claims',true)::jsonb->>'team');
+    grant select on public.tickets to authenticated;
+    insert into public.tickets values
+      (1,'north','Release notes','Guide',true,false,'[0,1,0]'),
+      (2,'north','Release draft','Private',false,false,'[1,0,0]'),
+      (3,'north','Release archive','Private',true,true,'[1,0,0]'),
+      (4,'north','Release outline','Private',null,false,'[1,0,0]'),
+      (5,'south','Release status','News',true,false,'[1,0,0]'),
+      (6,'north','Release updates','News',true,false,'[0,0,1]');`)
+  const tickets = plan({
+    table:'tickets', key:'id', search:['title','category'], return:['title','category'],
+    where:{ published:true, archived:false },
+  })
+  sql(tickets.sql)
+  const asTeam = (team, request) => sql(`set role authenticated;
+    set request.jwt.claims = '{"team":"${team}"}'; ${request}`)
+  const ticketIds = team => asTeam(team,
+    `select string_agg(id, ',' order by id) from public.kizunasearch_tickets('release');`)
+  assert.equal(ticketIds('north'), '1,6')
+  assert.equal(ticketIds('south'), '5')
+  const ticketPage = (team, options = {}, cursor) => JSON.parse(asTeam(team, `select public.kizunasearch_tickets_page(
+    '${options.mode === 'browse' ? '' : 'release'}', options=>'${JSON.stringify(options)}',
+    page=>'${JSON.stringify({limit:1,facets:['category'],cursor})}');`))
+  const live = ticketPage('north')
+  assert.equal(live.total, 2)
+  assert.deepEqual(live.facets.category.values.map(f => f.value), ['Guide', 'News'])
+  assert.deepEqual(Object.keys(live.hits[0].fields).sort(), ['category', 'title'])
+  assert.equal(ticketPage('south').total, 1)
+  assert.equal(ticketPage('north', {mode:'browse'}).total, 2)
+  assert.equal(ticketPage('north', {filters:{category:'Private'}}).total, 0)
+  assert.equal(ticketPage('north', {filters:{published:false}}).total, 0)
+  assert.throws(() => ticketPage('south', {}, live.next_cursor), /Start a new page sequence/)
+  const ticketsVector = plan({...tickets.config, vector:'embedding'}, 'edit', tickets.config)
+  sql(ticketsVector.sql)
+  for (const mode of ['hybrid', 'semantic']) {
+    const options = {mode, embedding:[1,0,0]}
+    assert.equal(ticketPage('north', options).total, 2)
+    assert.equal(ticketPage('north', {...options, filters:{category:'Private'}}).total, 0)
+    assert.equal(ticketPage('south', options).hits[0].id, '5')
+  }
+  console.log('Verified tenant policies and owner conditions across hits, facets, counts, cursors and vector candidates.')
+  await verifyRefresh(sql)
+} finally {
+  docker(['stop', '--timeout', '3', container])
+}

@@ -1,0 +1,1809 @@
+{
+  "version": 1,
+  "project": "kizunasync/search",
+  "controller": "cursor-developer",
+  "model": "grok-4.7[context=500k,reasoning_effort=xhigh,fast=true]",
+  "max_concurrent_runs_per_checkout": 1,
+  "jobs": [
+    {
+      "id": "OP01",
+      "title": "Bind the target and execution profile",
+      "plan": "plans/01-foundation.md",
+      "owner": "operator",
+      "needs": [],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "F01",
+      "title": "Register local verification",
+      "plan": "plans/01-foundation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "OP01"
+      ],
+      "paths": [
+        "tools/verify.py",
+        "tests/runner/",
+        "tools/checks/README.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py --self-test"
+      ]
+    },
+    {
+      "id": "F02",
+      "title": "Scaffold the six crate boundaries",
+      "plan": "plans/01-foundation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F01"
+      ],
+      "paths": [
+        "Cargo.toml",
+        "rust-toolchain.toml",
+        "rustfmt.toml",
+        "clippy.toml",
+        "crates/",
+        "tests/layout/",
+        "tools/checks/F02.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py F02"
+      ]
+    },
+    {
+      "id": "F03",
+      "title": "Set up the web and SDK workspaces",
+      "plan": "plans/01-foundation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F01"
+      ],
+      "paths": [
+        "package.json",
+        ".gitignore",
+        ".editorconfig",
+        ".npmrc",
+        "dashboard/package.json",
+        "docs/package.json",
+        "sdks/",
+        "examples/playground/package.json",
+        "packages/cli/package.json",
+        "tests/browser/package.json",
+        "tests/layout-web/",
+        "tools/checks/F03.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py F03"
+      ]
+    },
+    {
+      "id": "OP02",
+      "title": "Freeze tools and dependency locks",
+      "plan": "plans/01-foundation.md",
+      "owner": "operator",
+      "needs": [
+        "F02",
+        "F03"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "F04",
+      "title": "Preserve a deterministic catalog and role oracle",
+      "plan": "plans/01-foundation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F01"
+      ],
+      "paths": [
+        "tests/fixtures/catalog/",
+        "tests/fixtures/access/",
+        "tests/conformance/oracle/",
+        "tools/checks/F04.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py F04"
+      ]
+    },
+    {
+      "id": "F05",
+      "title": "Build the isolated integration harness",
+      "plan": "plans/01-foundation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "OP02",
+        "F04"
+      ],
+      "paths": [
+        "tests/harness/",
+        "tests/fixtures/platforms/",
+        "tests/integration/README.md",
+        "tools/checks/F05.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py F05"
+      ]
+    },
+    {
+      "id": "C01",
+      "title": "Parse the project configuration",
+      "plan": "plans/02-contracts.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "OP02",
+        "F04"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/config/",
+        "tests/conformance/config/",
+        "tools/checks/C01.json",
+        "docs/content/features/C01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py C01"
+      ]
+    },
+    {
+      "id": "C02",
+      "title": "Model catalog capabilities and access",
+      "plan": "plans/02-contracts.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C01"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/catalog/",
+        "tests/conformance/catalog/",
+        "tools/checks/C02.json",
+        "docs/content/features/C02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py C02"
+      ]
+    },
+    {
+      "id": "C03",
+      "title": "Specify the search request and response",
+      "plan": "plans/02-contracts.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C01"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/search/",
+        "tests/conformance/search/",
+        "contracts/fixtures/search/",
+        "tools/checks/C03.json",
+        "docs/content/features/C03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py C03"
+      ]
+    },
+    {
+      "id": "C04",
+      "title": "Define management operations and errors",
+      "plan": "plans/02-contracts.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C02",
+        "C03"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/operations/",
+        "tests/conformance/operations/",
+        "contracts/fixtures/management/",
+        "tools/checks/C04.json",
+        "docs/content/features/C04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py C04"
+      ]
+    },
+    {
+      "id": "C05",
+      "title": "Publish reviewed machine contracts",
+      "plan": "plans/02-contracts.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C04"
+      ],
+      "paths": [
+        "contracts/v1/",
+        "tools/contracts/",
+        "tests/conformance/compatibility/",
+        "crates/kizunasearch-core/src/schema/",
+        "tools/checks/C05.json",
+        "docs/content/features/C05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py C05"
+      ]
+    },
+    {
+      "id": "P01",
+      "title": "Resolve object names and expression types",
+      "plan": "plans/03-planner.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C02"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/ident/",
+        "crates/kizunasearch-core/src/sql/value/",
+        "tests/conformance/identifiers/",
+        "tools/checks/P01.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py P01"
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "Compute changes and record ownership",
+      "plan": "plans/03-planner.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C04",
+        "P01"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/diff/",
+        "tests/conformance/diff/",
+        "tools/checks/P02.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py P02"
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "Generate private bookkeeping and privileges",
+      "plan": "plans/03-planner.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "P02"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/installation/",
+        "tests/conformance/privileges/",
+        "tools/checks/P03.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py P03"
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "Bind approvals to deterministic bytes",
+      "plan": "plans/03-planner.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "P03",
+        "C05"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/plan/",
+        "tests/conformance/digests/",
+        "tools/checks/P04.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py P04"
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "Compile native and browser previews",
+      "plan": "plans/03-planner.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "P04"
+      ],
+      "paths": [
+        "crates/kizunasearch-wasm/src/",
+        "tests/wasm/",
+        "tools/wasm/",
+        "tools/checks/P05.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py P05"
+      ]
+    },
+    {
+      "id": "L01",
+      "title": "Generate text indexes and a common eligible relation",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "P03",
+        "C03"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/lexical/",
+        "tests/sql/lexical/",
+        "tools/checks/L01.json",
+        "docs/content/features/L01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L01"
+      ]
+    },
+    {
+      "id": "L02",
+      "title": "Rank exact, nearby and corrected words",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L01"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/rank/",
+        "tests/sql/rank/",
+        "tools/checks/L02.json",
+        "docs/content/features/L02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L02"
+      ]
+    },
+    {
+      "id": "L03",
+      "title": "Recover original highlight ranges",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L02"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/highlight/",
+        "tests/sql/highlight/",
+        "tools/checks/L03.json",
+        "docs/content/features/L03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L03"
+      ]
+    },
+    {
+      "id": "L04",
+      "title": "Calculate filters, facets, groups and page cursors",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L02",
+        "C05"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/page/",
+        "tests/sql/page/",
+        "tools/checks/L04.json",
+        "docs/content/features/L04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L04"
+      ]
+    },
+    {
+      "id": "L05",
+      "title": "Expose both SQL functions through the planner",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L03",
+        "L04",
+        "P04"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/rpc/",
+        "crates/kizunasearch-core/src/compose.rs",
+        "tests/sql/rpc/",
+        "tests/golden/products/",
+        "tools/checks/L05.json",
+        "docs/content/features/L05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L05"
+      ]
+    },
+    {
+      "id": "L06",
+      "title": "Add explicit relaxation and language controls",
+      "plan": "plans/04-search.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L05"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/relax/",
+        "crates/kizunasearch-core/src/compose.rs",
+        "tests/sql/relax/",
+        "tools/checks/L06.json",
+        "docs/content/features/L06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py L06"
+      ]
+    },
+    {
+      "id": "OP03",
+      "title": "Prove the first generated search",
+      "plan": "plans/04-search.md",
+      "owner": "operator",
+      "needs": [
+        "L05",
+        "F05"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "R01",
+      "title": "Inspect capabilities without selecting rows",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C02",
+        "OP02"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/inspect/",
+        "tests/runtime/inspect/",
+        "tools/checks/R01.json",
+        "docs/content/features/R01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R01"
+      ]
+    },
+    {
+      "id": "R02",
+      "title": "Export immutable migration artifacts",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L05",
+        "R01"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/export/",
+        "tests/runtime/export/",
+        "tools/checks/R02.json",
+        "docs/content/features/R02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R02"
+      ]
+    },
+    {
+      "id": "R03",
+      "title": "Implement apply and idempotent replay",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R02",
+        "P04"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/apply/",
+        "tests/runtime/apply/",
+        "tools/checks/R03.json",
+        "docs/content/features/R03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R03"
+      ]
+    },
+    {
+      "id": "R04",
+      "title": "Verify grants and API visibility",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R03",
+        "OP03"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/verify/",
+        "tests/runtime/verify/",
+        "tools/checks/R04.json",
+        "docs/content/features/R04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R04"
+      ]
+    },
+    {
+      "id": "R05",
+      "title": "Rebuild indexes without losing current search",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R04",
+        "L06"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/rebuild/",
+        "tests/runtime/rebuild/",
+        "tools/checks/R05.json",
+        "docs/content/features/R05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R05"
+      ]
+    },
+    {
+      "id": "R06",
+      "title": "Support drift, upgrade, disconnect and removal",
+      "plan": "plans/05-runtime.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R04"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/lifecycle/",
+        "tests/runtime/lifecycle/",
+        "tools/checks/R06.json",
+        "docs/content/features/R06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py R06"
+      ]
+    },
+    {
+      "id": "A01",
+      "title": "Isolate connection identities and storage",
+      "plan": "plans/06-access.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C04",
+        "R01"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/connections/",
+        "tests/access/profiles/",
+        "tools/checks/A01.json",
+        "docs/content/features/A01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py A01"
+      ]
+    },
+    {
+      "id": "A02",
+      "title": "Authorize Cloud connections",
+      "plan": "plans/06-access.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "A01"
+      ],
+      "paths": [
+        "crates/kizunasearch-api/src/oauth/",
+        "tests/access/oauth/",
+        "tools/checks/A02.json",
+        "docs/content/features/A02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py A02"
+      ]
+    },
+    {
+      "id": "A03",
+      "title": "Validate the partner handoff",
+      "plan": "plans/06-access.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "A02"
+      ],
+      "paths": [
+        "crates/kizunasearch-api/src/partner/",
+        "tests/access/partner/",
+        "tools/checks/A03.json",
+        "docs/content/features/A03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py A03"
+      ]
+    },
+    {
+      "id": "A04",
+      "title": "Connect the migration and SQL transports",
+      "plan": "plans/06-access.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R03",
+        "A02"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/cloud/",
+        "tests/access/cloud/",
+        "tools/checks/A04.json",
+        "docs/content/features/A04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py A04"
+      ]
+    },
+    {
+      "id": "OP04",
+      "title": "Validate automatic Cloud setup",
+      "plan": "plans/06-access.md",
+      "owner": "operator",
+      "needs": [
+        "A04",
+        "R04"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP05",
+      "title": "Verify partner eligibility independently",
+      "plan": "plans/06-access.md",
+      "owner": "operator",
+      "needs": [
+        "A03",
+        "OP04"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "I01",
+      "title": "Route shared operations and jobs",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R06",
+        "A01",
+        "C05"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/service/",
+        "tests/interfaces/service/",
+        "tools/checks/I01.json",
+        "docs/content/features/I01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I01"
+      ]
+    },
+    {
+      "id": "I02",
+      "title": "Parse explicit targets and choose interaction mode",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I01"
+      ],
+      "paths": [
+        "crates/kizunasearch-cli/src/args/",
+        "crates/kizunasearch-cli/src/target/",
+        "tests/cli/target/",
+        "tools/checks/I02.json",
+        "docs/content/features/I02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I02"
+      ]
+    },
+    {
+      "id": "I03",
+      "title": "Produce terminal, JSON and streaming output",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I02"
+      ],
+      "paths": [
+        "crates/kizunasearch-cli/src/output/",
+        "tests/cli/output/",
+        "tools/checks/I03.json",
+        "docs/content/features/I03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I03"
+      ]
+    },
+    {
+      "id": "I04",
+      "title": "Implement the setup wizard and control panel",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I03"
+      ],
+      "paths": [
+        "crates/kizunasearch-cli/src/tui/",
+        "tests/cli/tty/",
+        "tools/checks/I04.json",
+        "docs/content/features/I04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I04"
+      ]
+    },
+    {
+      "id": "I05",
+      "title": "Connect unattended maintenance and search",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I04",
+        "A04"
+      ],
+      "paths": [
+        "crates/kizunasearch-cli/src/main.rs",
+        "crates/kizunasearch-cli/src/commands/",
+        "tests/cli/commands/",
+        "tools/checks/I05.json",
+        "docs/content/features/I05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I05"
+      ]
+    },
+    {
+      "id": "I06",
+      "title": "Serve the management API",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I01",
+        "A04"
+      ],
+      "paths": [
+        "crates/kizunasearch-api/src/http/",
+        "crates/kizunasearch-api/src/main.rs",
+        "contracts/http/",
+        "tests/interfaces/http/",
+        "tools/checks/I06.json",
+        "docs/content/features/I06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I06"
+      ]
+    },
+    {
+      "id": "I07",
+      "title": "Implement the MCP adapter and resource index",
+      "plan": "plans/07-interfaces.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I01",
+        "C05"
+      ],
+      "paths": [
+        "crates/kizunasearch-mcp/src/",
+        "contracts/mcp/",
+        "tests/interfaces/mcp/",
+        "tools/checks/I07.json",
+        "docs/content/features/I07.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py I07"
+      ]
+    },
+    {
+      "id": "OP06",
+      "title": "Prove parity through live transports",
+      "plan": "plans/07-interfaces.md",
+      "owner": "operator",
+      "needs": [
+        "I05",
+        "I06",
+        "I07",
+        "OP03"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "S01",
+      "title": "Build the cross-language test corpus",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C05",
+        "L05"
+      ],
+      "paths": [
+        "tests/conformance/sdks/",
+        "contracts/fixtures/clients/",
+        "tools/checks/S01.json",
+        "docs/content/features/S01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S01"
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "Extend supabase-js with a typed search builder",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/typescript/src/",
+        "sdks/typescript/test/",
+        "sdks/typescript/README.md",
+        "tools/checks/S02.json",
+        "docs/content/features/S02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S02"
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "Generate client descriptors from reviewed plans",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S02",
+        "P04"
+      ],
+      "paths": [
+        "tools/clientgen/",
+        "contracts/bindings/",
+        "tests/conformance/generators/",
+        "tools/checks/S03.json",
+        "docs/content/features/S03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S03"
+      ]
+    },
+    {
+      "id": "S04",
+      "title": "Provide Python sync and async clients",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/python/src/",
+        "sdks/python/tests/",
+        "sdks/python/README.md",
+        "tools/checks/S04.json",
+        "docs/content/features/S04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S04"
+      ]
+    },
+    {
+      "id": "S05",
+      "title": "Provide Dart and Flutter integration",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/dart/lib/",
+        "sdks/dart/test/",
+        "sdks/dart/README.md",
+        "tools/checks/S05.json",
+        "docs/content/features/S05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S05"
+      ]
+    },
+    {
+      "id": "S06",
+      "title": "Provide Swift integration",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/swift/Sources/",
+        "sdks/swift/Tests/",
+        "sdks/swift/README.md",
+        "tools/checks/S06.json",
+        "docs/content/features/S06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S06"
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "Provide Kotlin integration",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/kotlin/src/",
+        "sdks/kotlin/README.md",
+        "tools/checks/S07.json",
+        "docs/content/features/S07.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S07"
+      ]
+    },
+    {
+      "id": "S08",
+      "title": "Provide C# integration",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S01"
+      ],
+      "paths": [
+        "sdks/csharp/src/",
+        "sdks/csharp/tests/",
+        "sdks/csharp/README.md",
+        "tools/checks/S08.json",
+        "docs/content/features/S08.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S08"
+      ]
+    },
+    {
+      "id": "S09",
+      "title": "Move cmdk to the public adapter",
+      "plan": "plans/08-sdks.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S02",
+        "S03",
+        "OP03"
+      ],
+      "paths": [
+        "examples/cmdk/src/",
+        "examples/cmdk/demo/",
+        "examples/cmdk/README.md",
+        "examples/cmdk/package.json",
+        "tests/browser/cmdk/",
+        "tools/checks/S09.json",
+        "docs/content/features/S09.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py S09"
+      ]
+    },
+    {
+      "id": "U01",
+      "title": "Build the Studio frame and connection picker",
+      "plan": "plans/09-studio.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "I06",
+        "F03"
+      ],
+      "paths": [
+        "dashboard/src/app/",
+        "dashboard/src/components/shell/",
+        "dashboard/index.html",
+        "dashboard/src/main.ts",
+        "dashboard/src/styles/",
+        "dashboard/vite.config.ts",
+        "tests/browser/studio-shell/",
+        "tools/checks/U01.json",
+        "docs/content/features/U01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py U01"
+      ]
+    },
+    {
+      "id": "U02",
+      "title": "Implement the table picker and draft store",
+      "plan": "plans/09-studio.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "U01",
+        "C05"
+      ],
+      "paths": [
+        "dashboard/src/indexes/",
+        "dashboard/src/drafts/",
+        "tests/browser/studio-indexes/",
+        "tools/checks/U02.json",
+        "docs/content/features/U02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py U02"
+      ]
+    },
+    {
+      "id": "U03",
+      "title": "Add matching rules, audience and browser preview",
+      "plan": "plans/09-studio.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "U02",
+        "P05"
+      ],
+      "paths": [
+        "dashboard/src/access/",
+        "dashboard/src/preview/",
+        "tests/browser/studio-access/",
+        "tools/checks/U03.json",
+        "docs/content/features/U03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py U03"
+      ]
+    },
+    {
+      "id": "U04",
+      "title": "Review, apply and test the installed search",
+      "plan": "plans/09-studio.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "U03",
+        "R04"
+      ],
+      "paths": [
+        "dashboard/src/review/",
+        "dashboard/src/jobs/",
+        "dashboard/src/test-search/",
+        "tests/browser/studio-review/",
+        "tools/checks/U04.json",
+        "docs/content/features/U04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py U04"
+      ]
+    },
+    {
+      "id": "U05",
+      "title": "Serve Studio from the CLI",
+      "plan": "plans/09-studio.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "U04",
+        "I05"
+      ],
+      "paths": [
+        "crates/kizunasearch-cli/src/studio/",
+        "crates/kizunasearch-cli/src/main.rs",
+        "dashboard/src/app/launch.ts",
+        "tests/interfaces/loopback/",
+        "tools/checks/U05.json",
+        "docs/content/features/U05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py U05"
+      ]
+    },
+    {
+      "id": "OP07",
+      "title": "Demonstrate one installation across the interfaces",
+      "plan": "plans/09-studio.md",
+      "owner": "operator",
+      "needs": [
+        "U05",
+        "OP06",
+        "R05",
+        "OP04"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "G01",
+      "title": "Define coordinate mapping and a geographic fixture",
+      "plan": "plans/10-location.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C05",
+        "F04"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/geo/",
+        "tests/fixtures/places/",
+        "tests/conformance/geo/",
+        "tools/checks/G01.json",
+        "docs/content/features/G01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py G01"
+      ]
+    },
+    {
+      "id": "G02",
+      "title": "Generate the radius and viewport predicates",
+      "plan": "plans/10-location.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "G01",
+        "L06"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/geo/",
+        "crates/kizunasearch-core/src/compose.rs",
+        "tests/sql/geo/",
+        "tools/checks/G02.json",
+        "docs/content/features/G02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py G02"
+      ]
+    },
+    {
+      "id": "G03",
+      "title": "Wire location through the public surfaces",
+      "plan": "plans/10-location.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "G02",
+        "U04",
+        "I05",
+        "I06",
+        "I07",
+        "S02"
+      ],
+      "paths": [
+        "dashboard/src/geo/",
+        "crates/kizunasearch-cli/src/commands/location.rs",
+        "contracts/fixtures/location/",
+        "tests/interfaces/location/",
+        "sdks/typescript/src/location.ts",
+        "tools/checks/G03.json",
+        "docs/content/features/G03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py G03"
+      ]
+    },
+    {
+      "id": "OP08",
+      "title": "Measure geographic plans under application roles",
+      "plan": "plans/10-location.md",
+      "owner": "operator",
+      "needs": [
+        "G03",
+        "OP03"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "V01",
+      "title": "Validate existing embeddings",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C05",
+        "L06"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/vector/",
+        "tests/fixtures/vectors/",
+        "tests/conformance/vector/",
+        "tools/checks/V01.json",
+        "docs/content/features/V01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V01"
+      ]
+    },
+    {
+      "id": "V02",
+      "title": "Compile exact semantic and hybrid ranking",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V01",
+        "G02"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/vector/",
+        "crates/kizunasearch-core/src/compose.rs",
+        "tests/sql/vector/",
+        "tools/checks/V02.json",
+        "docs/content/features/V02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V02"
+      ]
+    },
+    {
+      "id": "V03",
+      "title": "Measure and gate approximate retrieval",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V02"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/ann/",
+        "tests/bench/vector/",
+        "tests/sql/ann/",
+        "tools/checks/V03.json",
+        "docs/content/features/V03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V03"
+      ]
+    },
+    {
+      "id": "V04",
+      "title": "Provide a server-side query encoder",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V01",
+        "I06"
+      ],
+      "paths": [
+        "crates/kizunasearch-api/src/encode/",
+        "tests/ai/encoder/",
+        "contracts/fixtures/providers/",
+        "tools/checks/V04.json",
+        "docs/content/features/V04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V04"
+      ]
+    },
+    {
+      "id": "V05",
+      "title": "Plan managed vector storage and backfill",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V02",
+        "R06"
+      ],
+      "paths": [
+        "crates/kizunasearch-core/src/sql/embedding_jobs/",
+        "crates/kizunasearch-runtime/src/backfill/",
+        "tests/ai/backfill/",
+        "tools/checks/V05.json",
+        "docs/content/features/V05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V05"
+      ]
+    },
+    {
+      "id": "V06",
+      "title": "Process jobs and change model generations safely",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V05",
+        "V04"
+      ],
+      "paths": [
+        "crates/kizunasearch-runtime/src/embedding_worker/",
+        "crates/kizunasearch-cli/src/worker.rs",
+        "tests/ai/worker/",
+        "tools/checks/V06.json",
+        "docs/content/features/V06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V06"
+      ]
+    },
+    {
+      "id": "V07",
+      "title": "Interpret natural language into reviewable constraints",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V04",
+        "G03"
+      ],
+      "paths": [
+        "crates/kizunasearch-api/src/interpret/",
+        "dashboard/src/interpret/",
+        "tests/ai/interpret/",
+        "contracts/fixtures/interpret/",
+        "tools/checks/V07.json",
+        "docs/content/features/V07.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V07"
+      ]
+    },
+    {
+      "id": "V08",
+      "title": "Integrate optional modes and backfill controls",
+      "plan": "plans/11-intelligence.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "V03",
+        "V06",
+        "V07",
+        "G03"
+      ],
+      "paths": [
+        "dashboard/src/embeddings/",
+        "crates/kizunasearch-cli/src/commands/embeddings.rs",
+        "crates/kizunasearch-runtime/src/service/features.rs",
+        "sdks/typescript/src/semantic.ts",
+        "tests/interfaces/features/",
+        "contracts/fixtures/features/",
+        "tools/checks/V08.json",
+        "docs/content/features/V08.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py V08"
+      ]
+    },
+    {
+      "id": "OP09",
+      "title": "Qualify semantic quality and provider cost",
+      "plan": "plans/11-intelligence.md",
+      "owner": "operator",
+      "needs": [
+        "V08",
+        "OP08"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "W01",
+      "title": "Prepare reproducible public datasets",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F04",
+        "G01",
+        "L05"
+      ],
+      "paths": [
+        "examples/playground/data/",
+        "examples/playground/seed/",
+        "examples/playground/kizunasearch.jsonc",
+        "tests/fixtures/demo/",
+        "tools/checks/W01.json",
+        "docs/content/features/W01.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W01"
+      ]
+    },
+    {
+      "id": "W02",
+      "title": "Build the home page and static navigation",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F03",
+        "OP02"
+      ],
+      "paths": [
+        "docs/.vitepress/config.ts",
+        "docs/.vitepress/theme/",
+        "docs/index.md",
+        "docs/playground/",
+        "docs/examples/",
+        "tests/browser/navigation/",
+        "tools/checks/W02.json",
+        "docs/content/features/W02.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W02"
+      ]
+    },
+    {
+      "id": "W03",
+      "title": "Implement the product playground",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "W01",
+        "W02",
+        "S02"
+      ],
+      "paths": [
+        "examples/playground/src/catalog/",
+        "docs/.vitepress/theme/demos/catalog/",
+        "tests/browser/catalog/",
+        "tools/checks/W03.json",
+        "docs/content/features/W03.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W03"
+      ]
+    },
+    {
+      "id": "W04",
+      "title": "Synchronize the map and results list",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "G03",
+        "W03"
+      ],
+      "paths": [
+        "examples/playground/src/places/",
+        "docs/.vitepress/theme/demos/places/",
+        "tests/browser/places/",
+        "tools/checks/W04.json",
+        "docs/content/features/W04.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W04"
+      ]
+    },
+    {
+      "id": "W05",
+      "title": "Demonstrate hybrid search and interpretation",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "W04",
+        "V08"
+      ],
+      "paths": [
+        "examples/playground/src/semantic/",
+        "docs/.vitepress/theme/demos/semantic/",
+        "tests/browser/semantic/",
+        "tools/checks/W05.json",
+        "docs/content/features/W05.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W05"
+      ]
+    },
+    {
+      "id": "W06",
+      "title": "Keep snippets, sharing and examples in sync",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "W05",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09"
+      ],
+      "paths": [
+        "examples/playground/src/export/",
+        "docs/.vitepress/theme/demos/share/",
+        "tests/browser/snippets/",
+        "docs/examples/cmdk.md",
+        "tools/checks/W06.json",
+        "docs/content/features/W06.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W06"
+      ]
+    },
+    {
+      "id": "W07",
+      "title": "Harden the public demo boundary",
+      "plan": "plans/12-website.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "W06",
+        "I06"
+      ],
+      "paths": [
+        "deployment/demo/",
+        "tests/integration/demo/",
+        "docs/operations/demo.md",
+        "tools/checks/W07.json",
+        "docs/content/features/W07.md"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py W07"
+      ]
+    },
+    {
+      "id": "D01",
+      "title": "Build the Markdown compiler and coverage inventory",
+      "plan": "plans/13-documentation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "C05",
+        "F03",
+        "OP02"
+      ],
+      "paths": [
+        "tools/docs/",
+        "docs/content/manifest.json",
+        "tests/documentation/compiler/",
+        "tools/checks/D01.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py D01"
+      ]
+    },
+    {
+      "id": "D02",
+      "title": "Write installation and operations guides",
+      "plan": "plans/13-documentation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "D01",
+        "R06",
+        "I05",
+        "U05"
+      ],
+      "paths": [
+        "docs/content/start/",
+        "docs/content/install/",
+        "docs/content/operate/",
+        "docs/content/errors/",
+        "tests/documentation/install/",
+        "tools/checks/D02.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py D02"
+      ]
+    },
+    {
+      "id": "D03",
+      "title": "Publish the complete interface reference",
+      "plan": "plans/13-documentation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "D01",
+        "V08",
+        "I07",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "paths": [
+        "docs/content/reference/",
+        "docs/content/search/",
+        "docs/content/recipes/",
+        "tests/documentation/reference/",
+        "tools/checks/D03.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py D03"
+      ]
+    },
+    {
+      "id": "D04",
+      "title": "Make the same corpus searchable offline and online",
+      "plan": "plans/13-documentation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "D02",
+        "D03",
+        "W02"
+      ],
+      "paths": [
+        "tools/docs-index/",
+        "crates/kizunasearch-cli/src/docs/",
+        "crates/kizunasearch-mcp/src/resources/",
+        "docs/.vitepress/theme/search/",
+        "tests/documentation/retrieval/",
+        "tools/checks/D04.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py D04"
+      ]
+    },
+    {
+      "id": "D05",
+      "title": "Package the skill and its website prompt",
+      "plan": "plans/13-documentation.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "D04",
+        "W06"
+      ],
+      "paths": [
+        "skills/kizunasearch/",
+        "tools/skill/",
+        "README.md",
+        "docs/content/agents/",
+        "tests/documentation/skill/",
+        "tools/checks/D05.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py D05"
+      ]
+    },
+    {
+      "id": "OP10",
+      "title": "Test installation by a new agent",
+      "plan": "plans/13-documentation.md",
+      "owner": "operator",
+      "needs": [
+        "D05",
+        "OP07",
+        "W07"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "Q01",
+      "title": "Test the complete permission matrix",
+      "plan": "plans/14-verification.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "R04",
+        "L06",
+        "I06",
+        "A03"
+      ],
+      "paths": [
+        "tests/security/roles/",
+        "tests/security/projections/",
+        "tests/security/transports/",
+        "tools/checks/Q01.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py Q01"
+      ]
+    },
+    {
+      "id": "Q02",
+      "title": "Create a judged relevance benchmark",
+      "plan": "plans/14-verification.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "L06",
+        "V02",
+        "F04"
+      ],
+      "paths": [
+        "tests/bench/relevance/",
+        "tests/fixtures/judgments/",
+        "docs/operations/relevance.md",
+        "tools/checks/Q02.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py Q02"
+      ]
+    },
+    {
+      "id": "Q03",
+      "title": "Build a reproducible load and failure harness",
+      "plan": "plans/14-verification.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "F05",
+        "R05",
+        "V06"
+      ],
+      "paths": [
+        "tests/bench/load/",
+        "tests/bench/recovery/",
+        "docs/operations/performance.md",
+        "tools/checks/Q03.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py Q03"
+      ]
+    },
+    {
+      "id": "Q04",
+      "title": "Test browser access, keyboard and failure recovery",
+      "plan": "plans/14-verification.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "U05",
+        "W07",
+        "S09"
+      ],
+      "paths": [
+        "tests/browser/journeys/",
+        "tests/browser/accessibility/",
+        "tests/browser/reporting/",
+        "tools/checks/Q04.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py Q04"
+      ]
+    },
+    {
+      "id": "Q05",
+      "title": "Bind packaging, tests and generated files to a revision",
+      "plan": "plans/14-verification.md",
+      "owner": "cursor-developer",
+      "needs": [
+        "S09",
+        "D05",
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q04"
+      ],
+      "paths": [
+        ".github/workflows/",
+        "tools/release/",
+        "packages/cli/src/",
+        "tests/distribution/",
+        "docs/operations/release.md",
+        "tools/checks/Q05.json"
+      ],
+      "checks": [
+        "python3 -B tools/verify.py Q05"
+      ]
+    },
+    {
+      "id": "OP11",
+      "title": "Run independent integrated acceptance",
+      "plan": "plans/14-verification.md",
+      "owner": "operator",
+      "needs": [
+        "Q05",
+        "OP07",
+        "OP08",
+        "OP09",
+        "OP10"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP12",
+      "title": "Audit every source path and the Rust standard",
+      "plan": "plans/15-release.md",
+      "owner": "operator",
+      "needs": [
+        "OP11"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP13",
+      "title": "Reconcile the initial plan and prepare the commit",
+      "plan": "plans/15-release.md",
+      "owner": "operator",
+      "needs": [
+        "OP12"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP14",
+      "title": "Publish the approved release and demo",
+      "plan": "plans/15-release.md",
+      "owner": "operator",
+      "needs": [
+        "OP13"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP15",
+      "title": "Run the deep production crawl",
+      "plan": "plans/15-release.md",
+      "owner": "operator",
+      "needs": [
+        "OP14"
+      ],
+      "paths": [],
+      "checks": []
+    },
+    {
+      "id": "OP16",
+      "title": "Repeat the full website check later",
+      "plan": "plans/15-release.md",
+      "owner": "operator",
+      "needs": [
+        "OP15"
+      ],
+      "paths": [],
+      "checks": []
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '2.4.21'
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'com.kizunasync'
+version = '0.1.1-alpha.1'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api 'io.github.jan-tennert.supabase:postgrest-kt:3.9.0'
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+    withSourcesJar()
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.register('apiDocs', Jar) {
+    archiveClassifier = 'javadoc'
+    from('api') { include 'index.html' }
+}
+
+tasks.withType(Jar).configureEach {
+    from('../../LICENSE') { into 'META-INF' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+publishing {
+    publications {
+        library(MavenPublication) {
+            from components.java
+            artifact tasks.named('apiDocs')
+            pom {
+                name = 'KizunaSearch'
+                description = 'Search Supabase Postgres with your existing Kotlin client.'
+                url = 'https://search.kizunasync.com/clients/kotlin'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                    }
+                }
+                developers {
+                    developer {
+                        name = 'Smart Squad'
+                        organization = 'Smart Squad Srl'
+                        organizationUrl = 'https://smartsquad.io/'
+                        email = 'team@smartsquad.io'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/kizunasync/search'
+                    connection = 'scm:git:https://github.com/kizunasync/search.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/kizunasync/search.git'
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'staging'
+            url = layout.buildDirectory.dir('staging')
+        }
+    }
+}

@@ -1,0 +1,95 @@
+{
+  "name": "kizunasearch",
+  "version": "0.1.1-alpha.1",
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://search.kizunasync.com/reference/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kizunasync/search.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "supabase",
+    "postgresql",
+    "pgroonga",
+    "full-text-search",
+    "cli"
+  ],
+  "description": "Generate a reviewable PGroonga migration for a Supabase table.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-core.mjs && npm --prefix ../../docs run prepare:example && npm --prefix ../../docs run build:studio"
+  },
+  "bin": {
+    "kizunasearch": "cli.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "cli.mjs",
+    "session.mjs",
+    "SKILL.md",
+    "references/",
+    "planner.mjs",
+    "snippets.mjs",
+    "client-setup.mjs",
+    "README.md",
+    "LICENSE",
+    "core.mjs",
+    "wasm.mjs",
+    "advanced.mjs",
+    "page.mjs",
+    "fragments.mjs",
+    "lifecycle.mjs",
+    "management.mjs",
+    "commands.mjs",
+    "connections.mjs",
+    "checks.mjs",
+    "operations.mjs",
+    "review.mjs",
+    "terminal.mjs",
+    "agent.mjs",
+    "intelligence.mjs",
+    "refresh.mjs",
+    "worker.mjs",
+    "bridge.mjs",
+    "operator.mjs",
+    "reader.mjs",
+    "service.mjs",
+    "manual.json",
+    "studio/index.html",
+    "studio/book.json",
+    "studio/assets/reader.css",
+    "studio/assets/appearance.js",
+    "studio/assets/appearance.css",
+    "studio/images/*.jpg",
+    "studio/downloads/kizunasearch-*.zip",
+    "studio/cmdk.png",
+    "studio/demos/cmdk.html",
+    "studio/demos/cmdk.js",
+    "studio/demos/cmdk.css",
+    "studio/mark.svg",
+    "studio/assets/studio.js",
+    "studio/assets/geist-mono-latin-wght-normal.woff2",
+    "studio/assets/manrope-latin-wght-normal.woff2",
+    "studio/assets/index.css"
+  ],
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0"
+  }
+}

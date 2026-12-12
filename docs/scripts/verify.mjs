@@ -1,0 +1,168 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { loadLocalSearchIndex } from 'vitepress/dist/client/theme-default/support/local-search.js'
+import config from '../.vitepress/config.mjs'
+import { platforms } from '../generated/snippets.mjs'
+import { pages, origin } from '../navigation.mjs'
+import assert from 'node:assert/strict'
+const dist = '.vitepress/dist/'
+const file = name => readFileSync(dist + name, 'utf8')
+const list = readdirSync(dist, { recursive: true })
+const privatePath = /(^|\/)(rust-probe|studio|skill|plans|kizunasearch|queue\.json|CONVENTIONS\.md|PLAN\.md)(\/|$)/
+const publicSkill = '.well-known/skills/kizunasearch'
+for (const path of list.filter(path => privatePath.test(path))) {
+  assert(path === publicSkill || path.startsWith(publicSkill + '/'), path)
+}
+for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'catalog.sql', 'mark.svg']) {
+  assert.ok(file(name).trim().length, name)
+}
+const discovery = JSON.parse(file('.well-known/agent-skills/index.json'))
+const [skill] = discovery.skills
+assert.equal(skill.name, 'kizunasearch')
+assert.equal(skill.type, 'archive')
+assert.equal(skill.digest, 'sha256:' + createHash('sha256').update(readFileSync(dist + skill.url.slice(1))).digest('hex'))
+const [legacy] = JSON.parse(file('.well-known/skills/index.json')).skills
+assert.deepEqual(legacy.files.toSorted(), [
+  'SKILL.md', 'references/diagnostics.md', 'references/geo-and-ai.md', 'references/search.md', 'references/setup.md',
+])
+assert.deepEqual(
+  list.filter(path => path.startsWith(publicSkill + '/')).toSorted(),
+  ['references', ...legacy.files].map(path => publicSkill + '/' + path).sort(),
+)
+for (const path of legacy.files) assert(file('.well-known/skills/kizunasearch/' + path).includes('KizunaSearch'))
+const searchFile = list.find(path => /^assets\/chunks\/@localSearchIndexroot\.[\w-]+\.js$/.test(path))
+assert(searchFile, 'Missing the root documentation search index')
+const searchData = await import(new URL('../' + dist + searchFile, import.meta.url))
+const docsSearch = loadLocalSearchIndex(searchData.default, config.themeConfig.search.options.miniSearch)
+for (const [term, target] of [['vu', '/clients/vue'], ['pgroonga', '/setup/pgroonga'], ['kotlin', '/clients/kotlin']]) {
+  const match = docsSearch.search(term)[0]
+  assert.equal(match?.id.split('#')[0], target, 'Search results for ' + term)
+}
+
+const index = JSON.parse(file('docs/index.json'))
+assert.equal(index.pages.length, pages.length)
+assert.equal(new Set(index.pages.map(page => page.id)).size, pages.length)
+assert.equal(pages.length, readdirSync('site', { recursive: true }).filter(f => f.endsWith('.md')).length)
+const publicSlugs = new Set([
+  ...pages.map(page => page.slug),
+  ...legacy.files.map(name => publicSkill + '/' + name.slice(0, -3)),
+])
+for (const f of list.filter(name => /\.(html|md)$/.test(name) && !['404.html', 'demos/cmdk.html'].includes(name))) {
+  assert(publicSlugs.has(f.replace(/\.(html|md)$/, '')), 'Unexpected page ' + f)
+}
+const urls = new Set([...index.pages.map(page => page.url), origin + '/demos/cmdk'])
+for (const page of index.pages) {
+  for (const section of page.sections) urls.add(section.url)
+}
+for (const page of index.pages) {
+  const slug = new URL(page.source).pathname.slice(1)
+  const md = file(slug)
+  assert(md.startsWith('# '))
+  assert.doesNotMatch(md, /(?:\bvendor\/|\.tgz\b|file:\.{1,2}\/|install-the-local-alpha|CLI and client)/, slug)
+  if (/\bsupabase\s*\.rpc\(|\bwithSearch\(supabase\)/.test(md)) {
+    assert.match(md, /Initialize Supabase in |createClient\(/, slug + ' needs a Supabase client')
+  }
+  assert.doesNotMatch(md, /<ClientSetup|<PlatformExamples|<AgentPrompt|<CommandPreview|<DocImage|<ProductDemo|<PlacesDemo|<SearchFlow|\/roadmap\//, page.id)
+  assert.equal(createHash('sha256').update(md).digest('hex'), page.sha256)
+  assert(file('sitemap.xml').includes('<loc>' + page.url + '</loc>'), page.url)
+  assert(file('llms-full.txt').includes(md.trim()))
+  for (const [, target] of md.matchAll(/\]\((https:\/\/[^)]+)\)/g)) {
+    const link = new URL(target)
+    link.search = ''
+    if (link.origin === origin && !urls.has(link.href)) {
+      assert(list.includes(link.pathname.slice(1)) && !link.hash, page.id + ' points to ' + target)
+    }
+  }
+  assert(file('llms.txt').includes(page.source))
+  const html = file(slug.replace('.md', '.html'))
+  assert(html.includes('rel="canonical" href="' + page.url + '"'), page.url)
+  const metadata = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)?.[1] ?? 'null')
+  assert(metadata?.['@graph']?.some(node => node['@type'] === 'Organization' && node.email), page.url)
+  assert(metadata['@graph'].some(node => node.url === page.url && node.description && node.image))
+  assert(html.includes('name="twitter:image"'), page.url)
+  assert(!/\/Users\/|sb_secret_|VERCEL_TOKEN|cursor-developer/.test(html))
+}
+const documents = new Map()
+for (const name of list.filter(name => name.endsWith('.html'))) {
+  const html = file(name)
+  const path = name === 'index.html' ? '/' : '/' + name.slice(0, -5)
+  documents.set(path, { html, ids: new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1])) })
+}
+for (const [path, { html }] of documents) {
+  for (const [, target] of html.matchAll(/<(?:a|img|link|script)\b[^>]*?\s(?:href|src)="([^"]+)"/g)) {
+    const link = new URL(target, origin + path)
+    if (link.origin !== origin) continue
+    const doc = documents.get(link.pathname.replace(/\.html$/, ''))
+    const message = path + ' points to ' + target
+    assert(doc || list.includes(link.pathname.slice(1)), message)
+    if (link.hash && doc) assert(doc.ids.has(decodeURIComponent(link.hash.slice(1))), message)
+  }
+}
+for (const name of list.filter(name => name.endsWith('.html'))) {
+  const page = file(name)
+  for (const [, attrs] of page.matchAll(/<details([^>]*)>\s*<summary[^>]*>(?:(?!<\/summary>)[^])*?<span[^>]*>Initialize Supabase<\/span>/g)) {
+    assert(!/\bopen\b/.test(attrs), name + ' should start with setup collapsed')
+  }
+}
+const front = file('index.html')
+assert.match(front, /<a [^>]*class="cross"[^>]*href="https:\/\/kizunasync\.com\/"[^>]*>[\s\S]*?Need full offline support for Supabase\?[\s\S]*?Use KizunaSync for free[\s\S]*?<\/a>/)
+assert.match(front, /aria-label="Pause background animation"/)
+assert.match(front, /aria-label="Search nearby cafés"/)
+assert.match(front, /href="\/examples\/places#map"/)
+assert(file('examples/places.html').includes('id="map"'))
+assert(file('index.html').includes('https://kizunasync.com/'))
+assert(file('index.html').includes('Wireless'))
+const visible = file('index.html').replace(/<!--[\s\S]*?-->/g,'').replace(/<\/?mark>/g,'')
+assert(visible.includes('Wireless Headphones'))
+assert(file('index.html').includes('<mark>Headp</mark>'))
+assert(file('index.html').includes('<mark>ones</mark>'))
+for (const archive of ['cmdk','platforms','catalog','places']) {
+  assert(file('downloads/kizunasearch-' + archive + '.zip').startsWith('PK'))
+}
+for (const slug of ['index','guide','examples/platforms']) {
+  const html = file(slug + '.html')
+  for (const platform of platforms) {
+    assert(html.includes('data-framework="' + platform.id + '"'), slug + ' is missing ' + platform.label)
+  }
+  assert.match(html, /<button [^>]*(?:aria-selected="true"[^>]*data-client="sdk"|data-client="sdk"[^>]*aria-selected="true")/, slug + ' should open with the KizunaSearch SDK example')
+  if (slug === 'index') continue
+  const md = file(slug + '.md')
+  const web = platforms.filter(item => ['jsx', 'js', 'ts', 'vue', 'svelte'].includes(item.lang))
+  assert.equal(md.split("from 'kizunasearch'").length - 1, web.length, slug)
+  for (const label of ['KizunaSearch SDK', 'Supabase RPC']) {
+    assert.equal(md.split('**' + label + '**\n\n```').length - 1, platforms.length, slug + ' ' + label)
+  }
+  assert.doesNotMatch(md, /<PlatformExamples|from ['"]\.\.?\//)
+  for (const platform of platforms) assert(md.includes('**' + platform.label + '**'), platform.label)
+}
+for (const { id } of platforms) {
+  const raw = file('clients/' + id + '.md')
+  const page = file('clients/' + id + '.html')
+  for (const [key, label] of [['sdk', 'KizunaSearch SDK'], ['supabase', 'Supabase RPC']]) {
+    assert.equal(raw.split('**' + label + '**\n\n```').length - 1, 2, id + ' ' + label)
+    assert(page.includes('data-client="' + key + '"'), id + ' client tab ' + key)
+  }
+  assert(raw.includes('**Initialize Supabase in '), id + ' is missing initialization')
+  assert(page.includes('Initialize Supabase'), id + ' setup is not rendered')
+  assert.doesNotMatch(raw, /from ['"]\.\.?\//, id)
+}
+for (const guide of ['clients/react', 'clients/vue', 'clients/vanilla', 'clients/typescript', 'clients/expo', 'clients/svelte', 'sdk/javascript', 'reference/cli']) {
+  const text = file(guide + '.md')
+  for (const command of ['npm install', 'pnpm add', 'yarn add', 'bun add']) {
+    assert(text.includes('\n' + command + ' kizunasearch\n'), guide + ' ' + command)
+  }
+}
+const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
+const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
+for (const name of ['cmdk', 'platforms', 'catalog', 'places']) {
+  assert(!entries(name).some(f => /(^|\/)(?:vendor|node_modules)\/|\.tgz$/.test(f)), name)
+}
+const setupFiles = entries('platforms').filter(f => f.startsWith('setup/'))
+for (const { id } of platforms) assert(setupFiles.some(f => f.startsWith('setup/' + id + '/')), id)
+for (const manifest of ['package.json', 'package-lock.json']) {
+  const text = execFileSync('unzip', ['-p', zip('cmdk'), manifest], { encoding: 'utf8' })
+  assert.doesNotMatch(text, /file:|link:|\.\.\/sdks\//, manifest)
+}
+assert(file('search/matching.html').includes('<mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>'))
+console.log(index.pages.length + ' public pages, crawl files, catalog, download and KizunaSync link verified.')

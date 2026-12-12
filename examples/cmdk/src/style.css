@@ -1,0 +1,114 @@
+:root {
+  font: 16px/1.45 "DM Sans Variable", system-ui, sans-serif;
+  background: var(--ks-bg, #fafaf9);
+  color: var(--ks-text, #191919);
+  --muted: var(--ks-muted, #65656d);
+  --rule: var(--ks-border, #e7e5e4);
+  --accent: var(--ks-link, #ab245f);
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+button, input, a { color: inherit; font: inherit }
+button, input { padding: 0; background: none; border: 0 }
+button { cursor: pointer }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+button:hover, a:hover { color: var(--accent) }
+svg { flex: none; stroke-width: 1.8 }
+header, header strong, header a, .launcher, .input-bar, [cmdk-item], footer, footer span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header { padding: 24px clamp(20px, 5vw, 72px); justify-content: space-between }
+header strong { font-size: 20px; letter-spacing: -.8px }
+header strong svg { color: #CF3F80; stroke-width: 2.6 }
+header a { margin-left: auto; gap: 4px; text-decoration: none; color: var(--muted) }
+main { padding: clamp(24px, 6vh, 60px) 24px 48px; text-align: center }
+.art {
+  margin: auto;
+  width: 100px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: repeating-radial-gradient(#383838 0 1px, #212121 1px 4px);
+  border-radius: 50%;
+  box-shadow: 0 6px 16px #27231e21;
+}
+.art svg { color: #ef74a9; width: 44px; height: 44px }
+h1 { margin: 20px 0 32px; font-size: clamp(32px, 5vw, 52px); line-height: 1.1; letter-spacing: -.05em }
+main p { max-width: 44ch; margin: 24px auto 0; color: var(--muted) }
+main p + h1 { margin-top: 6px }
+.launcher {
+  margin: auto; width: min(100%, 380px); padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--ks-field, #d4d4d4); color: var(--muted); background: var(--ks-panel, white); box-shadow: 0 2px 3px #00000006;
+}
+kbd { border: 1px solid var(--ks-field, #d4d4d4); border-radius: 5px; padding: 3px 6px; font: inherit; font-size: 12px; background: var(--ks-soft, #fafafa) }
+.launcher kbd { margin-left: auto }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; margin: 0 }
+[cmdk-overlay] { position: fixed; inset: 0; background: #24242135; backdrop-filter: blur(6px) }
+[cmdk-dialog] {
+  position: fixed;
+  inset: min(16dvh, 112px) 0 auto;
+  margin-inline: auto;
+  width: min(560px, 100% - 24px);
+  background: var(--ks-panel, white);
+  border-radius: 18px;
+  box-shadow: 0 1px 3px #1a151719, 0 12px 24px #1a151715, 0 28px 64px #1a151724;
+  overflow: hidden;
+}
+.input-bar { color: var(--muted); padding: 0 20px; height: 66px; border-bottom: 1px solid var(--rule); gap: 12px }
+.input-bar:focus-within > svg { color: var(--accent) }
+[cmdk-input] { flex: 1; min-width: 0; font-size: 18px; outline: none; color: var(--ks-text, #191919); letter-spacing: -.02em }
+[cmdk-input]::placeholder { color: var(--muted) }
+[cmdk-list] { max-height: min(440px, 72dvh - 116px); overflow-y: auto; padding: 6px 8px 10px; scroll-padding: 8px }
+[cmdk-group-heading] { font-size: 13px; font-weight: 600; color: var(--muted); padding: 8px 12px }
+[cmdk-item] { padding: 12px; gap: 12px; cursor: pointer; border-radius: 9px; user-select: none; font-weight: 500; font-size: 15px }
+[cmdk-item] svg { width: 18px; height: 18px; color: var(--muted) }
+[cmdk-item] svg:last-child { visibility: hidden; width: 15px }
+[cmdk-item][data-selected="true"] { background: var(--ks-tint, #fce9f2) }
+[cmdk-item][data-selected="true"] svg { visibility: visible; color: var(--accent) }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.brand { margin-left: auto; font-size: 13px; color: var(--muted) }
+mark { background: #f7b9d4; color: #5d1235; border-radius: 3px }
+[cmdk-loading], [cmdk-empty], [role="alert"] { padding: 40px 14px; text-align: center; color: var(--muted) }
+[role="alert"] button { color: var(--accent); text-decoration: underline }
+footer { padding: 14px 20px; gap: 18px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 12px }
+footer span { gap: 4px }
+footer .response-time { display: inline-flex; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted) }
+.sample-source + .response-time { margin-left: -10px }
+.sample-source + .response-time::before { content: '·'; margin-right: 3px }
+footer svg { width: 14px; height: 14px }
+.try { color: var(--accent); margin-right: auto; font-weight: 600; font-size: 13px }
+.try:hover { text-decoration: underline }
+@media (max-width: 520px), (max-height: 580px) {
+  [cmdk-dialog] { top: 14px }
+  [cmdk-list] { max-height: calc(100dvh - 152px) }
+  [cmdk-item] { padding: 12px 8px; gap: 8px }
+  [cmdk-item] svg:last-child, footer span { display: none }
+  footer { padding-inline: 16px; gap: 10px }
+  .sample-source + .response-time { margin-left: 0 }
+  .sample-source + .response-time::before { content: none }
+  .input-bar { padding: 0 16px }
+}
+
+.inventory { max-width: 860px; margin: 48px auto 0; text-align: left; }
+.inventory h2 { font-size: 15px; margin: 0 0 16px; }
+.inventory ul {
+  margin: 0; padding: 0; list-style: none; display: grid; gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+  border: 1px solid var(--rule); border-radius: 14px; background: var(--rule); overflow: hidden;
+}
+.inventory button {
+  width: 100%; height: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; font-size: 14px; text-align: left; background: var(--ks-panel, white);
+}
+.inventory button:is(:hover, [aria-pressed=true]) { background: var(--ks-tint, #fce9f2); }
+.inventory button:focus-visible { outline-offset: -3px; }
+.inventory button svg { width: 16px; color: var(--accent); }
+.inventory small { margin-left: auto; color: var(--muted); font-size: 12px; }
+@media (max-width: 440px) {
+  header { gap: 9px; padding: 14px; }
+  header strong { font-size: 16px; gap: 5px; }
+  header a { font-size: 13px; }
+  main { padding-inline: 14px; }
+}

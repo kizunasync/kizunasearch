@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KizunaSearch for Kotlin</title>
+  <style>body{max-width:48rem;margin:auto;padding:2rem;font:1rem/1.6 system-ui}code,pre{font:0.92rem/1.6 monospace}pre{overflow:auto;padding:1rem;background:#fff2f8;color:#34172a}a{color:#a62361}</style>
+</head>
+<body>
+  <h1>KizunaSearch for Kotlin</h1>
+  <p>Import <code>com.kizunasync.search.searchRows</code> and <code>com.kizunasync.search.searchPage</code>.
+  Both suspend functions use the current session on a SupabaseClient with PostgREST installed.</p>
+  <h2>Search rows</h2>
+  <pre>supabase.searchRows&lt;JsonObject&gt;(
+    table = "products",
+    query = "headphones",
+    field = "name",
+)</pre>
+  <p>The result is a list of hits in database order. Each hit contains a string id, fields, score, positions and optional distance_m.
+  Use a serializable hit model in place of JsonObject to decode your fields.</p>
+  <h2>Search a page</h2>
+  <pre>supabase.searchPage&lt;JsonObject&gt;(
+    table = "products",
+    query = "headphones",
+    page = buildJsonObject { put("limit", 10) },
+)</pre>
+  <p>The response contains hits, total, groups, count_scope, facets and next_cursor. Pass a non-null cursor back as
+  <code>page.cursor</code> with the same query and settings. A null cursor ends the list.</p>
+  <h2>Parameters and errors</h2>
+  <p>Use a lower-case table name up to 38 characters and a query of up to 80 Unicode code points.
+  Both calls accept an optional field, comparison (match, lt, lte, gt or gte) and options as a JsonObject.
+  Invalid client arguments throw IllegalArgumentException. Network, decoding and PostgREST errors propagate to the caller.
+  Rethrow CancellationException when handling errors in a coroutine.</p>
+  <h2>Highlight a match</h2>
+  <p><code>matchedText(text, offset, length)</code> returns the span at a zero-based code point offset and positive length.
+  <code>KizunaSearch&lt;T&gt;(rpc).search(...)</code> accepts a custom suspend transport for apps that manage their own RPC layer.</p>
+  <p>See the <a href="https://search.kizunasync.com/clients/kotlin">Kotlin guide</a> for a Compose example.</p>
+</body>
+</html>

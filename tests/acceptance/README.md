@@ -1,0 +1,63 @@
+# Test the installed clients
+
+These tests exercise the search functions that the CLI generates. They start disposable Supabase Postgres and PostgREST containers on the loopback interface. The tests use synthetic tables, short-lived test identities and a private row in each data set. They do not need a Supabase account.
+
+## Build the candidate
+
+Start at the repository root with Node.js 24, npm, Docker, Rust with `wasm32-unknown-unknown`, zip and unzip. Follow the [contributor guide](../../docs/site/contributing/development.md) to install the dependencies and build the CLI, demo and Studio. Keep the work directory private. The setup command refuses an existing nonempty directory that lacks the fixture marker.
+
+```sh
+export KS_WORK="$(mktemp -d)"
+npm --prefix packages/cli run build
+node tests/acceptance/setup.mjs javascript
+node tests/acceptance/run.mjs javascript typescript
+```
+
+The installer packs the CLI and its client export using npm. The TypeScript runner imports the published entry point with Node’s native type stripping. The tests send the real client requests through a loopback recorder to PostgREST. The recorder compares the arguments, status and response with a direct call and an independent expectation for that case. Its output contains only synthetic data.
+
+## Add more languages
+
+The setup and test commands take one or more runner names. Omitting them selects every language. Python and its asynchronous client share one installation. JavaScript and TypeScript share another.
+
+| Runners | Tools used for this release | What the consumer exercises |
+| --- | --- | --- |
+| `javascript`, `typescript` | Node 24, supabase-js 2.120.0 | The npm export, table selection, parameters and response shape |
+| `python`, `python-async` | Python with `supabase==2.34.1` | Both sync and async transports, plus the product example |
+| `dart` | Dart 3.14 | The Dart adapter and Supabase client that Flutter uses |
+| `csharp` | .NET 8 SDK | The .NET client and typed product example |
+| `kotlin` | JDK 25, Gradle 9.6, Kotlin 2.4.21 | A separate JVM application consuming the Maven artifact and README examples |
+| `swift` | macOS, Swift 6.4 | Swift Package Manager, the SwiftUI view and both README examples |
+
+Set `GRADLE_BIN` to the executable if Gradle is outside `PATH`. Use an isolated Python environment. Install Docker’s images before working offline.
+
+```sh
+python3 -m pip install 'supabase==2.34.1'
+node tests/acceptance/setup.mjs python dart csharp swift kotlin
+node tests/acceptance/run.mjs
+```
+
+The cases cover all 16 column types, exact decimals, missing letters, split words, Unicode, empty terms, field selections, comparisons, weights, proximity, row policies, filters, facets, groups, cursors, locations, embeddings and error paths. A client-side rejection must stop before an HTTP request. A database rejection must reach the caller as an error. Each test run writes a fresh evidence folder under `KS_WORK`.
+
+## Run the application examples in Chromium
+
+Set `CHROMIUM` to the executable for a Chromium browser. The browser test bundles the source files in `examples/platforms` and the SDK and Supabase tabs from the guide generator. It injects a single unavailable response to exercise each screen’s retry action. Successful responses come from the disposable database. Expo runs through React Native Web. Use a device build to check platform keyboards, focus and layout.
+
+```sh
+npm --prefix tests/browser ci --ignore-scripts
+node tests/browser/apps.mjs
+```
+
+For the page tests, start the database preview on port 64420 in a second terminal and run `node tests/browser/site.mjs`. Analytics requests stay inside the browser test. The browser checks the consent flow, system appearance, keyboard navigation, the documentation index, the command palette, the map and the Studio column picker.
+
+## Verify the public release
+
+Use a fresh work directory after publishing. The registry path resolves the exact npm version, Git tag and Maven coordinate specified by the CLI manifest. A missing version fails the run.
+
+```sh
+export KS_WORK="$(mktemp -d)"
+node tests/acceptance/setup.mjs --registry javascript swift kotlin
+node tests/acceptance/run.mjs --registry javascript typescript swift kotlin
+node tests/browser/apps.mjs
+```
+
+Build the Kotlin publication with `gradle -p sdks/kotlin publishLibraryPublicationToStagingRepository`. Set `KIZUNASEARCH_SIGNING_KEY` to the approved public fingerprint and run `node scripts/maven-bundle.mjs`. The script verifies the license, Gradle metadata, checksums and five detached signatures. It writes the Central bundle to a new directory under `artifacts`. Submit that bundle through the Smart Squad account in the [Central Publisher Portal](https://central.sonatype.com/publishing/deployments).

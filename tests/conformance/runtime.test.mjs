@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { spawnSync } from 'node:child_process'
+import { compile } from '../../packages/cli/core.mjs'
+
+const base = {table:'products',key:'id',search:['name','price'],return:['name','brand'],types:{name:'text',price:'int4'},roles:['authenticated']}
+for (const [name,config] of [
+  ['projected text and numbers',base],
+  ['fixed boolean conditions',{...base,where:{published:true,archived:false}}],
+  ['invalid price condition',{...base,where:{price:true}}],
+  ['weighted text',{...base,weights:{name:5},fragments:true}],
+  ['geography and embeddings',{...base,geo:'point',vector:'embedding',proximity:true}],
+  ['invalid weights',{...base,weights:{name:-1}}],
+  ['hidden text',{...base,return:['brand']}],
+  ['invalid roles',{...base,roles:['owner']}],
+  ['missing types',{...base,types:{}}],
+  ['too many fields',{...base,return:Array.from({length:17},(_,i)=>'item'+i)}]
+]) {
+  test('native and WebAssembly agree on ' + name,()=>{
+    const result = spawnSync('target/debug/kizunasearch-core',[],{input:JSON.stringify({config,previous:base}),encoding:'utf8',timeout:5000})
+    assert.equal(result.status,0,result.error?.message ?? result.stderr)
+    const native = JSON.parse(result.stdout)
+    if (!native.ok) assert.throws(()=>compile(config,base),{message:native.error})
+    else assert.deepEqual(compile(config,base),native)
+  })
+}

@@ -1,0 +1,14 @@
+{
+  "id": "I07",
+  "cases": [
+    {
+      "suite": "workflows",
+      "minimum": 7,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/workflows.test.mjs"
+      ]
+    }
+  ]
+}

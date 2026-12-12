@@ -1,0 +1,157 @@
+{
+  "id": "Q05",
+  "cases": [
+    {
+      "suite": "rust",
+      "minimum": 41,
+      "argv": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--locked",
+        "--offline"
+      ]
+    },
+    {
+      "suite": "release",
+      "minimum": 41,
+      "argv": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--locked",
+        "--offline",
+        "--release"
+      ]
+    },
+    {
+      "suite": "matcher",
+      "minimum": 13,
+      "argv": [
+        "node",
+        "--test",
+        "docs/tests/search.test.mjs"
+      ]
+    },
+    {
+      "suite": "planner",
+      "minimum": 9,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/planner.test.mjs"
+      ]
+    },
+    {
+      "suite": "workflows",
+      "minimum": 8,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/workflows.test.mjs"
+      ]
+    },
+    {
+      "suite": "web",
+      "minimum": 64,
+      "argv": [
+        "node",
+        "scripts/verify.mjs"
+      ]
+    },
+    {
+      "suite": "javascript",
+      "minimum": 4,
+      "argv": [
+        "node",
+        "--test",
+        "sdks/javascript/client.test.mjs"
+      ]
+    },
+    {
+      "suite": "python",
+      "minimum": 3,
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "sdks/python"
+      ]
+    },
+    {
+      "suite": "runtime",
+      "minimum": 10,
+      "argv": [
+        "node",
+        "--test",
+        "tests/conformance/runtime.test.mjs"
+      ]
+    },
+    {
+      "suite": "demos",
+      "minimum": 12,
+      "argv": [
+        "node",
+        "--test",
+        "docs/tests/demos.test.mjs"
+      ]
+    },
+    {
+      "suite": "session",
+      "minimum": 7,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/session.test.mjs"
+      ]
+    },
+    {
+      "suite": "review",
+      "minimum": 9,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/review.test.mjs"
+      ]
+    },
+    {
+      "suite": "refresh",
+      "minimum": 3,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/refresh.test.mjs"
+      ]
+    },
+    {
+      "suite": "snippets",
+      "minimum": 2,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/snippets.test.mjs"
+      ]
+    },
+    {
+      "suite": "reader",
+      "minimum": 2,
+      "argv": [
+        "node",
+        "--test",
+        "packages/cli/reader.test.mjs"
+      ]
+    },
+    {
+      "suite": "site",
+      "minimum": 6,
+      "argv": [
+        "node",
+        "--test",
+        "docs/tests/site.test.mjs"
+      ]
+    }
+  ]
+}

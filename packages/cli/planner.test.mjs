@@ -1,0 +1,156 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fieldType, fromCatalog, fromOpenAPI, inspect, parseSearch, plan, projectURL } from './planner.mjs'
+
+const sample = { table: 'products', key: 'id', search: ['name'], return: ['brand'] }
+const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('cli.mjs', import.meta.url)), ...args], { encoding: 'utf8', timeout: 10000 })
+const flags = ['plan', '--table', 'products', '--key', 'id', '--search', 'name,price:float4,tags:text[]', '--json']
+
+test('restricts function access without changing table privileges or policies', () => {
+  const { sql, config } = plan(sample)
+  assert.match(sql, /security invoker/i)
+  assert.match(sql, /from public, anon, authenticated;/)
+  assert.match(sql, /grant execute on function .* to authenticated;/)
+  assert.doesNotMatch(sql, /grant select|create policy|security definer|alter table/i)
+  assert.deepEqual(plan(config), plan(sample))
+  assert.match(plan({ ...sample, roles: ['authenticated','anon'] }).sql, /to anon, authenticated;/)
+})
+
+test('rejects invalid names, unsupported types, excess fields and roles', () => {
+  for (const change of [
+    { table: 'public.users' }, { key: 'id" from secret' }, { search: ['count(*)'] },
+    { types: { name: 'text); grant all' } }, { types: { name: 'numeric[]' } },
+    { roles: ['postgres'] }, { roles: [] }, { search: [] },
+    { return: Array.from({ length: 16 }, (_, i) => 'n' + i) }
+  ]) assert.throws(() => plan({ ...sample, ...change }))
+  assert.throws(() => parseSearch(['name:uuid:text']))
+  assert.throws(() => parseSearch(['name','name:varchar']))
+  assert.throws(() => parseSearch(['other'], [{ name: 'found' }]))
+  assert.throws(() => plan({ ...sample, types: ['name'] }))
+  assert.equal(fieldType('date'), undefined)
+  assert.equal(fieldType('integer[]').type,'int4[]')
+  assert.equal(fieldType('character varying(120)[]').type,'varchar[]')
+  assert.equal(fieldType('timestamp(3) with time zone').type,'timestamptz')
+})
+
+test('handles catalog aliases and SQL Editor exports without inventing RLS status', () => {
+  const columns = [{ name: 'id', type: 'uuid' }, { name: 'tags', type: '_text' }]
+  const row = { name: 'items', key: 'id', columns }
+  assert.deepEqual(fromCatalog([{ tables: [row] }]), [{ ...row, rls: null }])
+  assert.deepEqual(fromOpenAPI({ paths: { '/items': { get: {} } }, definitions: {
+    items: { properties: { id: { format: 'uuid', description: 'Primary Key <pk/>' }, tags: { format: '_text' } } }
+  } }), [{ ...row, rls: null }])
+  const parsed = parseSearch(['id','tags'], columns)
+  assert.deepEqual(plan({ table: 'items', key: 'id', ...parsed }).config.types, {id: 'uuid', tags: 'text[]'})
+  assert.throws(() => fromCatalog([{}]))
+  assert.throws(() => fromOpenAPI({}))
+})
+
+test('restricts discovery to Supabase hosts and publishable keys', async t => {
+  const root = 'https://' + 'a'.repeat(20) + '.supabase.co'
+  for (const bad of [root + '.example.org', root + '/api', root.replace('https:', 'http:'), 'https://example.org']) {
+    assert.throws(() => projectURL(bad))
+  }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, root + '/rest/v1/')
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.credentials, 'omit')
+    assert.equal(init.headers.apikey, 'sb_publishable_test')
+    return { ok: false, status: 403 }
+  })
+  await assert.rejects(inspect(root, 'wrong'), /publishable/)
+  assert.equal(fetch.mock.callCount(), 0)
+  await assert.rejects(inspect(root, 'sb_publishable_test'), /403/)
+  assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('prints parseable JSON, exports a private file and refuses to overwrite it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ss-cli-test-'))
+  const file = join(dir,'search.sql')
+  const result = cli(...flags,'--out',file)
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.deepEqual(parsed.config.types, { name: 'text', price: 'float4', tags: 'text[]' })
+  assert.equal(parsed.sql,readFileSync(file,'utf8'))
+  assert.equal(statSync(file).mode & 0o077,0)
+  assert.match(parsed.sql,/\("price"::float8\) extensions.pgroonga_float8_ops/)
+  const config = join(dir,'kizunasearch.json')
+  writeFileSync(config, JSON.stringify(parsed.config))
+  assert.equal(cli('plan','--agent=no','--config',config).stdout,parsed.sql)
+  const again = cli(...flags,'--out',file)
+  assert.equal(again.status, 1)
+  assert.match(JSON.parse(again.stderr).error, /exists/)
+  assert.equal(readFileSync(file,'utf8'),parsed.sql)
+})
+
+test('invalid command input has no SQL output and exits unsuccessfully', () => {
+  for (const args of [['init'],['plan'],['apply'],[...flags, '--roles','postgres'],['schema','--invalid']]) {
+    const result = cli(...args,'--json')
+    assert.equal(result.status,1)
+    assert.equal(result.stdout,'')
+    assert.ok(JSON.parse(result.stderr).error)
+  }
+})
+
+test('weights belong to searched fields and round trip in migration order', () => {
+  const request = { ...sample, search: ['name', 'brand'], weights: { brand: 2, name: 5 } }
+  const first = plan(request)
+  assert.deepEqual(Object.entries(first.config.weights), [['name', 5], ['brand', 2]])
+  assert.equal(plan({ ...request, weights: { name: 5, brand: 2 } }).sql, first.sql)
+  const edit = plan({ ...request, weights: { brand: 1 } }, 'edit', first.config)
+  assert.equal(edit.config.weights, undefined)
+  assert.equal(edit.diff.changed, true)
+  for (const weights of [{ id: 2 }, { name: 0 }, { name: 101 }, { name: 1.5 }, { name: '5' }, []]) {
+    assert.throws(() => plan({ ...request, weights }))
+  }
+  const preview = cli(...flags, '--weights', 'price:3,name:8')
+  assert.equal(preview.status, 0)
+  assert.deepEqual(JSON.parse(preview.stdout).config.weights, { name: 8, price: 3 })
+  for (const weights of ['name:0', 'name:4,name:5', 'name', 'price:5x', 'unknown:4']) {
+    assert.notEqual(cli(...flags, '--weights', weights).status, 0)
+  }
+})
+
+test('fixed row conditions can only narrow the search and require boolean fields', () => {
+  const request = { ...sample, where: { published: true, archived: false } }
+  const first = plan(request)
+  assert.deepEqual(first.config.where, request.where)
+  assert.equal(plan({ ...request, where: { archived:false, published:true } }).sql, first.sql)
+  for (const where of [null, [], {published:'true'}, {published:2}, {published:null},
+    { 'unknown field': true }, { name:true }, { id:false }, { published:{ eq:true } }]) {
+    assert.throws(() => plan({ ...request, where }))
+  }
+  assert.equal(plan({ ...sample, where:{} }).sql, plan(sample).sql)
+  const result = cli(...flags, '--where', 'published:true,archived:false')
+  assert.equal(result.status, 0)
+  assert.deepEqual(JSON.parse(result.stdout).config.where, request.where)
+  for (const condition of ['published:yes', 'published:true,published:false', 'price:true', 'published']) {
+    assert.notEqual(cli(...flags, '--where', condition).status, 0)
+  }
+})
+
+
+test('uses PostgreSQL decimals without losing precision in search, lifecycle checks or CLI input', () => {
+  for (const raw of ['numeric', 'DECIMAL', 'Numeric(22,2)', 'decimal(12)', 'numeric (4, -2)']) {
+    assert.equal(fieldType(raw)?.type, 'numeric', raw)
+  }
+  for (const raw of ['numeric(0)', 'decimal(1,1001)', 'numeric(5,)', 'numeric(12,2);', 'num(4)eric', 'numeric[]']) {
+    assert.equal(fieldType(raw), undefined, raw)
+  }
+  const input = { ...sample, search: ['name', 'total'], return: ['total'], types: { total: 'decimal(22,2)' } }
+  const result = plan(input)
+  assert.deepEqual(result, plan(result.config))
+  assert.match(result.sql, /using btree \("total"\)/)
+  assert.match(result.sql, /'total', p\."total"::text/)
+  assert.match(result.sql, /p\."total" >= .*::numeric/)
+  assert.doesNotMatch(result.sql, /pgroonga_numeric|"total"::float/)
+  assert.match(plan(input, 'delete').sql, /c\.relname = 'ss_products_2' and a\.amname = 'btree'/)
+  const response = cli('plan', '--table', 'products', '--key', 'id', '--search', 'name,total:decimal(22,2)', '--json')
+  assert.equal(response.status, 0, response.stderr)
+  assert.equal(JSON.parse(response.stdout).config.types.total, 'numeric')
+})
