@@ -1,6 +1,7 @@
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { copyFile, readFile, writeFile, mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 import { pages } from '../navigation.mjs'
 
@@ -13,7 +14,11 @@ await build({
     outDir: '../' + target,
     emptyOutDir: false,
     rolldownOptions: {
-      output: { entryFileNames: 'assets/studio.js', assetFileNames: 'assets/[name][extname]' },
+      input: { index: resolve('local/index.html'), reader: resolve('local/reader.js') },
+      output: {
+        entryFileNames: chunk => chunk.name === 'reader' ? 'assets/reader.js' : 'assets/studio.js',
+        assetFileNames: 'assets/[name][extname]',
+      },
     },
   },
 })

@@ -72,6 +72,7 @@
     "studio/index.html",
     "studio/book.json",
     "studio/assets/reader.css",
+    "studio/assets/reader.js",
     "studio/assets/appearance.js",
     "studio/assets/appearance.css",
     "studio/images/*.jpg",

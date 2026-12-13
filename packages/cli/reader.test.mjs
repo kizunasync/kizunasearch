@@ -32,6 +32,8 @@ test('standalone Studio serves the manual, examples and the same agent Markdown'
   }
   assert.match(html.get('search/matching'), /<mark>Wi<\/mark>reless <mark>Spe<\/mark>a<mark>ker<\/mark>/)
   assert.match(html.get('clients/react'), /pnpm add kizunasearch/)
+  assert.match(html.get('clients/react'), /src="\/assets\/reader\.js"/)
+  assert.match((await request('/assets/reader.js')).headers.get('content-type'), /javascript/)
   assert.match(html.get('clients/vue'), /createClient\(url, key\)/)
   const resources = new Set()
   for (const doc of html.values()) {

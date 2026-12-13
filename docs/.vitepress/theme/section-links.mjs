@@ -1,0 +1,110 @@
+// Match the VitePress outline, including its rounding allowance and short final sections.
+export function sectionAt(sections, scrollTop, remaining) {
+  if (scrollTop < 1 || !sections.length) return ''
+  if (remaining <= 1) return sections.at(-1).id
+  return sections.findLast(({ top, margin }) => top <= margin + 4)?.id ?? ''
+}
+
+function fragmentTarget() {
+  if (!location.hash) return null
+  try {
+    return document.getElementById(decodeURIComponent(location.hash.slice(1)))
+  } catch {
+    return null
+  }
+}
+
+export function replaceSection(id) {
+  if (location.hash.slice(1) === id) return
+  // Leave fragments owned by other features, such as an authentication redirect, intact.
+  if (location.hash && !fragmentTarget()) return
+  const url = new URL(location.href)
+  url.hash = id
+  if (url.hash !== location.hash) history.replaceState(history.state, '', url)
+}
+
+function scrollMargin(element) {
+  return parseFloat(getComputedStyle(element).scrollMarginTop) || 0
+}
+
+export function trackSections(root, { initial = true } = {}) {
+  const path = location.pathname
+  const selector = root.id === 'main'
+    ? 'section[id]:not(#playground), #faq'
+    : 'h2[id], h3[id], #map, #catalog'
+  const sections = [...root.querySelectorAll(selector)]
+  const events = new AbortController()
+  const { signal } = events
+  let frame
+  let timer
+  let landing = null
+  let settledY
+
+  function update() {
+    frame = undefined
+    if (location.pathname !== path || !root.isConnected) return
+    const target = fragmentTarget()
+    const answer = target?.closest('.faq-card[open]')
+    if (answer) {
+      const { top, bottom } = answer.getBoundingClientRect()
+      if (top < innerHeight && bottom > scrollMargin(target)) return
+    }
+    const positions = sections.map(el => ({
+      id: el.id,
+      top: el.getBoundingClientRect().top,
+      margin: scrollMargin(el),
+    }))
+    const remaining = document.documentElement.scrollHeight - innerHeight - scrollY
+    replaceSection(sectionAt(positions, scrollY, remaining))
+  }
+
+  function resume() {
+    clearTimeout(timer)
+    landing = null
+    settledY = undefined
+  }
+
+  function onScroll() {
+    if (settledY !== undefined && scrollY !== settledY) resume()
+    if (landing) {
+      clearTimeout(timer)
+      timer = setTimeout(() => { settledY = scrollY }, 150)
+    } else {
+      frame ??= requestAnimationFrame(update)
+    }
+  }
+
+  function navigate() {
+    cancelAnimationFrame(frame)
+    frame = undefined
+    resume()
+    landing = fragmentTarget()
+    if (landing) onScroll()
+  }
+
+  function onResize() {
+    // Late search results can shift a heading long after the initial jump settles.
+    if (landing && landing === fragmentTarget() && root.contains(landing) && (initial || !history.state?.scrollPosition)) {
+      landing.scrollIntoView({ block: 'start', behavior: 'instant' })
+      if (settledY !== undefined) settledY = scrollY
+    }
+    onScroll()
+  }
+
+  navigate()
+  const observer = new ResizeObserver(onResize)
+  observer.observe(root)
+  window.addEventListener('scroll', onScroll, { passive: true, signal })
+  window.addEventListener('hashchange', navigate, { signal })
+  window.addEventListener('popstate', navigate, { signal })
+  window.addEventListener('resize', onScroll, { signal })
+  for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    window.addEventListener(event, resume, { passive: true, signal })
+  }
+  return () => {
+    events.abort()
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    resume()
+  }
+}

@@ -1,12 +1,17 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
 import { ArrowRight, ChevronRight } from '@lucide/vue'
+import { replaceSection } from './section-links.mjs'
 
 defineProps({ entries: { type: Array, required: true } })
 
 function revealQuestion() {
   const section = document.getElementById(location.hash.slice(1))?.closest('.faq-card')
   if (section) section.open = true
+}
+function linkQuestion(event, id) {
+  if (event.currentTarget.open) replaceSection(id)
+  else if (location.hash === '#' + id) replaceSection('faq')
 }
 onMounted(() => {
   revealQuestion()
@@ -19,7 +24,7 @@ onUnmounted(() => window.removeEventListener('hashchange', revealQuestion))
   <section class="wrap home-faq" aria-labelledby="faq">
     <span id="questions-about-setup" aria-hidden="true"></span>
     <h2 id="faq">FAQ</h2>
-    <details v-for="entry in entries" :key="entry.id" class="faq-card">
+    <details v-for="entry in entries" :key="entry.id" class="faq-card" @toggle="linkQuestion($event, entry.id)">
       <summary>
         <h3 :id="entry.id">
           <ChevronRight class="chevron" :size="19" aria-hidden="true" />

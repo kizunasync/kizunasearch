@@ -6,6 +6,7 @@ import { ArrowUpRight, ArrowRight, Download, BookOpen, Search } from '@lucide/vu
 import { defineAsyncComponent, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { version } from '../../generated/release.mjs'
 import { clientLabels, clientPreference, preference } from './preferences.mjs'
+import { trackSections } from './section-links.mjs'
 import PromptButton from './PromptButton.vue'
 import { Check, Copy } from '@lucide/vue'
 import PlatformExamples from './PlatformExamples.vue'
@@ -80,6 +81,10 @@ onMounted(() => {
   window.addEventListener('kizuna:appearance', syncAppearance)
   syncTabs()
   document.addEventListener('change', selectTab)
+  watch(() => page.value.relativePath, (_, previous, onCleanup) => {
+    const root = document.querySelector('.ss-home #main, .VPDoc main .vp-doc')
+    if (root) onCleanup(trackSections(root, { initial: previous === undefined }))
+  }, { immediate: true, flush: 'post' })
 })
 onUnmounted(() => {
   window.removeEventListener('kizuna:appearance', syncAppearance)
@@ -133,7 +138,7 @@ watch(() => page.value.relativePath, async () => {
       <div class="links">
         <a href="/examples/playground">Playground</a>
         <a href="/studio">Studio</a>
-        <a href="/#cli">CLI</a>
+        <a href="#cli">CLI</a>
         <a href="/intro">Docs</a>
         <a href="/compare" class="reference compare-nav">Compare</a>
         <a href="/examples/platforms" class="reference">Examples</a>
@@ -172,7 +177,7 @@ watch(() => page.value.relativePath, async () => {
           </div>
         </a>
       </div>
-      <section class="wrap adoption">
+      <section class="wrap adoption" id="how-it-works">
         <h2>Go from a table to a search box</h2>
         <p class="adoption-copy">With a separate search service, you need to copy existing rows, forward every update and keep permissions in sync. KizunaSearch generates the indexes and functions for the table you already have. You can do the setup yourself or hand it to your agent.</p>
         <div class="steps">
@@ -192,7 +197,7 @@ watch(() => page.value.relativePath, async () => {
         <PlatformExamples />
       </section>
       <div class="home-band">
-        <section class="wrap how example-card">
+        <section class="wrap how example-card" id="cmdk">
           <div>
             <div class="preview">React · cmdk</div>
             <h2>Search from the keyboard</h2>
@@ -208,7 +213,7 @@ watch(() => page.value.relativePath, async () => {
         <Nearby />
       </div>
       <div class="home-band">
-        <section class="wrap home-notes"><Content/></section>
+        <section class="wrap home-notes" id="use-cases"><Content/></section>
       </div>
       <div class="home-band">
         <section class="wrap compare-home" id="compare" aria-label="Supabase search comparison">
