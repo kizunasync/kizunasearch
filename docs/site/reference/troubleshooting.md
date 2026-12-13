@@ -15,7 +15,11 @@ With a publishable key, Studio can only see what the Data API exposes. Try the [
 
 ## The CLI will not start
 
-Run `npx kizunasearch --version` with Node.js 20.12 or newer. If your package manager says a new version is quarantined, check your organization’s minimum release age. You can use [Studio](/studio) while the waiting period runs. If `--out` fails because a file exists, select a new path and compare the files.
+Run `npx kizunasearch --version` with Node.js 20.12 or newer.
+
+If npm reports `ENOVERSIONS` or `ETARGET`, compare `npm view kizunasearch time` with `npm config get min-release-age`. [npm counts the waiting period in days](https://docs.npmjs.com/cli/v11/using-npm/config/#min-release-age). Pinning a version can still fail while that release is too new. Use [Studio](/studio) to prepare your migration while you wait.
+
+If `--out` fails because a file exists, select a new path and compare the files.
 
 ## Search is disabled for one column
 
