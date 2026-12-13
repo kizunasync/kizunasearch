@@ -217,6 +217,30 @@ try {
   await page.waitForURL(/clients\/vue/)
   console.log('System and explicit theme, SDK default, collapsed setup and documentation search passed')
 
+  const staticView = await browser.newContext({
+    javaScriptEnabled: false, viewport: { width: 375, height: 812 }, serviceWorkers: 'block',
+  })
+  try {
+    const preview = await staticView.newPage()
+    preview.setDefaultTimeout(7500)
+    await preview.goto(local + '/demos/cmdk')
+    const labels = await preview.locator('.inventory .product-label').allTextContents()
+    assert.equal(labels.length, 128)
+    assert(labels.some(label => label.includes('Wireless Headphones')))
+    assert(!labels.some(label => label.includes('Prototype') || label.includes('Unreleased')))
+    assert(await preview.locator('noscript p').isVisible())
+    assert(await preview.locator('nav a[href="/examples/cmdk"]').isVisible())
+    assert.equal(await preview.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    if (process.env.KS_SHOTS) await preview.screenshot({ path: process.env.KS_SHOTS + '/static-catalog.jpg' })
+    await preview.goto(local + '/studio')
+    assert.equal(await preview.locator('.studio-shell button, .studio-shell input, .studio-shell textarea').count(), 0)
+    assert(await preview.locator('.studio-fallback a[href="/setup/cli"]').isVisible())
+    assert.equal(await preview.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    if (process.env.KS_SHOTS) await preview.screenshot({ path: process.env.KS_SHOTS + '/static-studio.jpg' })
+    console.log('The public inventory and terminal alternative work with scripting disabled')
+  } finally {
+    await staticView.close()
+  }
   await go('/examples/cmdk')
   assert.equal(await page.locator('.catalog-list li').count(), 128)
   await page.getByLabel('Filter demo products').fill('Headphones')

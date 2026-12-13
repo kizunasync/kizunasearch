@@ -17,15 +17,18 @@ p{color:var(--muted);margin:10px 0 18px}
 h1{font-size:31px;font-weight:800;line-height:1.2;letter-spacing:-.046em}
 h2{font-weight:760;font-size:18px;letter-spacing:-.022em;margin:22px 0 12px}
 .connect{width:100%;min-height:0;overflow:auto;margin:0;padding:clamp(20px,4vh,74px) clamp(24px,4vw,82px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,112px);align-items:center}
-.intro h1{font-size:clamp(40px,4vw,56px);line-height:1.08;letter-spacing:-.06em;margin:23px 0}
+.intro h1{text-wrap:balance;font-size:clamp(40px,4vw,56px);line-height:1.08;letter-spacing:-.06em;margin:23px 0}
 .intro p{font-size:17px;line-height:1.75}
 .badge{color:var(--action);font-weight:750}
 .intro ol{list-style:decimal;padding-left:20px;line-height:2.15;margin-bottom:24px}
 .intro li::marker{color:var(--action);font-weight:700}
-form{background:var(--ks-panel);padding:clamp(20px,2.1vw,32px);border:1px solid var(--line);border-radius:17px;box-shadow:0 14px 48px -22px #67264433}
-form h2{margin-top:0;font-size:24px;letter-spacing:-.047em}
+form,.studio-fallback{background:var(--ks-panel);padding:clamp(20px,2.1vw,32px);border:1px solid var(--line);border-radius:17px;box-shadow:0 14px 48px -22px #67264433}
+form h2,.studio-fallback h2{margin-top:0;font-size:24px;letter-spacing:-.047em}
 form label{font-weight:690;display:block;margin:16px 0 8px}
 form p{font-size:13px}
+.studio-fallback{min-width:0}
+.studio-fallback code{overflow-wrap:anywhere}
+.studio-fallback a{display:inline-flex;align-items:center;gap:6px}
 .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:16px 0 20px}
 form label input,textarea,select,.filter{padding:10px 12px;border:1px solid var(--ks-field);border-radius:7px;color:var(--ink);font-size:14px;box-sizing:border-box;font-weight:500}
 form label input,textarea{width:100%;margin-top:6px}
@@ -89,7 +92,7 @@ section>a{display:inline-block;margin-top:12px}
   .workspace{grid-template-rows:minmax(0, min(32dvh, 225px)) minmax(0,1fr)}
   .workspace aside{overflow:auto;display:block;overscroll-behavior:contain}
   .connect{gap:28px;padding:34px 20px}.intro h1{font-size:39px}.intro ol{display:none}
-  form{padding:22px 18px}.intro p{font-size:16px}
+  form,.studio-fallback{padding:22px 18px}.intro p{font-size:16px}
   aside{border:none;border-bottom:1px solid var(--line);padding:14px 18px}
   .schema{margin:6px 0}.table-list{display:flex;overflow:auto;padding-bottom:4px}
   .table-list button{white-space:nowrap}section{padding:20px 16px}

@@ -70,9 +70,9 @@ function Catalog() {
         <strong>
           <Search aria-hidden /> KizunaSearch
         </strong>
-        <a href="/examples/cmdk">
-          React guide <ArrowUpRight size={16} />
-        </a>
+        <nav aria-label="Command palette">
+          <a href="/examples/cmdk">React guide <ArrowUpRight size={16} /></a>
+        </nav>
         {createElement('ks-appearance')}
       </header>
       <main>
@@ -84,7 +84,7 @@ function Catalog() {
           )}
         </div>
         <section aria-live="polite">
-          <p>{product ? product.brand : '128 products'}</p>
+          <p>{product ? product.brand : catalog.length + ' products'}</p>
           <h1>{product?.name ?? 'Audio catalog'}</h1>
         </section>
         <ProductMenu search={search} onSelect={select} source={source} initialQuery={initialQuery} />
@@ -103,6 +103,10 @@ function Catalog() {
           </ul>
         </section>
       </main>
+      <footer className="catalog-links">
+        <a href="/examples/cmdk">Build this command palette in React</a>
+        <a href="/guide">Add search to your table</a>
+      </footer>
     </>
   )
 }

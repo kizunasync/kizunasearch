@@ -1,16 +1,10 @@
 import { defineConfig } from 'vitepress'
 
+import { organization } from '../shared/organization.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
 import { origin, sidebar } from '../navigation.mjs'
 import { version } from '../generated/release.mjs'
 
-const organization = {
-  '@type': 'Organization', '@id': 'https://smartsquad.io/#organization',
-  name: 'Smart Squad', legalName: 'Smart Squad Srl', url: 'https://smartsquad.io/',
-  email: 'team@smartsquad.io',
-  logo: 'https://smartsquad.io/api/media/file/sq-logo-squared.svg',
-  sameAs: ['https://www.linkedin.com/company/smartsquadsrl', 'https://github.com/smartsquad', 'https://x.com/smartsquadsrl'],
-}
 const publisher = {
   '@type': 'Organization', '@id': organization['@id'],
   name: organization.name, url: organization.url,
@@ -69,7 +63,10 @@ export default defineConfig({
     search: { provider: 'local', options: { miniSearch: { searchOptions: { fuzzy: 0.22, prefix: true } } } },
     docFooter: { prev: 'Previous', next: 'Next' }
   },
-  sitemap: { hostname: origin },
+  sitemap: {
+    hostname: origin,
+    transformItems: items => [...items, { url: 'demos/cmdk' }],
+  },
   head: [
     ['script', { src: '/assets/appearance.js' }],
     ['link', { rel: 'stylesheet', href: '/assets/appearance.css' }],

@@ -12,6 +12,7 @@ import { ArrowRight, ArrowLeft, Copy, Database, Table2, KeyRound, ShieldCheck, D
 import { catalogSQL, inspect, fieldType, plan, fromCatalog, projectURL } from '../../generated/planner.mjs'
 import { version } from '../../generated/release.mjs'
 
+const ready = ref(false)
 const mode = ref('sql')
 const action = ref('setup')
 const geo = ref('')
@@ -41,6 +42,7 @@ async function local(path, method = 'POST') {
   return response.json()
 }
 onMounted(async () => {
+  ready.value = true
   if (location.origin !== 'http://127.0.0.1:64421') return
   try {
     const status = await local('status','GET')
@@ -255,18 +257,24 @@ watch(draft, () => { copied.value = '' })
     <header>
       <a href="/" class="logo"><img src="/mark.svg" alt="KizunaSearch" width="31" height="31"><span aria-hidden="true">KizunaSearch</span></a>
       <ChevronRight :size="15"/><b>Studio</b><small>{{ version }}</small>
-      <nav><a href="/guide">Setup guide</a><a href="/reference/cli">CLI</a></nav>
-      <slot /><ks-appearance />
+      <nav aria-label="Studio"><a href="/guide">Setup guide</a><a href="/reference/cli">CLI</a></nav>
+      <template v-if="ready"><slot /><ks-appearance /></template>
     </header>
     <main v-if="!active" class="connect">
       <div class="intro">
         <span class="badge"><Database :size="16"/> Supabase project</span>
-        <h1>Choose what people<br>can search.</h1>
+        <h1>Choose what people can search.</h1>
         <p>Connect your project, select a table and check the columns you want to index. Studio prepares a migration for you to review in Supabase.</p>
         <ol><li>Read your schema</li><li>Choose the columns to search</li><li>Review the SQL and run a search</li></ol>
-        <button class="subtle" :disabled="busy" @click="sample"><Box :size="16"/>Explore a sample project <ArrowRight :size="15"/></button>
+        <button v-if="ready" class="subtle" :disabled="busy" @click="sample"><Box :size="16"/>Explore a sample project <ArrowRight :size="15"/></button>
       </div>
-      <form @submit.prevent="connect">
+      <div v-if="!ready" class="studio-fallback">
+        <h2>Connect to Supabase</h2>
+        <p>Studio uses JavaScript to read your schema and prepare the SQL in this tab.</p>
+        <p>You can also run <code>npx kizunasearch</code> in a terminal and choose <strong>SQL Editor</strong>. The CLI lets you select the same tables and columns.</p>
+        <a href="/setup/cli">Follow the terminal guide <ArrowRight :size="15" /></a>
+      </div>
+      <form v-else @submit.prevent="connect">
         <h2>Connect to Supabase</h2>
         <div class="tabs">
           <button v-if="terminal" type="button" :disabled="busy" :aria-pressed="mode==='terminal'" @click="mode='terminal'">Terminal</button>
@@ -301,7 +309,7 @@ watch(draft, () => { copied.value = '' })
         <SchemaImport v-else v-model="schemaJSON" :query="catalogSQL" :result="imported" />
         <p v-if="sourceError" role="alert">{{ sourceError }}</p>
         <button v-if="mode!=='managed' || projects.length" type="submit" class="primary" :disabled="busy || (mode === 'sql' && !imported.tables.length)">{{ busy ? 'Reading schema…' : mode==='terminal' && !paired ? 'Pair and load tables' : 'Load tables' }} <ArrowRight :size="16"/></button>
-        <p class="privacy"><Lock :size="14"/>Studio keeps your schema in this tab. <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
+        <footer class="privacy"><Lock :size="14"/>Studio keeps your schema in this tab. <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a></footer>
       </form>
       <form v-if="managed" ref="login" hidden action="/connect/login" method="post" style="display:none"></form>
     </main>

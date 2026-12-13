@@ -11,6 +11,12 @@ function pageMatcher(html, path) {
   return body => body.includes(bundle) && body.includes(page)
 }
 
+function catalogMatcher(html) {
+  const catalog = html.match(/<main>[\s\S]+?<\/main>/)?.[0]
+  if (!catalog?.includes('class="product-label"')) throw Error('Missing built product catalog')
+  return body => body.includes(catalog)
+}
+
 export async function publishedPages(readBuiltFile, fetchText, {
   timeout = 120000, now = Date.now, pause = delay,
 } = {}) {
@@ -22,6 +28,7 @@ export async function publishedPages(readBuiltFile, fetchText, {
     ['/', pageMatcher(readBuiltFile('index.html'), '/')],
     ['/compare', pageMatcher(readBuiltFile('compare.html'), '/compare')],
     ['/faq', pageMatcher(readBuiltFile('faq.html'), '/faq')],
+    ['/demos/cmdk', catalogMatcher(readBuiltFile('demos/cmdk.html'))],
   ])
   const deadline = now() + timeout
   for (;;) {
