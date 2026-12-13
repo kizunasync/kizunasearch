@@ -273,6 +273,7 @@ watch(draft, () => { copied.value = '' })
         <p>Studio uses JavaScript to read your schema and prepare the SQL in this tab.</p>
         <p>You can also run <code>npx kizunasearch</code> in a terminal and choose <strong>SQL Editor</strong>. The CLI lets you select the same tables and columns.</p>
         <a href="/setup/cli">Follow the terminal guide <ArrowRight :size="15" /></a>
+        <footer class="privacy"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
       </div>
       <form v-else @submit.prevent="connect">
         <h2>Connect to Supabase</h2>

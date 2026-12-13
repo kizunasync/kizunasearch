@@ -25,9 +25,9 @@ export async function publishedPages(readBuiltFile, fetchText, {
   const checks = new Map([
     ['/docs/index.json', body => body === index],
     ['/.well-known/agent-skills/index.json', body => body === skill],
-    ['/', pageMatcher(readBuiltFile('index.html'), '/')],
-    ['/compare', pageMatcher(readBuiltFile('compare.html'), '/compare')],
-    ['/faq', pageMatcher(readBuiltFile('faq.html'), '/faq')],
+    ...['', 'compare', 'faq', 'studio', 'privacy', 'terms'].map(slug => [
+      '/' + slug, pageMatcher(readBuiltFile((slug || 'index') + '.html'), '/' + slug),
+    ]),
     ['/demos/cmdk', catalogMatcher(readBuiltFile('demos/cmdk.html'))],
   ])
   const deadline = now() + timeout

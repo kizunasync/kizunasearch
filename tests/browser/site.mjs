@@ -237,7 +237,17 @@ try {
     assert(await preview.locator('.studio-fallback a[href="/setup/cli"]').isVisible())
     assert.equal(await preview.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
     if (process.env.KS_SHOTS) await preview.screenshot({ path: process.env.KS_SHOTS + '/static-studio.jpg' })
-    console.log('The public inventory and terminal alternative work with scripting disabled')
+    for (const [path, expected] of [['/privacy', 2], ['/terms', 1]]) {
+      const link = preview.locator('.studio-fallback footer a[href="' + path + '"]')
+      assert(await link.isVisible())
+      await link.click()
+      await preview.waitForURL(local + path)
+      const addresses = preview.locator('a[href="mailto:team@smartsquad.io"]')
+      assert.equal(await addresses.count(), expected)
+      for (const address of await addresses.all()) assert(await address.isVisible())
+      await preview.goBack()
+    }
+    console.log('Public products, CLI instructions and legal contacts work with scripting disabled')
   } finally {
     await staticView.close()
   }
