@@ -91,6 +91,7 @@ jobs:
           npm --prefix tests/browser ci --ignore-scripts --no-fund --no-audit
           node tests/acceptance/setup.mjs javascript
           node tests/acceptance/run.mjs javascript typescript
+          node tests/acceptance/comparison.mjs
           node tests/browser/apps.mjs
       - name: Check the downloadable example
         run: |

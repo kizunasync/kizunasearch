@@ -5,7 +5,7 @@ description: "Query the public audio catalog over HTTPS without an API key and c
 
 # Playground API
 
-The website accepts `POST /api/search` with a JSON body. It reads 128 public sample products in memory. It cannot reach your Supabase database. Use sample terms here and keep customer data and credentials out of the public demo.
+Send a JSON request to `POST /api/search` to try the same matcher as the homepage. It reads 128 public products in memory and has no access to your Supabase project. Use sample terms and leave customer data and credentials out of the request.
 
 ## Request
 
@@ -23,7 +23,7 @@ curl --fail-with-body https://search.kizunasync.com/api/search \
 
 ## Response
 
-For the request above, expect `total` of 2 and `unfiltered` of 4. The result IDs are 1 and 8. Both highlight the letters “Hea”, “p” and “ones” in Headphones.
+This request finds four products before filtering by brand (`unfiltered`) and two after (`total`). Products 1 and 8 both highlight <mark>Hea</mark>d<mark>p</mark>h<mark>ones</mark>.
 
 | Field | Meaning |
 | --- | --- |
@@ -36,6 +36,6 @@ A valid request with no matches returns HTTP 200 and an empty `hits` array. Inva
 
 ## Fallback behavior
 
-The website waits briefly after each input change and cancels older searches. If the request fails or exceeds 4.5 seconds, the page searches the same public rows in the browser and displays **Offline sample**. That label means you are seeing a fallback. You can still inspect the UI, but the results cannot confirm server availability.
+The homepage waits briefly after each keystroke and cancels older searches. If the request fails or takes longer than 4.5 seconds, the page searches the same public products in your browser. The **Offline sample** label tells you when that happens. You can keep testing the interface while the server is unavailable.
 
-For your own data, [set up a function](/guide) and use the [RPC result format](/reference/rpc). The playground uses exclusive end offsets for its ranges. The database function returns character offsets and lengths.
+When you [add search to your table](/guide), use the [RPC result format](/reference/rpc). Pay attention to the second number in each highlight pair. The playground returns the exclusive end offset. The database function returns the length.

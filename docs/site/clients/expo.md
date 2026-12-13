@@ -5,13 +5,13 @@ description: "Add a React Native search screen to Expo using the same Supabase s
 
 # Search with Expo and React Native
 
-Build a product search screen for an Expo app. Users can submit from the keyboard or the button. A FlatList shows the ranked rows.
+Build a search screen for Expo. Users can press Search on the keyboard or tap a button. A `FlatList` shows the matches in the order the database returns them.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
-If your Expo app already signs people in, pass that Supabase client to the screen. If you’re connecting for the first time, use the [Supabase Expo setup](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native). For an Expo project, let its installer choose compatible packages.
+Pass the client your app uses for sign-in. If you’re [connecting Expo to Supabase](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native) for the first time, let Expo choose compatible packages.
 
 ::: code-group
 
@@ -33,7 +33,7 @@ bunx expo install @supabase/supabase-js react-native-url-polyfill expo-sqlite
 
 :::
 
-Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the app environment. Use only values intended for the installed app. Initialize the client once, outside the screen.
+Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in your app’s environment. Anyone with the app can read these values. Use the publishable key and create the client once outside the screen.
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -46,15 +46,7 @@ Wait for your authentication flow to restore the session before showing private 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-Call `useSearch(supabase)` from a React component. Await the returned `search` function in a press handler and catch failures there.
-
-<PlatformExamples platform="expo" />
-
-The code above tests the request with a fixed search term. The full screen reads the value from the text input.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -79,6 +71,14 @@ bun add kizunasearch
 ```
 
 :::
+
+### Run your first query
+
+Call `useSearch(supabase)` from a React component. Await the returned `search` function in a press handler and catch failures there.
+
+<PlatformExamples platform="expo" />
+
+The code above tests the request with a fixed search term. The full screen reads the value from the text input.
 
 ## 3. Add a mobile search screen
 

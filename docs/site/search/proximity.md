@@ -5,11 +5,11 @@ description: "Require two words to appear in order in the same column, then adju
 
 # Search for nearby words
 
-A search for `coffee shop` might need to match “coffee and music shop” while excluding a paragraph that mentions coffee and a shop in different sentences. A word gap gives you control over that distance. To find nearby places on a map, use [geosearch](/search/geo).
+To find “coffee shop” and “coffee and music shop”, allow up to two words between `coffee` and `shop`. A smaller gap makes the match stricter. If you're looking for places near a point on a map, use [geosearch](/search/geo).
 
 ## Enable word proximity
 
-In Studio, select a text or varchar column under **Search**, open **Partial words, location, vectors and filters** and choose **Word proximity**. Review and install the migration. For an existing search, [edit its settings](/setup/lifecycle).
+In Studio, select **Search** for a `text` or `varchar` column. Open **Partial words, location, vectors and filters** and select **Word proximity**. Review and apply the migration. If you already have search on this table, [edit its settings](/setup/lifecycle).
 
 The equivalent flag for a new table is `--proximity`.
 
@@ -20,11 +20,11 @@ npx kizunasearch plan --table places --key id --search title --proximity --out p
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch plan --table places --key id --search title --proximity --out places.sql
+pnpm dlx kizunasearch plan --table places --key id --search title --proximity --out places.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch plan --table places --key id --search title --proximity --out places.sql
+yarn dlx kizunasearch plan --table places --key id --search title --proximity --out places.sql
 ```
 
 ```sh [bun]
@@ -70,4 +70,4 @@ if (error) throw error
 
 :::
 
-Omit `max_gap` for ordinary word matching. Try titles from your own language before choosing a default. [Check how word matching works](/search/matching).
+Leave out `max_gap` to go back to [ordinary word matching](/search/matching). Try both settings on titles in the languages your readers use.

@@ -9,9 +9,11 @@ export const sidebar = [
   group('Get started', [
     ['intro', 'What is KizunaSearch?'],
     ['guide', 'Add search to a table'],
+    ['compare', 'Compare with Supabase search'],
     ['agents/start', 'Set up with an agent'],
     ['getting-started/how-it-works', 'How it works'],
     ['getting-started/requirements', 'Project requirements'],
+    ['faq', 'FAQ'],
   ]),
   group('Configure search', [
     ['getting-started/existing-project', 'Connect with Studio'],

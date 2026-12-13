@@ -5,7 +5,7 @@ description: "Check extension availability, inspect the generated indexes and di
 
 # PGroonga and your indexes
 
-PGroonga indexes the [columns you selected](/reference/types) inside your Supabase database. Postgres maintains the index as your application writes rows. Your project pays the storage and write cost for each additional index.
+Postgres updates each search index as you write to the table. Most [searchable types](/reference/types) use PGroonga. Exact decimals use a B-tree index. Both use disk space and add work to writes, so start with the columns your users search most often.
 
 ## Check the extension
 
@@ -17,7 +17,7 @@ select extversion, extnamespace::regnamespace as extension_schema
 from pg_extension where extname = 'pgroonga';
 ```
 
-If the first query returns nothing, check your server image or ask your Supabase administrator whether the extension is available. If only the second result is empty, the generated migration will try to enable PGroonga in `extensions`. An installation in another schema requires a separate review. Read [Supabase’s PGroonga guide](https://supabase.com/docs/guides/database/extensions/pgroonga) before changing an existing installation.
+If the first query returns no rows, check whether your Postgres installation includes PGroonga. If only the second query returns no rows, the migration tries to enable PGroonga in `extensions`. If it’s already installed in a different schema, read the [Supabase PGroonga guide](https://supabase.com/docs/guides/database/extensions/pgroonga) before you change it.
 
 ## Inspect what was created
 
@@ -30,8 +30,8 @@ from pg_index i
 where i.indrelid = 'public.products'::regclass;
 ```
 
-Expect `ss_products_1` for the first search field. A second field gets `ss_products_2`. Compare the actual definitions with your migration. The order of fields in the plan determines the numbers.
+For `products`, the first search field uses `ss_products_1` and the second uses `ss_products_2`. Check the column names against your migration. The numbers follow the order of the fields in your plan.
 
 ## When a typo stops matching
 
-Try an exact word first under the same user session. If that works, check that the generated query still passes the correct index name to `pgroonga_condition` for each full-text column. We found that an unqualified matcher on a small test table could return exact results and miss the corrected spelling. Test with a realistic sample of your own data before changing the [matching rules](/search/matching).
+Keep the same user session and try the correct spelling. If that works, compare the index names above with the names the function passes to `pgroonga_condition`. A missing index name can leave exact matches working while misspellings disappear. [Test a few real queries](/search/matching) before adjusting your matching rules.

@@ -2,15 +2,9 @@
 
 KizunaSearch adds `searchRows` and `searchPage` to your Supabase Kotlin client. Both calls reuse the current session. Start with the [setup guide](https://search.kizunasync.com/guide) to create a search function for your table.
 
-## Install from Maven Central
+## Release status
 
-Add the following dependency to an Android or JVM application that already uses Supabase Kotlin. Keep your PostgREST plugin and Ktor engine. This alpha uses Supabase Kotlin 3.9.0.
-
-```kotlin
-dependencies {
-    implementation("com.kizunasync:kizunasearch:0.1.1-alpha.1")
-}
-```
+The Maven Central release is pending. Use the [Supabase RPC examples](https://search.kizunasync.com/clients/kotlin?client=supabase) with your existing PostgREST plugin and Ktor engine. The adapter below targets Supabase Kotlin 3.9.0.
 
 ## Query a table
 

@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick, useId, onUnmounted } from 'vue'
 import { ArrowUpRight, Check, ChevronDown, Copy } from '@lucide/vue'
 import ClientSetup from './ClientSetup.vue'
+import { sdkNotice } from '../../shared/availability.mjs'
 import CodeText from './CodeText.vue'
 import { clientLabels, clientPreference, preference } from './preferences.mjs'
 
@@ -23,6 +24,10 @@ const active = computed(() => {
   return props.items.find(item => item.id === language) ?? props.items[0]
 })
 const direct = computed(() => client.value.value === 'supabase')
+const caption = computed(() => {
+  if (direct.value) return 'Call the function with Supabase alone.'
+  return sdkNotice(active.value.id) || 'Use the SDK with your Supabase client.'
+})
 const source = computed(() => direct.value ? active.value.native : active.value.code)
 const html = computed(() => direct.value ? active.value.nativeHtml : active.value.html)
 const guide = computed(() => '/clients/' + active.value.id + '?client=' + client.value.value)
@@ -107,7 +112,7 @@ onUnmounted(() => clearTimeout(timer))
       </div>
       <div :id="id + '-code'" role="tabpanel" :aria-labelledby="id + client.value.value">
         <div class="caption">
-          <span>{{ full ? active.file + ' · ' : '' }}{{ direct ? 'Call the function with Supabase alone.' : 'Preview the SDK with your Supabase client.' }}</span>
+          <span>{{ full ? active.file + ' · ' : '' }}{{ caption }}</span>
           <a v-if="!platform" :href="guide" :target="studio ? '_blank' : undefined" rel="noopener">{{ active.label }} guide <ArrowUpRight :size="13"/></a>
         </div>
         <div ref="panel" class="source-code" tabindex="0" :aria-label="active.label + ' code'">

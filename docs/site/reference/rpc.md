@@ -5,7 +5,7 @@ description: "Call the generated Supabase function, narrow the search to one fie
 
 # Postgres function
 
-For `public.products` the migration creates `public.kizunasearch_products`. Substitute the name shown in your SQL review. Send named arguments with your application's existing client.
+The migration for `public.products` creates `public.kizunasearch_products`. To search a different table, use the function name from your SQL preview. Send named arguments through the Supabase client your app already uses.
 
 <ClientSetup platform="vanilla" />
 
@@ -28,11 +28,11 @@ if (error) throw error
 
 An unknown field, incompatible comparison or value that cannot be parsed for the requested field returns no matches. Check the [type table](/reference/types) for array, UUID and JSON inputs.
 
-If you selected location, embeddings, exact filters or word proximity, the function also accepts `options jsonb`. See [geography](/search/geo), [semantic queries](/search/hybrid) and [exact filters](/search/filters). In semantic mode you may pass an empty `q` with a nonzero query vector. The separate [page function](/search/pages) accepts `options` and `page` even with a basic text configuration.
+If you enabled [geosearch](/search/geo), [vector search](/search/hybrid), [exact filters](/search/filters) or [word proximity](/search/proximity), pass those settings in `options` as a JSON object. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](/search/pages) accepts `options` and `page` even for a basic text search.
 
 ## Result fields
 
-Each call returns up to 20 matching rows. With `name` searchable and both `name` and `brand` included in results, a hit can look like this.
+Each call returns up to 20 matches. Here’s one result for `headphones` when the app displays the name and brand.
 
 ```json
 {
@@ -47,10 +47,11 @@ Each call returns up to 20 matching rows. With `name` searchable and both `name`
 | --- | --- |
 | `id` | The primary key as text. Use this for navigation and list keys. |
 | `fields` | The fields you chose under **In results** or passed to `--return`. A database null appears as JSON null. |
-| `score` | PGroonga’s score for basic search. It can be zero for a valid match. Advanced searches use reciprocal rank scores. |
-| `positions` | Matches in displayed text and varchar fields as zero-based character offsets and lengths. A fuzzy hit may have no literal span. [Partial word matching](/search/matching#match-partial-words) also reports runs of matched letters. |
+| `score` | A basic search uses PGroonga’s score, which can be zero. [Field weights](/search/ranking) and [reciprocal ranks](/search/hybrid#combine-two-result-lists) change the scale. |
+| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A typo can match without a literal span. [Partial words](/search/matching#match-partial-words) can produce several spans in one name. |
+| `distance_m` | Functions that accept `options` also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
 
-Results sort by descending score, then by the underlying primary key. The function runs with the caller’s [existing permissions](/setup/permissions). Treat an error as a failed request and an empty array as a completed search with no visible matches.
+By default, higher scores come first. The primary key breaks ties. For [nearby results](/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
 
 ## Check the database directly
 

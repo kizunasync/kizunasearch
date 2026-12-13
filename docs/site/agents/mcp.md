@@ -5,11 +5,11 @@ description: "Inspect a schema and plan search with MCP. Let the owner approve o
 
 # Connect an MCP agent
 
-Use Model Context Protocol (MCP) when the coding agent can start a local process. For a shell-only agent, follow [the CLI workflow](/agents/start). A script can use the same tools over [local HTTP](/agents/api).
+Connect your editor to KizunaSearch through the Model Context Protocol (MCP). The editor starts the server on your computer. If your agent only runs shell commands, use [the CLI workflow](/agents/start). For a script, try the [local HTTP API](/agents/api).
 
 ## Start an MCP server
 
-Give the host an absolute path to the [schema export](/getting-started/existing-project). Replace the example path before starting the client.
+Add this entry to your editor’s MCP configuration. Replace `/path/to/tables.json` with the absolute path to your [schema export](/getting-started/existing-project).
 
 ```json
 {
@@ -36,7 +36,7 @@ To keep the CLI version fixed, replace `kizunasearch` in the arguments with `kiz
 
 1. Call `inspect` and find the table. If you need a fresh export, `schema` returns the query for the owner to run.
 2. Call `info` with the table name. If `installed` exists, use `plan_edit` for a change.
-3. For a new table, call `plan` with the verified key, search fields, display fields and client choice. For an initial check, add `"summary": true`. You’ll get the configuration, digest and app call. Omit `summary` to retrieve the full SQL for review.
+3. If the table has no search function, call `plan` with the key, search fields, display fields and client you verified. Add `"summary": true` for a quick look at the configuration, digest and app call. Omit `summary` to get the SQL for review.
 
 ```json
 {
@@ -50,7 +50,7 @@ To keep the CLI version fixed, replace `kizunasearch` in the arguments with `kiz
 }
 ```
 
-The result includes the planned SQL, its digest, the configuration and a client call. When `checkedCatalog` is false, the plan only reflects the caller’s field names. Fetch a fresh catalog and verify it before requesting approval.
+Check `checkedCatalog` in the response. If it’s false, the agent supplied field names without checking them against a schema. Get a fresh export and verify those names before asking for approval.
 
 ## Give an agent one approved change
 
@@ -75,7 +75,7 @@ Both setup and edit accept `geo` and `vector` column names, plus booleans for `f
 
 ## Check a plan before deployment
 
-Ask the agent to read the result back in plain language. Confirm that `checkedCatalog` is true, the returned fields include only values your app needs and the roles match the intended audience. Ask it to show the migration and the query you’ll use for verification. A digest identifies a draft. Only the owner’s approval for a specific project allows a managed change.
+Ask the agent to explain who can call the function and which fields will appear in results. Check that `checkedCatalog` is true, then read the migration and the query the agent will use to test it. The digest tells you which plan you’re reviewing. The project owner still needs to approve that plan before the agent can apply it.
 
 Try this in a fresh conversation with your configured host.
 

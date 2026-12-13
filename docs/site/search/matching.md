@@ -1,17 +1,19 @@
 ---
 title: "Typos and prefixes"
-description: "Tune your test queries to the columns you chose and understand where PGroonga differs from the browser demonstration."
+description: "Check how a search handles typing errors, unfinished words and shortened names. See when partial matching helps."
 ---
 
 # Typos and prefixes
 
-Start with a visible row in your own project. If its name is Wireless Headphones, first confirm that `headphones` finds it. Try `headpones` next. With both terms under the same session, you can tell a spelling problem from a visibility problem.
+Search for `headphones`, then try `headpones` with the same account. If the correct spelling finds Wireless Headphones, you know the row is visible. Now you can test how the search handles the missing h.
 
 ## How your function matches
 
-The generated function trims surrounding spaces, escapes PGroonga query syntax and evaluates each selected full-text field (`text`, `varchar` or `text[]`) with a full query and a final prefix query. The prefix path lets a person start typing a word and see matches before they finish it. A term such as `headph` can find Headphones.
+For a `text`, `varchar` or `text[]` field, KizunaSearch checks the whole query and also treats the last term as a prefix. A shopper can find Headphones while they're still typing `headph`. The function trims spaces at the edges and escapes special punctuation with `pgroonga_query_escape`.
 
-A row qualifies if a searched field matches. [Other types](/reference/types) use typed comparisons, JSON searches or array matches. For a multiword query, one field needs to satisfy the query. Words split across different columns can produce different results from words that appear together in a single field.
+Supabase web search and PGroonga interpret some queries differently. In the [product comparison](/compare), both found the same 12 products for `headphones OR speaker`. Only Supabase web search treated the minus sign in `wireless -headphones` as an exclusion.
+
+The function checks each field separately. For a query that requires two words, a product with one word in its name and the other in its description can be missing from the results. [Numbers, IDs, JSON and arrays](/reference/types) each have their own matching rules.
 
 The migration passes a fuzzy distance ratio of `0.25` and an explicit index name to [pgroonga_condition](https://pgroonga.github.io/reference/functions/pgroonga-condition.html). Token length, script and tokenizer affect the outcome. A returned row may have no literal [highlight position](/search/highlights) when the match came from a correction.
 
@@ -19,11 +21,11 @@ If the right rows show up in the wrong order, [give the most important field mor
 
 ## Test the search people actually use
 
-Collect a small set of exact names, misspellings, abbreviations and queries that should return nothing. Test signed-in and anonymous users separately if you support both. If an important term fails, check which field contains it and whether the caller can read that row. Inspect the [index definition](/setup/pgroonga) before changing the threshold.
+Try names people search for, common misspellings and a query you expect to return nothing. If you allow visitors to search, try each query before and after signing in. When a word goes missing, check the field it appears in, the user's read permissions and the [index definition](/setup/pgroonga).
 
 ## Match partial words
 
-For short titles and labels, open **Partial words, location, vectors and filters** in Studio and enable **Match partial words on short labels**. In the CLI use `--fragments`. This adds a function that can match shortened words and common omissions when a PGroonga match alone would miss them.
+If people shorten names or add spaces in the middle of a word, open **Partial words, location, vectors and filters** in Studio. Turn on **Match partial words on short labels** or pass `--fragments` in the CLI. You can [compare these searches with the setting on and off](/compare).
 
 | What someone types | Matched letters |
 | --- | --- |
@@ -33,11 +35,15 @@ For short titles and labels, open **Partial words, location, vectors and filters
 | `wir phones` | <mark>Wir</mark>eless Head<mark>phones</mark> |
 | `wispeker` | <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark> |
 
-The extra pass examines the first 256 characters of a label with up to 32 words. It can scan rows, so measure response times on a staging copy of your catalog before enabling it. For long articles, start with PGroonga alone. Keep the field in results to receive [highlight positions](/search/highlights).
+Use this option for short labels. The extra check looks at the first 256 characters and skips labels that split into more than 32 parts in that span. It handles queries of 4 to 80 characters with letters, digits and spaces, up to four terms.
+
+This check can scan rows. Measure response times on a staging copy of your catalog before you enable it. For long articles, start with PGroonga alone. Select **In results** for the field if you want [highlight positions](/search/highlights).
 
 ## Compare the playground
 
-Try `head phones`, `headpphones` or `heapones` on the [homepage](/). Each finds four products with typo tolerance enabled. Try `wispeker` to see <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>. The homepage uses [an in-memory catalog](/reference/playground). In the [product example](/examples/playground), look for **Supabase Postgres** to see how the installed function handles the same request. Check your own names, spellings and row policies before rolling it out.
+Try `head phones`, `headpphones` or `heapones` on the [homepage](/). Each finds four products with typo tolerance on. Try `wispeker` to see <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>.
+
+The homepage searches a [sample catalog](/reference/playground). The [product example](/examples/playground) labels the source of each response. For results from your own database, [test the installed function](/recipes/testing) with your data and permissions.
 
 ## Require literal words
 

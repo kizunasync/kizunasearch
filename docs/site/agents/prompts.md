@@ -5,7 +5,7 @@ description: "Copy a prompt to prepare a migration, review its permissions or ad
 
 # Prompts for your coding agent
 
-Choose the prompt that matches what your project already has. Each works with an agent that can read your application and run the [installed CLI](/reference/cli#install-the-cli). Give it a project name and an approved schema export. Keep credentials and real customer data out of the conversation.
+Choose a prompt based on whether you already have a migration or a search function. Your agent needs access to the app code and the [CLI](/reference/cli#install-the-cli). Share a schema export that contains only the tables it needs. Keep credentials and customer records out of the conversation.
 
 ## Add search to a table
 
@@ -13,11 +13,11 @@ Use this when the app has a Supabase table and no search function. Add the name 
 
 <AgentPrompt />
 
-For example, you could add “Use the products page. Shoppers can search names, see brands and open only published products. An internal cost must never appear in results.” Ask for the migration and the changed app files together.
+For a shop, you could add “Use the products page. Shoppers can search by name and see each brand. They should only find published products. Never include the internal cost in a result.” Ask the agent to show the migration alongside the app changes.
 
 ## Review a proposed migration
 
-Use this before running SQL. Give the agent the migration file and a fresh catalog so it can compare the intended columns with the current schema.
+Before you run SQL, ask the agent to compare the migration with a fresh schema export.
 
 <AgentPrompt kind="review" />
 
@@ -25,7 +25,7 @@ Confirm which user will run the migration, which app roles can search and how yo
 
 ## Connect an existing function
 
-Use this when your database already has the generated function. Give the agent the platform and screen name. Say whether you prefer the [SDK or a direct call](/clients/overview).
+If the search function already exists, give the agent the platform and screen name. Say whether you prefer the [SDK or a direct call](/clients/overview).
 
 <AgentPrompt kind="app" />
 

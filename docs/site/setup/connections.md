@@ -5,15 +5,17 @@ description: "Connect a hosted or self-hosted Supabase project to Studio, or imp
 
 # Connect through Supabase
 
+You can choose columns in a browser while a terminal handles the connection to Supabase. If you only need a SQL file, [import your schema from SQL Editor](/getting-started/existing-project#use-sql-editor). That option works without a token or an OAuth app.
+
 ## Choose a connection method
 
-The [CLI](/reference/cli) lists your projects when you choose **Supabase account** and supply a personal access token. Select a project, review the table name and confirm the project reference. The schema request reads metadata. Applying a reviewed migration requires separate confirmation.
+To pick a hosted project, run the [CLI](/reference/cli), choose **Supabase account** and enter a personal access token. Check the project name and reference before you load the schema. The CLI asks for separate approval before it applies a migration.
 
-To use a browser without account access, [import the SQL Editor result](/getting-started/existing-project#use-sql-editor). That route works without an OAuth app.
+If your team manages its own database, use a [PostgreSQL connection service](/setup/connected-changes#use-a-self-hosted-database).
 
 ## Pair Studio with your terminal
 
-If you already [configured a cloud project or a PostgreSQL service](/setup/connected-changes#choose-a-project-explicitly), the CLI can read its schema for Studio. Your access token or database password stays in the CLI process. This option needs [0.1.1-alpha.1](/reference/cli#install-the-cli).
+Once you’ve [selected a project or a PostgreSQL service](/setup/connected-changes#choose-a-project-explicitly), start Studio from the [CLI](/reference/cli#install-the-cli). The CLI reads the schema for your browser and keeps the credentials in the terminal process.
 
 For a hosted project, set `PROJECT_REF` to the reference you see in the Supabase dashboard.
 
@@ -24,11 +26,11 @@ npx kizunasearch studio --remote="$PROJECT_REF"
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch studio --remote="$PROJECT_REF"
+pnpm dlx kizunasearch studio --remote="$PROJECT_REF"
 ```
 
 ```sh [yarn]
-yarn kizunasearch studio --remote="$PROJECT_REF"
+yarn dlx kizunasearch studio --remote="$PROJECT_REF"
 ```
 
 ```sh [bun]
@@ -46,11 +48,11 @@ npx kizunasearch studio --remote=self:office
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch studio --remote=self:office
+pnpm dlx kizunasearch studio --remote=self:office
 ```
 
 ```sh [yarn]
-yarn kizunasearch studio --remote=self:office
+yarn dlx kizunasearch studio --remote=self:office
 ```
 
 ```sh [bun]
@@ -66,7 +68,7 @@ bunx kizunasearch studio --remote=self:office
 
 <DocImage src="/images/studio-pair.jpg" alt="The Terminal tab asks for the one-time pairing code from the CLI." />
 
-To disconnect, choose **Change project** and then **End terminal session**. The session expires after an hour. Restart the command to get a new code. Keep the terminal open while using Studio.
+Keep the terminal open while you use Studio. The session ends after an hour. To disconnect sooner, select **Change project** and then **End terminal session**. Run the command again for a new code.
 
 ### Apply from a paired session
 
@@ -79,11 +81,11 @@ npx kizunasearch studio --remote="$PROJECT_REF" --allow-apply
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch studio --remote="$PROJECT_REF" --allow-apply
+pnpm dlx kizunasearch studio --remote="$PROJECT_REF" --allow-apply
 ```
 
 ```sh [yarn]
-yarn kizunasearch studio --remote="$PROJECT_REF" --allow-apply
+yarn dlx kizunasearch studio --remote="$PROJECT_REF" --allow-apply
 ```
 
 ```sh [bun]
@@ -92,7 +94,9 @@ bunx kizunasearch studio --remote="$PROJECT_REF" --allow-apply
 
 :::
 
-Review the SQL and type the exact target shown in Studio. The approval is valid for ten minutes and covers just that migration. **Apply migration** installs the function and indexes. For removal, **Remove search** drops the managed search objects and leaves the table intact. Save the operation ID and reload the table to inspect the result. If the connection drops, [check the receipt](/setup/connected-changes) before you retry.
+Check the SQL, then type the exact target shown in Studio. Your approval covers that migration for ten minutes. **Apply migration** installs the indexes and functions. **Remove search** removes the search objects and keeps the table.
+
+Save the operation ID and reload the table to check the result. If you lose the connection, [check the receipt](/setup/connected-changes#recover-after-an-interruption) before you retry.
 
 ## Run Studio locally
 
@@ -103,11 +107,11 @@ npx kizunasearch studio
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch studio
+pnpm dlx kizunasearch studio
 ```
 
 ```sh [yarn]
-yarn kizunasearch studio
+yarn dlx kizunasearch studio
 ```
 
 ```sh [bun]
@@ -116,10 +120,12 @@ bunx kizunasearch studio
 
 :::
 
-Open [local Studio](http://127.0.0.1:64421). The bridge listens on loopback. If your team already has a [Supabase OAuth integration](https://supabase.com/docs/guides/integrations/build-a-supabase-integration), configure the callback as `http://127.0.0.1:64421/connect/callback`. Supply `KIZUNASEARCH_CLIENT_ID` and `KIZUNASEARCH_CLIENT_SECRET` to the CLI process through your secret manager. The **Account** tab appears only when both are present.
+Open [Studio on this computer](http://127.0.0.1:64421). Only programs on this computer can reach the local connection service.
 
-The bridge keeps the access token in memory, checks the callback state and uses PKCE. Select **Disconnect account** or stop the process to end the local session. You can revoke the grant from Supabase. No hosted partner listing or shared KizunaSync authorization is required for the other connection methods.
+To show the **Account** tab, configure your team’s [Supabase OAuth app](https://supabase.com/docs/guides/integrations/build-a-supabase-integration) with the callback `http://127.0.0.1:64421/connect/callback`. Use your secret manager to supply `KIZUNASEARCH_CLIENT_ID` and `KIZUNASEARCH_CLIENT_SECRET` to the CLI process.
+
+The connection service keeps the access token in memory and checks the OAuth callback with state and PKCE. Choose **Disconnect account** or stop the process to end your local session. To revoke the grant, use Supabase.
 
 ## Review before applying
 
-In a browser-only session, download the SQL and apply it through your migration workflow or Supabase SQL Editor. Refresh the schema export after a change. Select the installed table to edit the configuration or prepare removal of its function and indexes.
+When you use Studio in the browser without a paired terminal, download the migration and [apply the SQL](/setup/deployment) through your normal workflow. After a change, import a fresh schema so Studio can show the installed settings.

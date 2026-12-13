@@ -1,11 +1,11 @@
 ---
 title: "Filters and visibility"
-description: "Choose between filtering a short result list and adding a database predicate before ranking."
+description: "Apply a brand or price filter before ranking, or narrow the suggestions your app already has."
 ---
 
 # Filters and visibility
 
-Suppose a person searches for headphones and then selects the Audio brand. If the brand only helps refine the first few suggestions, include `brand` as a returned field in [Studio](/studio) and filter those hits in the app.
+A shopper searches for headphones and chooses Audio from the brand menu. If you only need to narrow the suggestions already on screen, include `brand` under **In results** in [Studio](/studio) and filter the hits in your app. To search the entire catalog, [filter before ranking](#filter-the-whole-catalog).
 
 <ClientSetup platform="vanilla" />
 
@@ -35,7 +35,7 @@ If every search must exclude drafts, configure a [fixed condition](/setup/permis
 
 ## Filter the whole catalog
 
-The generated function returns at most 20 results. The snippet above cannot find an Audio product ranked 21st. To filter before ranking, include the brand in `--search name,brand` and enable `--filters`. Pass the exact stored value. Unknown filter keys produce no matches.
+The basic function returns up to 20 hits. Filtering those hits in the app can miss an Audio product ranked 21st. To include it, select `name` and `brand` as searchable columns and enable **Exact filters**. In the CLI, use `--search name,brand --filters`. Pass the brand exactly as you store it. An unknown filter key returns no matches.
 
 ::: code-group
 
@@ -66,7 +66,7 @@ To search a single field or compare numbers and timestamps, use the [optional ar
 
 ## Limit a numeric field
 
-For a price slider, index the integer `price` field as well as the product name. The example assumes you enabled **Exact filters** and included `price` in the results so it can also be a sort key. Both bounds include their endpoints. You can omit either boundary. For a PostgreSQL `numeric` price, send decimal strings such as `{ gte: '40.00', lte: '120.00' }` to keep every digit.
+For a price slider, add `price` to **Search** and **In results** and enable **Exact filters**. This example uses integer prices and sorts by `price`. Both bounds include their endpoints, so products priced at 40 and 120 qualify. Omit either bound if you only need a minimum or a maximum.
 
 ::: code-group
 
@@ -95,10 +95,10 @@ if (error) throw error
 
 :::
 
-Use JSON numbers for the bounds. A missing price never passes a range test. [Try the filter](/examples/playground) and check how the totals change with the price.
+For an integer price, send JSON numbers as shown above. For an exact Postgres `numeric` price, send decimal strings such as `{ gte: '40.00', lte: '120.00' }` to preserve every digit. A missing price never passes a range test. [Try the price filter](/examples/playground) and watch the totals change.
 
 ## Protect private rows
 
-If the search box should exclude drafts even for an editor who can read them, [set a fixed condition](/setup/permissions#keep-drafts-out-of-search) such as `published:true`. The function applies it before ranking and counting results. App users cannot remove it by clearing the filters.
+A [fixed condition](/setup/permissions#keep-drafts-out-of-search) such as `published:true` applies before ranking and counting, even for an editor who can read drafts. Clearing the brand or price filter leaves this condition in place.
 
 Use row-level security to enforce who may see a product. Hiding an item in the interface still exposes it in the response. The same visibility rules must apply if you add counts, facets or suggestions. Check a restricted product under a second account before making those controls available.

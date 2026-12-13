@@ -5,9 +5,9 @@ description: "Search through a signed-in Supabase Swift client and display decod
 
 # Search with Swift and SwiftUI
 
-Use SwiftUI to display search results from your Supabase project. The SDK decodes a generic `Hit<Fields>`. With the direct call, the app owns both the row and field types.
+Show product names in a SwiftUI list. The SDK provides `Hit<Fields>`, so you only define the fields you need. For a direct RPC call, you define the whole result type.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -15,7 +15,7 @@ Use the same `SupabaseClient` as the rest of the app. For a new connection, add 
 
 <ClientSetup platform="swift" />
 
-Create the client at the app boundary, then pass the same instance down to the view after sign-in.
+Create one client when your app starts. After sign-in, pass that instance to the view.
 
 ## 2. Choose how to call search
 

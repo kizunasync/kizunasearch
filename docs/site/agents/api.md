@@ -5,11 +5,11 @@ description: "Give a local process access to schema inspection, migration planni
 
 # Use the local HTTP API
 
-The HTTP API is for a script or an agent running on the same computer. It exposes the same operations as the [MCP server](/agents/mcp). By default it prepares SQL for review. The owner can also [authorize one change](/agents/approved-change) on a connected project.
+Use the HTTP API from a script or agent on the same computer. You can inspect a schema, prepare SQL and run a search without implementing an [MCP client](/agents/mcp). By default the server can’t install a migration. The owner can [authorize one change](/agents/approved-change) on a connected project.
 
 ## Start the server
 
-[Install the CLI](/reference/cli#install-the-cli). Save a fresh [schema export](/getting-started/existing-project) as `tables.json`. Set `KIZUNASEARCH_API_TOKEN` through your local secret manager to a random secret of at least 32 characters. Supply it to the server and the calling process. Use a different secret from the Supabase keys.
+[Install the CLI](/reference/cli#install-the-cli) and save a fresh [schema export](/getting-started/existing-project) as `tables.json`. Use your secret manager to generate a random token of at least 32 characters. Set `KIZUNASEARCH_API_TOKEN` in both the server and the process that will call it. Never reuse a Supabase key for this token.
 
 ::: code-group
 
@@ -31,7 +31,7 @@ bunx kizunasearch serve --catalog tables.json
 
 :::
 
-The listener is `http://127.0.0.1:64422`. Use a local client such as curl. The server rejects requests with a browser Origin header.
+Send requests to `http://127.0.0.1:64422` from a local client such as curl. The server rejects requests that include an `Origin` header, so you can’t call it from a web page.
 
 ## Prepare a call and a migration
 
@@ -51,7 +51,7 @@ curl --fail-with-body http://127.0.0.1:64422/v1/plan \
   }'
 ```
 
-Check `checkedCatalog` before trusting schema assumptions. Read `config` and `sql`. For the application, use `snippets[0].setup` and `snippet` together. Record `sha256` with the reviewed SQL. Running this request a second time does not install anything.
+Check `checkedCatalog` to see whether the server checked your column names against the schema. Review `config` and `sql`, then save `sha256` with the SQL. Use `snippets[0].setup` to initialize the client and `snippet` to call search. You can request another plan without changing the database.
 
 ## Operations
 
@@ -68,7 +68,7 @@ Send a JSON object in the body of every POST. Empty input is `{}`.
 | `/v1/plan_edit` | Pass `table` and the settings to replace for an installed search. |
 | `/v1/plan_remove` | Pass `table` to draft removal for the installed configuration. |
 | `/v1/search` | Pass `table` and `query`. The host provides the app credentials. |
-| `/v1/docs_search` | Pass `query` to search the packaged manual. |
+| `/v1/docs_search` | Pass `query` to search the packaged manual. To read a full page, use the [CLI](/agents/documentation) or MCP. |
 
 ## Use an approved plan
 
@@ -84,7 +84,7 @@ The [operator's approval steps](/agents/approved-change) enable three more POST 
 
 ## Preview a vector refresh
 
-For a table with installed vector search, `POST /v1/index-plans` accepts the same input as the MCP tool `preview_index`. This example asks for SQL to export up to 10 failed jobs.
+For a table with vector search, `POST /v1/preview_index` and its alias `POST /v1/index-plans` take the same input as the MCP tool `preview_index`. This request prepares a query to export up to 10 failed jobs.
 
 ```json
 {
@@ -99,4 +99,15 @@ Review `sql`, `readOnly` and `sha256`. The server does not read the rows or cont
 
 ## Handle a failed request
 
-Read the status code and the `error` string. Check the request shape or catalog on 400, the local token on 401, the host and origin on 403 and the route on 404. Limit requests to 64 KiB. Use `POST` with `application/json` to avoid 415. Stop the server with Ctrl+C when finished.
+Read the `error` string and check the status code.
+
+| Status | What to check |
+| --- | --- |
+| `400` | Check the JSON fields and confirm that the table exists in the catalog. |
+| `401` | Make sure both processes use the same local token. |
+| `403` | Use the loopback address and a client that sends no `Origin` header. |
+| `404` | Check the route and whether the host has an approved plan. |
+| `413` | Reduce the body to 64 KiB or less. |
+| `415` | Send a `POST` request with `Content-Type: application/json`. |
+
+Stop the server with Ctrl+C when you finish.

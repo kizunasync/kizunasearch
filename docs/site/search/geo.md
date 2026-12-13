@@ -5,13 +5,13 @@ description: "Find rows near a point or inside the visible area of a map."
 
 # Search by location
 
-[Move the pin on the café map](/examples/places) or change the radius to see which places stay in the list. The map uses fictional places so you can try a location query without sharing your position.
+[Move the starting point on the café map](/examples/places), then shrink the radius. The list shows which cafés are still close enough. All 12 places are fictional, and the map uses the point you choose without asking for your device location.
 
 <DocImage src="/images/places.jpg" alt="The café map pairs map pins with a ranked list that shows distance from the selected point." />
 
 ## Filter by distance
 
-If your table already has a `geography(Point,4326)` column, choose it in **Partial words, location, vectors and filters** in Studio. The CLI equivalent is `--geo location`. KizunaSearch adds a GiST index and an `options` argument. [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) must be available in `extensions`.
+Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index and an `options` argument to your search function. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
 
 ::: code-group
 
@@ -20,11 +20,11 @@ npx kizunasearch setup --table places --key id --search title,kind --geo locatio
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
+pnpm dlx kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
+yarn dlx kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
 ```
 
 ```sh [bun]
@@ -80,7 +80,7 @@ for (const place of hits) {
 
 :::
 
-Supply all three location values together. Rows without points cannot satisfy a radius. PostGIS constructs the point using longitude first. Ask permission before reading a device location and offer a manual origin.
+Send `lat`, `lng` and `radius_m` together. A row without a location can't fall inside the radius. If you create the points yourself in PostGIS, pass longitude first. Ask permission before reading a device's location and let people choose a point manually.
 
 ## Filter the visible map
 
@@ -99,6 +99,8 @@ Pass a bounding box under `options.viewport`. Keep the longitude values in the r
 
 ## Choose the order
 
-The radius decides eligibility. By default, the function orders eligible candidates by relevance. Use `sort: 'distance'` to order candidates by meters and break ties by relevance. Candidate pools are bounded. For a large catalog, verify the order on a representative set of nearby results.
+The radius limits which rows can match. By default, the function shows the most relevant matches first. To put the closest ones first, send `sort: 'distance'` along with the center and radius. Relevance breaks ties.
+
+For [semantic and hybrid searches](/search/hybrid), the function ranks a limited set of candidates. A nearby place can be missing if it never made that list.
 
 For terms that need to be close in a sentence, use [word proximity](/search/proximity).

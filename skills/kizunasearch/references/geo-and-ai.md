@@ -4,7 +4,7 @@ KizunaSearch 0.1.1-alpha.1
 
 ## Filter by distance
 
-If your table already has a `geography(Point,4326)` column, choose it in **Partial words, location, vectors and filters** in Studio. The CLI equivalent is `--geo location`. KizunaSearch adds a GiST index and an `options` argument. [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) must be available in `extensions`.
+Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index and an `options` argument to your search function. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
 
 ```sh
 npx kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
@@ -72,17 +72,19 @@ for (const place of hits) {
 }
 ```
 
-Supply all three location values together. Rows without points cannot satisfy a radius. PostGIS constructs the point using longitude first. Ask permission before reading a device location and offer a manual origin.
+Send `lat`, `lng` and `radius_m` together. A row without a location can't fall inside the radius. If you create the points yourself in PostGIS, pass longitude first. Ask permission before reading a device's location and let people choose a point manually.
 
 ## Choose the order
 
-The radius decides eligibility. By default, the function orders eligible candidates by relevance. Use `sort: 'distance'` to order candidates by meters and break ties by relevance. Candidate pools are bounded. For a large catalog, verify the order on a representative set of nearby results.
+The radius limits which rows can match. By default, the function shows the most relevant matches first. To put the closest ones first, send `sort: 'distance'` along with the center and radius. Relevance breaks ties.
+
+For [semantic and hybrid searches](https://search.kizunasync.com/search/hybrid), the function ranks a limited set of candidates. A nearby place can be missing if it never made that list.
 
 For terms that need to be close in a sentence, use [word proximity](https://search.kizunasync.com/search/proximity).
 
 ## Combine two result lists
 
-Pass an array of numbers from the same model you used for the rows. Never put a model provider’s secret in a browser bundle.
+Set `embedding` to the array of numbers your model returns for the query. Use the same model and revision you used for the rows. If your provider requires a secret, generate the vector on your server.
 
 **Initialize Supabase in supabase.js**
 
@@ -124,11 +126,15 @@ const { data: hits, error } = await supabase.rpc('kizunasearch_products', {
 if (error) throw error
 ```
 
-Use `semantic` for cosine ranking alone, `hybrid` for both lists or omit options for a word search. Hybrid search uses reciprocal rank fusion over up to 100 candidates from each list. Each position contributes `1 / (60 + rank)`. Row policies and required filters apply before the lists combine. A missing or zero query vector produces no semantic matches. A dimension mismatch can raise a database error.
+Use `semantic` for cosine similarity alone. Omit the options for a keyword search. In `hybrid` mode, the function considers up to 100 matches from each list after applying row policies and filters.
+
+KizunaSearch combines the lists using reciprocal rank fusion. Each result gets `1 / (60 + rank)` for each list it appears in. For example, a product ranked first by keyword and third by meaning scores `1 / 61 + 1 / 63`.
+
+A missing or zero query vector produces no semantic matches. If the vector has the wrong number of dimensions, Postgres can return an error.
 
 ## 1. Reserve an empty column
 
-Use a table you own with row security, a single primary key, an indexed text field and an **empty, nullable** `extensions.vector(n)` column. Pick the dimension `n` that your model returns. Use one model revision per column. Keep an existing vector column for its current model while you prepare the replacement.
+Choose a table you own with row-level security, a single-column primary key and a searchable text field. Reserve an empty, nullable `extensions.vector(n)` column, where `n` is the number of dimensions your model returns. If you're replacing a model, keep its existing column while you prepare the new one.
 
 The examples use `products.name` as the source and `products.embedding` for the vector. [Select the vector column](https://search.kizunasync.com/search/hybrid) and save the search configuration as `products.json`. Include an indexed Boolean column such as `published` if you want to process only published products.
 
@@ -151,7 +157,7 @@ npx kizunasearch interpret --model "$CHAT_MODEL" \
   --query "coffee within a kilometer" --json
 ```
 
-For that sentence, a useful proposal would look like this.
+For “coffee within a kilometer”, the model might suggest the following values.
 
 ```json
 {
@@ -163,11 +169,11 @@ For that sentence, a useful proposal would look like this.
 }
 ```
 
-Only `query` and an optional whole-number `radius_m` are accepted in a proposal. The command cannot supply a user location or run SQL. The proposal can still misunderstand a place, unit or negation.
+The CLI accepts a `query` and an optional positive whole number of meters in `radius_m`. The proposal can't set a location or run SQL. Check the suggested units and wording, especially when the sentence excludes a place or category.
 
 ## Let the user change the filters
 
-Show the original sentence next to the proposed controls. Ask the user to choose a starting point when the radius is present. Keep the point separate from the model input. After the user confirms, send the corrected values to a [geosearch function](https://search.kizunasync.com/search/geo).
+Keep the original sentence visible while the user edits the suggestion. If the proposal includes a radius, let the user choose a starting point on the map. You can keep those coordinates out of the model request. After confirmation, pass the values to your [geosearch function](https://search.kizunasync.com/search/geo).
 
 **Initialize Supabase in supabase.js**
 

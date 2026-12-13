@@ -5,13 +5,13 @@ description: "See what happens to Supabase schema data, searches, browser settin
 
 # Privacy and cookies
 
-Smart Squad Srl, based in Udine, Italy, operates search.kizunasync.com and is the controller for this website. Contact [team@smartsquad.io](mailto:team@smartsquad.io) about your information or your choices. This notice applies from 12 December 2026.
+Smart Squad Srl, based in Udine, Italy, operates search.kizunasync.com and is the controller for this website. Contact [team@smartsquad.io](mailto:team@smartsquad.io) about your information or your choices. This notice applies from 12 December 2026. You can also read our [Terms of use](/terms).
 
 ## When you connect Supabase
 
 **SQL Editor.** You run the inspection query in your project. Studio reads the table and column metadata you paste into the browser. The public site builds SQL in that tab and doesn’t save a copy of the pasted schema on our servers. Close the tab to clear the working copy. Your clipboard, saved files and Supabase query history are separate.
 
-**Project URL.** Your browser sends the publishable key to the Supabase project you choose to read its API description. Use a publishable key only. Keep database passwords, access tokens and secret keys out of this form.
+**Project URL.** Your browser sends a publishable key to the Supabase project you choose and requests its API description. Keep database passwords, access tokens and secret keys out of this form.
 
 **Local or managed connections.** If you pair a terminal or run an account connection, the connection service you chose handles the credentials and sends requests to your project. Check [how connections work](/setup/connections) and the operator’s retention settings. If you give an agent access to the schema, the provider you choose may also receive that information.
 
@@ -21,7 +21,7 @@ Once you install a search function, your app calls your Supabase project. Smart 
 
 We use [Cloudflare](https://www.cloudflare.com/privacypolicy/) to route and protect traffic and [Vercel](https://vercel.com/legal/privacy-policy) to serve the site and process demo requests. A request can include your IP address, browser details, the page address and the time. We rely on our legitimate interest in delivering the site, preventing abuse and diagnosing failures. We keep diagnostic information for the period needed to investigate a problem or meet a legal obligation. Infrastructure logs follow our providers’ retention settings.
 
-The examples send your search terms, filters and sample coordinates to the demo endpoint so it can return results. The café map uses a position you set on the map. It doesn’t ask for your device location. Use fictional data. A shared example link can include what you typed and show it to anyone who opens the link.
+When you try an example, your browser can send search terms, filters and sample coordinates to the demo endpoint. The café map uses a point you choose on the map. It doesn’t ask for your device location. Use fictional data. Anyone who opens an example link you share may see what you typed.
 
 ## Browser preferences
 

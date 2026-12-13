@@ -5,11 +5,11 @@ description: "Verify your saved configuration, inspect database objects and find
 
 # Check an installed search
 
-Start with the table that your app calls. A schema check can spot a renamed column. A live check can also tell you whether a role may execute the function. Only a request with a real user's session can confirm which rows that person sees.
+Check the table your app searches. A schema export can tell you if someone renamed a column. A live check can also tell you whether a role can call the function. To see which rows a person can find, run the search with that person’s permissions.
 
 ## Check a configuration before deployment
 
-Save the configuration from [Studio](/studio) as `products.json`. Export the schema you plan to deploy to as `tables.json`. To check a proposed database change, use a fresh export from the environment where you tested that change.
+Save your configuration from [Studio](/studio) as `products.json`. Export the schema from the project you plan to update and save it as `tables.json`. Use a fresh export so you’ll catch column changes since your last test.
 
 ::: code-group
 
@@ -18,11 +18,11 @@ npx kizunasearch lint --config products.json --catalog tables.json
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch lint --config products.json --catalog tables.json
+pnpm dlx kizunasearch lint --config products.json --catalog tables.json
 ```
 
 ```sh [yarn]
-yarn kizunasearch lint --config products.json --catalog tables.json
+yarn dlx kizunasearch lint --config products.json --catalog tables.json
 ```
 
 ```sh [bun]
@@ -31,7 +31,7 @@ bunx kizunasearch lint --config products.json --catalog tables.json
 
 :::
 
-`lint` checks the primary key, row security, missing columns and supported search types. It also checks location and vector column types when configured. It reads a schema snapshot. It cannot predict what an arbitrary SQL script will do.
+`lint` checks the primary key, row security, column names and search types. It also checks any location or vector columns you selected. It reads the exported schema without running migration SQL.
 
 ## Inspect a running project
 
@@ -42,11 +42,11 @@ npx kizunasearch doctor --remote="$PROJECT_REF" --table products --output-format
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch doctor --remote="$PROJECT_REF" --table products --output-format=json
+pnpm dlx kizunasearch doctor --remote="$PROJECT_REF" --table products --output-format=json
 ```
 
 ```sh [yarn]
-yarn kizunasearch doctor --remote="$PROJECT_REF" --table products --output-format=json
+yarn dlx kizunasearch doctor --remote="$PROJECT_REF" --table products --output-format=json
 ```
 
 ```sh [bun]
@@ -55,7 +55,7 @@ bunx kizunasearch doctor --remote="$PROJECT_REF" --table products --output-forma
 
 :::
 
-Use an [authorized connection](/setup/connected-changes). To check against your saved settings, also supply `--config products.json`. The command reads metadata without trying a search or modifying a role. These are the main checks.
+Use an [authorized connection](/setup/connected-changes). Add `--config products.json` to compare the live settings with your saved configuration. This command reads metadata without running a search or changing permissions.
 
 | Check | If it fails |
 | --- | --- |
@@ -78,11 +78,11 @@ npx kizunasearch export --catalog tables.json --table products --out installed.j
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch export --catalog tables.json --table products --out installed.json
+pnpm dlx kizunasearch export --catalog tables.json --table products --out installed.json
 ```
 
 ```sh [yarn]
-yarn kizunasearch export --catalog tables.json --table products --out installed.json
+yarn dlx kizunasearch export --catalog tables.json --table products --out installed.json
 ```
 
 ```sh [bun]
@@ -91,7 +91,7 @@ bunx kizunasearch export --catalog tables.json --table products --out installed.
 
 :::
 
-The file contains the settings on the managed installation. Compare them to your app's configuration before [changing a search](/setup/lifecycle). You can also request `export_config` through [MCP](/agents/mcp).
+The file contains the settings for the installed search. Compare them with your app’s configuration before [making changes](/setup/lifecycle). An agent can request the same settings through the [MCP tool](/agents/mcp) `export_config`.
 
 ## Check what people can actually find
 

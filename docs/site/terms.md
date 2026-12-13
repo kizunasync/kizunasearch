@@ -11,7 +11,7 @@ These terms apply from 12 December 2026 to the website, Studio and public exampl
 
 Connect only to a project you own or have permission to administer. You decide which fields users can search, which values appear in results and which roles may call a function. Review the generated SQL, permissions and row policies before applying a change.
 
-KizunaSearch is in alpha. Features, commands and generated SQL can change. Test each migration on a staging copy and prepare a recovery path. Check results with an account allowed to read a row and one that should never see it. Review changes prepared by a coding agent with the same care.
+KizunaSearch is in alpha. Features, commands and generated SQL can change. Test each migration on a staging copy and plan how to recover if it fails. Check the same row with two accounts, one that can read it and one that shouldn’t see it. Review changes prepared by a coding agent with the same care.
 
 ## Keep the examples usable
 

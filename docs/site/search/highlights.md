@@ -5,11 +5,11 @@ description: "Convert the positions returned by your KizunaSearch function into 
 
 # Render highlights
 
-For a row named Wireless Headphones, search for `headphones`. The generated function returns `hit.positions.name` with the pair `[9, 10]`. The first number is the starting position and the second is the **length** in characters. Adding them gives the exclusive end at 19.
+Search for `headphones` in Wireless <mark>Headphones</mark>. The pair `[9, 10]` in `hit.positions.name` tells you to skip nine Unicode code points and mark the next ten. The second number is the length of the match.
 
 ## Render a field
 
-Use the positions belonging to the field you display. For `headphones`, the label should read Wireless <mark>Headphones</mark>. Work in Unicode code points and keep the string unchanged until you have split it into parts.
+Pair each value with its own positions. For a product name, pass `hit.fields.name` and `hit.positions.name` to `segments`. It splits the original string into matched and unmatched pieces, including text that contains emoji.
 
 ```js
 import { segments } from 'kizunasearch'
@@ -29,10 +29,10 @@ Call `renderMatches(label, hit.fields.name, hit.positions.name)` with a DOM elem
 
 ## Handle corrected spellings
 
-[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) locates literal keywords. A fuzzy match can return an empty position array. Show the original label in that case. Test names containing emoji and combining characters before shipping a multilingual interface.
+[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions. Show the original label in that case. For short names, [partial words](/search/matching#match-partial-words) can recover the letters the user typed.
 
 ## Follow a match across words
 
-With `--fragments` enabled, `wispeker` returns `[[0, 2], [9, 3], [13, 3]]` for <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark> in Postgres. Skip the missing letters when you render the label.
+With `--fragments` enabled, a search for `wispeker` returns `[[0, 2], [9, 3], [13, 3]]` for <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>. Keep the full label and highlight only those three ranges.
 
-The separate [playground API](/reference/playground) returns `name_ranges` as start and exclusive end. For `wispeker`, it marks <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark> with `[[0, 2], [9, 12], [13, 16]]`. When adapting playground code for your project, convert the second value from the generated function’s length to an end before slicing.
+The [playground API](/reference/playground) uses a different format. In `name_ranges` the second number is the exclusive end, so the same highlights use `[[0, 2], [9, 12], [13, 16]]`. To reuse that renderer with a database result, add each length to its starting position first.

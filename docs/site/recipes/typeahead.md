@@ -5,11 +5,11 @@ description: "Prevent stale results, preserve keyboard focus and give a retry ac
 
 # Search as you type
 
-Suppose a user types `studio`, then quickly changes the query to `speaker`. The earlier request might finish last. If the component accepts every response, a person can press Enter on a studio product while looking at a speaker query.
+A shopper types `studio`, then changes the query to `speaker`. The first request finishes last. If your component shows whichever response just arrived, the shopper can press Enter on a studio product while the input still says `speaker`.
 
 ## Debounce and cancel
 
-Wait 140 milliseconds after nonempty input. For an empty query, clear the results immediately. Changing the input, closing the menu or unmounting clears the timer and aborts the request.
+The hook waits 140 ms after the last keystroke before sending a request. Clearing the input removes the results immediately. Changing the query, closing the menu or unmounting the component cancels the timer and aborts the request.
 
 Save this hook in your React app. Both tabs cancel the previous request, keep stale hits out of the list and let the user retry the current query.
 
@@ -132,7 +132,7 @@ The hook checks the query and attempt number during render. This keeps a previou
 | Ready with matches | Show the returned order, labels and [highlights](/search/highlights). |
 | Ready without matches | Show an empty message and offer a valid example or a filter reset. |
 | Failed | Keep the current query, show a retry action and hide stale rows. |
-| Superseded | Let the newer request own the list. Avoid flashing an error. |
+| Superseded | Show only the latest query’s results. Leave cancelled requests out of the error message. |
 
 ## Test out-of-order responses
 

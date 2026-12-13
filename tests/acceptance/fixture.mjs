@@ -43,8 +43,8 @@ function typedFixture() {
   `
 }
 
-export async function database() {
+export async function database(...extraSql) {
   const files = ['catalog/catalog.sql', 'catalog/products.sql', 'places/places.sql', 'places/search.sql']
   const sql = files.map(file => readFileSync(new URL('../../docs/generated/' + file, import.meta.url), 'utf8'))
-  return startFixture(...sql, readFileSync(new URL('security.sql', import.meta.url), 'utf8'), typedFixture())
+  return startFixture(...sql, readFileSync(new URL('security.sql', import.meta.url), 'utf8'), typedFixture(), ...extraSql)
 }

@@ -5,15 +5,15 @@ description: "Give an agent a schema export and get a migration, a client call a
 
 # Prepare search with an agent
 
-Tell the agent which table to search, which fields should match and which values may appear in results. Name the app roles and a visible and restricted example. Keep personal access tokens, customer data and database passwords out of the prompt.
+Give your agent the table name and tell it what people should be able to find. For example, shoppers might search by product name and see each item’s brand. Specify who can search, and describe one example they should see and one they shouldn’t. Use fictional examples and keep credentials out of the prompt.
 
 <AgentPrompt />
 
-[Choose a prompt for an existing project](/agents/prompts) or [start an MCP server](/agents/mcp) if your editor supports tools. Install the [CLI](/reference/cli#install-the-cli) before asking the agent to use this preview.
+[Choose a prompt for your project](/agents/prompts). If the agent works in a terminal, [install the CLI](/reference/cli#install-the-cli) and follow the steps below. If your editor supports MCP, you can [connect the MCP server](/agents/mcp) instead.
 
 ## Inspect the schema
 
-Ask the agent to print `kizunasearch schema --json`. Run that read-only query in your project’s SQL Editor. Save the result as `tables.json`. The agent can now discover the table, key and types without a connection.
+Ask the agent to run `npx kizunasearch schema`. Paste the SQL it prints into your project’s SQL Editor and run it. Save the value of the `tables` column as `tables.json`. The agent can inspect this file without connecting to your database. If you add `--json` to the command, copy just the `sql` value from the response.
 
 ::: code-group
 
@@ -61,10 +61,10 @@ Read `config`, `diff`, `rpc`, `sql`, `sha256` and `snippet` from the JSON respon
 
 ## Report the proposed change
 
-Show the owner the project, table, searched fields, displayed values and roles. Describe the expected index build and [verification checks](/agents/verification). Save the SQL for review. An agent that can propose a migration does not automatically have permission to apply it.
+Show the owner which project and table will change. List the fields people can search, the fields they’ll see and the roles that can call the function. Explain when the index build could block writes and [how you’ll test the change](/agents/verification). Save the SQL and wait for approval before applying it.
 
 For a connected project, the owner can [authorize one plan](/agents/approved-change) over MCP or HTTP. The agent can then check its status, apply that change and verify the result. The host decides which plan the agent may use.
 
-Install the [KizunaSearch skill](https://search.kizunasync.com/.well-known/skills/kizunasearch/SKILL.md) using `npx skills add https://search.kizunasync.com --skill kizunasearch`. Once installed, the skill can open the setup, search, location and diagnostics references separately. In 0.1.1-alpha.1, `npx kizunasearch skill display references/search.md` prints the search reference without calling the website.
+For an agent that supports skills, install the [KizunaSearch skill](https://search.kizunasync.com/.well-known/skills/kizunasearch/SKILL.md) with `npx skills add https://search.kizunasync.com --skill kizunasearch`. It includes separate references for setup, search, location and troubleshooting. Once you’ve installed the CLI, `npx kizunasearch skill display references/search.md` prints the search reference offline.
 
 See [MCP and the offline manual](/agents/mcp) for restricted tools and [the CLI reference](/reference/cli) for installation and commands.
