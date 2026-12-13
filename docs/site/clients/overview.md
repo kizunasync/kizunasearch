@@ -5,11 +5,11 @@ description: "Choose an integration, install only the dependencies you need and 
 
 # KizunaSearch SDK or Supabase RPC?
 
-After you [install search on a table](/guide), any Supabase client that can call a Postgres function can search it. **You can keep your existing client and skip the SDK.** The SDK saves you from spelling out the function name and parameters each time.
+After you [add search to a table](/guide), your app calls a Postgres function. You can ask the **KizunaSearch SDK** to find that function by table name, or call it yourself with **Supabase RPC**. Either way, keep the Supabase client you already use for sign-in.
 
 ## Compare the same request
 
-In both tabs the user is signed in through `supabase` and their app searches `products` for `headphones`. The query runs on the same database, with the same permissions and the same result order.
+Switch tabs to compare the two calls. Both search `products` for `headphones` with the current user’s permissions and return the same ranked rows.
 
 <PlatformExamples />
 
@@ -18,14 +18,14 @@ In both tabs the user is signed in through `supabase` and their app searches `pr
 | What do I install? | The adapter for your language and the Supabase client. | Only your normal Supabase client. |
 | How do I identify the table? | Pass `products` to a helper. | Call `kizunasearch_products` by name. |
 | How do I select a single field? | Pass `field`. | Pass `search_field`. |
-| How do I handle errors? | Catch a rejected promise or the exception in your language. | In JavaScript check `error`. Other clients can throw. |
+| How do I handle errors? | Catch the error or exception in your language. | In JavaScript, check `error`. Other clients can throw. |
 | When would I choose it? | You repeat the same calls or want helpers for pages or JavaScript highlights. | You have one call, generated function types or a custom request layer. |
 
 You can change tabs later without changing the database. Try the two calls with [a filtered catalog](/examples/playground) or [a map search](/examples/places). Both examples update the request when you change a filter.
 
 ## Pick your framework
 
-Each guide covers the Supabase client, the optional adapter, a first call and a complete file. Your tab choice carries over between examples.
+Pick a guide to see how to initialize Supabase and run your first query. Each guide includes a complete example you can adapt to your app.
 
 | Platform | Example | Where to use it |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Each guide covers the Supabase client, the optional adapter, a first call and a 
 
 ## Get the adapter
 
-You can use **Supabase RPC** on every platform today. The [Swift package](/clients/swift) and [Kotlin library](/clients/kotlin) extend the same Supabase client. The Flutter, Python and .NET adapters are in preview. Use their Supabase RPC examples for projects that need published dependencies.
+The JavaScript, TypeScript and [Swift](/clients/swift) SDKs are available now. The [Kotlin adapter](/clients/kotlin) is waiting for its Maven Central release. Flutter, Python and .NET adapters are also in preview. On those platforms, choose **Supabase RPC** to use packages you can install today.
 
 For JavaScript and TypeScript, the [kizunasearch](https://www.npmjs.com/package/kizunasearch) package includes both the SDK and the CLI.
 

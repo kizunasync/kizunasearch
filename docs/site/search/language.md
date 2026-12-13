@@ -1,11 +1,11 @@
 ---
 title: "Turn a sentence into a search"
-description: "Extract a search phrase and an optional radius from a sentence, let the user correct them and run a bounded search."
+description: "Turn a sentence into an editable query and radius, then search near a point the user chooses."
 ---
 
 # Turn a sentence into a search
 
-“Coffee within a kilometer” contains a text query and a distance. You can use a local language model to suggest those two values, then show them to the user before searching. Text and distance searches also work with an ordinary form.
+When someone types “coffee within a kilometer”, a language model can suggest `coffee` as the query and `1000` as the radius in meters. Let the person check those values before you run the search. If your form already collects them separately, you can [call geosearch directly](/search/geo).
 
 ## Request a suggestion
 
@@ -19,12 +19,12 @@ npx kizunasearch interpret --model "$CHAT_MODEL" \
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch interpret --model "$CHAT_MODEL" \
+pnpm dlx kizunasearch interpret --model "$CHAT_MODEL" \
   --query "coffee within a kilometer" --json
 ```
 
 ```sh [yarn]
-yarn kizunasearch interpret --model "$CHAT_MODEL" \
+yarn dlx kizunasearch interpret --model "$CHAT_MODEL" \
   --query "coffee within a kilometer" --json
 ```
 
@@ -35,7 +35,7 @@ bunx kizunasearch interpret --model "$CHAT_MODEL" \
 
 :::
 
-For that sentence, a useful proposal would look like this.
+For “coffee within a kilometer”, the model might suggest the following values.
 
 ```json
 {
@@ -47,11 +47,11 @@ For that sentence, a useful proposal would look like this.
 }
 ```
 
-Only `query` and an optional whole-number `radius_m` are accepted in a proposal. The command cannot supply a user location or run SQL. The proposal can still misunderstand a place, unit or negation.
+The CLI accepts a `query` and an optional positive whole number of meters in `radius_m`. The proposal can't set a location or run SQL. Check the suggested units and wording, especially when the sentence excludes a place or category.
 
 ## Let the user change the filters
 
-Show the original sentence next to the proposed controls. Ask the user to choose a starting point when the radius is present. Keep the point separate from the model input. After the user confirms, send the corrected values to a [geosearch function](/search/geo).
+Keep the original sentence visible while the user edits the suggestion. If the proposal includes a radius, let the user choose a starting point on the map. You can keep those coordinates out of the model request. After confirmation, pass the values to your [geosearch function](/search/geo).
 
 <ClientSetup platform="vanilla" />
 

@@ -7,7 +7,7 @@ description: "Type the selected fields in your search function, keep IDs as stri
 
 Use a typed function when the same search feeds several components. The function below accepts an optional `AbortSignal` and returns the fields your app will render.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -46,15 +46,7 @@ Sign in with an account that can read the row. A publishable key by itself uses 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-The type describes the fields you chose in Studio. It does not grant access to them. Only add fields here after including them in the migration.
-
-<PlatformExamples platform="typescript" />
-
-If you use Supabase database types, regenerate them after applying the migration so the new RPC exists in your generated function list. A field declaration alone cannot validate a response at runtime.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -79,6 +71,14 @@ bun add kizunasearch
 ```
 
 :::
+
+### Run your first query
+
+In Studio, check **In results** for every column in the type. TypeScript can describe an extra field even if the database never returns it.
+
+<PlatformExamples platform="typescript" />
+
+If you use Supabase’s generated database types, regenerate them after you apply the migration. That adds the function to the list of RPCs your client knows about.
 
 ## 3. Return typed product rows
 

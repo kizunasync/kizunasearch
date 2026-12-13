@@ -11,9 +11,12 @@ export KS_WORK="$(mktemp -d)"
 npm --prefix packages/cli run build
 node tests/acceptance/setup.mjs javascript
 node tests/acceptance/run.mjs javascript typescript
+node tests/acceptance/comparison.mjs
 ```
 
 The installer packs the CLI and its client export using npm. The TypeScript runner imports the published entry point with Node’s native type stripping. The tests send the real client requests through a loopback recorder to PostgREST. The recorder compares the arguments, status and response with a direct call and an independent expectation for that case. Its output contains only synthetic data.
+
+The comparison test checks 16 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks matching IDs and the highlight ranges for the example shown on the site. It also checks the direct RPC response, PostgreSQL’s prefix operator and a private row that must stay hidden.
 
 ## Add more languages
 

@@ -14,6 +14,7 @@ import Playground from './Playground.vue'
 import Blueprint from './Blueprint.vue'
 import CookieChoice from './CookieChoice.vue'
 import Nearby from './Nearby.vue'
+import HomeFaq from './HomeFaq.vue'
 
 function manageCookies(event) {
   event.currentTarget.dispatchEvent(new Event('kizuna:cookies', { bubbles: true }))
@@ -128,12 +129,13 @@ watch(() => page.value.relativePath, async () => {
   <a class="skip" href="#main">Skip to content</a>
   <header class="bar" :class="{ raised }">
     <nav class="wrap" aria-label="Main">
-      <a href="/" class="brand"><img alt="KizunaSearch logo" width="38" height="38" src="/mark.svg">KizunaSearch</a>
+      <a href="/" class="brand"><img alt="Home" width="38" height="38" src="/mark.svg">KizunaSearch</a>
       <div class="links">
         <a href="/examples/playground">Playground</a>
         <a href="/studio">Studio</a>
         <a href="/#cli">CLI</a>
         <a href="/intro">Docs</a>
+        <a href="/compare" class="reference compare-nav">Compare</a>
         <a href="/examples/platforms" class="reference">Examples</a>
         <a class="reference" href="/agents/start">For agents</a>
       </div>
@@ -189,25 +191,40 @@ watch(() => page.value.relativePath, async () => {
         </div>
         <PlatformExamples />
       </section>
-      <section class="wrap how example-card">
-        <div>
-          <div class="preview">React · cmdk</div>
-          <h2>Search from the keyboard</h2>
-          <p>Connect a command palette to your own table. Keep the database ranking, highlight the matching letters and open a result with Enter.</p>
-          <a class="inline" href="/demos/cmdk" target="_blank" rel="noopener">Try it in a new tab <ArrowRight :size="17"/></a>
-          <br>
-          <a class="inline" href="/examples/cmdk">Build the command palette <ArrowRight :size="17"/></a>
-        </div>
-        <a href="/demos/cmdk" target="_blank" rel="noopener" aria-label="Try the command palette in a new tab"><img src="/cmdk.png" width="1200" height="675" loading="lazy" alt="A React command palette showing four headphone matches"/></a>
-      </section>
-      <Nearby />
-      <div class="wrap home-notes"><Content/>
-        <div class="actions"><a class="primary" href="/studio">Open Studio <ArrowRight :size="17"/></a><a class="secondary" href="/guide">Follow the setup guide</a></div>
+      <div class="home-band">
+        <section class="wrap how example-card">
+          <div>
+            <div class="preview">React · cmdk</div>
+            <h2>Search from the keyboard</h2>
+            <p>Connect a command palette to your own table. Keep the database ranking, highlight the matching letters and open a result with Enter.</p>
+            <a class="inline" href="/demos/cmdk" target="_blank" rel="noopener">Try it in a new tab <ArrowRight :size="17"/></a>
+            <br>
+            <a class="inline" href="/examples/cmdk">Build the command palette <ArrowRight :size="17"/></a>
+          </div>
+          <a href="/demos/cmdk" target="_blank" rel="noopener" aria-label="Try the command palette in a new tab"><img src="/cmdk.png" width="1200" height="675" loading="lazy" alt="A React command palette showing four headphone matches"/></a>
+        </section>
+      </div>
+      <div class="home-band">
+        <Nearby />
+      </div>
+      <div class="home-band">
+        <section class="wrap home-notes"><Content/></section>
+      </div>
+      <div class="home-band">
+        <section class="wrap compare-home" id="compare" aria-label="Supabase search comparison">
+          <h2>When is Supabase search enough?</h2>
+          <p>For a single text filter, Supabase can handle the query in one call. If people misspell names or expect ranked results with highlights, KizunaSearch generates the SQL for you. Try the same query both ways.</p>
+          <SearchComparison compact />
+          <a class="primary compare-link" href="/compare">Check the complete comparison <ArrowRight :size="17" aria-hidden="true"/></a>
+        </section>
+      </div>
+      <div class="home-band">
+        <HomeFaq :entries="frontmatter.homeFaq" />
       </div>
   </main>
   <footer><div class="wrap">
-    <a href="/" class="brand"><img alt="KizunaSearch logo" width="28" height="28" src="/mark.svg">KizunaSearch</a>
-    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a>
+    <a href="/" class="brand"><img alt="Home" width="28" height="28" src="/mark.svg">KizunaSearch</a>
+    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a>
     <div class="legal-links">
       <span>Built by <a href="https://smartsquad.io/">Smart Squad</a></span>
       <a href="mailto:team@smartsquad.io">Contact</a>

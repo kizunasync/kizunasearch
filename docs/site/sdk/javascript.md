@@ -5,7 +5,7 @@ description: "Make a search request with supabase-js and display only results fr
 
 # Use your Supabase client
 
-After [installing your function](/guide), reuse the Supabase client that handles sign-in. This example assumes you selected Search for `name` and **In results** for `name` and `brand` on `public.products`.
+[Add search to `public.products`](/guide) and reuse the Supabase client that signs users in. This example searches `name` and displays `name` and `brand`.
 
 ## Install the client
 
@@ -42,7 +42,7 @@ const products = withSearch(supabase).from('products')
 const hits = await products.search('headphones', { field: 'name' })
 ```
 
-Use your existing [Supabase client](https://supabase.com/docs/reference/javascript/initializing). The search request carries its current session. Replace `products` with the table you picked in Studio. To query a price or a timestamp, supply a [field and comparison](/reference/types). You can also call the [Postgres function](/reference/rpc) directly.
+Replace `products` with the table you chose in Studio. The [Supabase client](https://supabase.com/docs/reference/javascript/initializing) sends the user’s current session with the search. To search a price or a timestamp, specify a [field and comparison](/reference/types). If you only need one call, you can also [use Supabase RPC directly](/reference/rpc).
 
 ## Show a result
 
@@ -55,7 +55,7 @@ for (const hit of hits) {
 }
 ```
 
-Treat the ID as a string. Use [character positions](/search/highlights) to mark literal matches and render the ordinary label if positions are empty. The [result reference](/reference/rpc#result-fields) explains every field.
+Keep the ID as a string. Use [character positions](/search/highlights) to mark the matching letters. If the array is empty, show the label as it is. See the [result reference](/reference/rpc#result-fields) for the other fields.
 
 ## Handle session changes
 

@@ -9,8 +9,8 @@ import PromptButton from './PromptButton.vue'
 
 const runners = {
   npm: 'npx kizunasearch',
-  pnpm: 'pnpm exec kizunasearch',
-  yarn: 'yarn kizunasearch',
+  pnpm: 'pnpm dlx kizunasearch',
+  yarn: 'yarn dlx kizunasearch',
   bun: 'bunx kizunasearch'
 }
 const modes = {
@@ -141,7 +141,7 @@ onUnmounted(() => clearTimeout(timer))
               <pre v-else tabindex="0" aria-label="Generated migration"><CodeText :source="sql" /></pre>
             </template>
           </template>
-          <a v-else class="install" href="/reference/cli#install-the-cli">Install the CLI <ArrowRight :size="14" /></a>
+          <a v-else class="install" href="/reference/cli#choose-a-package-runner">Check your CLI version <ArrowRight :size="14" /></a>
         </template>
       </div>
     </div>

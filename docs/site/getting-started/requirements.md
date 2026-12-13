@@ -5,13 +5,15 @@ description: "Check the table, caller permissions and extensions you need before
 
 # Check your Supabase project
 
-You can use [Studio](/studio) from a browser. To use the CLI, you need Node.js 20.12 or newer and a package runner. Your app can keep its current language and Supabase client.
+To set up search in [Studio](/studio), you need a browser and access to your Supabase project. For the CLI, install Node.js 20.12 or later and use a package runner such as `npx`. Your app can keep its current Supabase client.
 
 ## Check the table
 
-Choose a table in `public` with a single-column primary key and at least one [supported search column](/reference/types). The key can be an integer, UUID, text or varchar. Use lowercase names that start with a letter and contain only letters, digits or underscores. Table names can have up to 38 characters and column names up to 48.
+Choose a table in `public` with a single-column primary key and at least one [searchable column](/reference/types). The primary key can be an integer, UUID, `text` or `varchar`.
 
-Check that row-level security (RLS) is on. Your app’s database role needs permission to read the table. The table’s policies decide which rows each user can see. KizunaSearch [grants permission to call the search function](/setup/permissions) to signed-in users by default.
+Use lowercase names that start with a letter. The remaining characters can be letters, digits or underscores. Table names can have up to 38 characters and column names up to 48.
+
+Enable [row-level security (RLS)](/setup/permissions) and give your app’s database role permission to read the table. Your policies decide which rows each user can see. By default, KizunaSearch grants signed-in users permission to call the search function.
 
 Pick a row your test user can see and one they can’t. You’ll use both to [test access](/recipes/testing).
 
@@ -19,7 +21,7 @@ Pick a row your test user can see and one they can’t. You’ll use both to [te
 
 Open **Database → Extensions** in Supabase and look for PGroonga. The migration can enable it in `extensions` if your database role has permission. The current SQL targets Postgres 16 or newer and uses PGroonga’s fuzzy search options. See [database compatibility](/reference/compatibility) before installing.
 
-Location search also needs PostGIS and a geography point. Semantic search needs pgvector and embeddings. Skip these options if you only need text search.
+You only need PostGIS and a geography point for [location search](/search/geo). For [semantic search](/search/hybrid), you’ll need pgvector and embeddings. You can add either feature later.
 
 ## Decide who applies the SQL
 

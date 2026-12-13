@@ -7,7 +7,7 @@ description: "Connect a Svelte 5 component to Supabase and keep query state, res
 
 Add a search form to Svelte or SvelteKit. The component uses Svelte 5 runes and waits for the user to submit a query.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -46,15 +46,7 @@ Sign in with an account that can read the row. A publishable key by itself uses 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-Place the code inside the component’s `<script>` block. Pass `supabase` as a prop with `let { supabase } = $props()`. Call `search()` from a submit handler that catches errors.
-
-<PlatformExamples platform="svelte" />
-
-A successful call replaces the entire `results` array. For a list that can reorder after a search, use a keyed `{#each}` block so each item follows the same row.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -80,6 +72,14 @@ bun add kizunasearch
 
 :::
 
+### Run your first query
+
+Place the code inside the component’s `<script>` block. Pass `supabase` as a prop with `let { supabase } = $props()`. Call `search()` from a submit handler that catches errors.
+
+<PlatformExamples platform="svelte" />
+
+Each successful call replaces `results`. Use a keyed `{#each}` block so Svelte can keep track of each product when the order changes.
+
 ## 3. Render the results
 
 Copy `Products.svelte` from the tab you chose. Pass the client to `<Products {supabase} />` in Svelte 5.
@@ -90,6 +90,6 @@ The component reads the latest input through `bind:value`. It calls `event.preve
 
 ## 4. Test the integration
 
-Try a visible word, then submit an empty input. Check that selecting a new row never opens the page for the previous result. For a search box that updates while typing, [cancel stale calls](/recipes/typeahead).
+Try a word you know will match, then an empty search. Check that the input still has the expected value and that old results don’t linger. For results as you type, [cancel stale calls](/recipes/typeahead).
 
 If you get a permission error, [check the session and grants](/setup/permissions). For a successful call with no matches, [check row visibility and the search field](/reference/troubleshooting).

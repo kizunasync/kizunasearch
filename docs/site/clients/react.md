@@ -5,9 +5,9 @@ description: "Add a controlled React search form with a Supabase client, an opti
 
 # Search with React
 
-Build a React search form that waits for a submit, disables duplicate requests and shows a list of visible products. You can use the component inside a dashboard or a command palette.
+Add a search form to a React page. The form waits for the user to press Enter or click Search and disables the button until the results arrive.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -46,15 +46,7 @@ Sign in with an account that can read the row. A publishable key by itself uses 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-Put this hook in a module in your app. Inside a component, call `const { results, search } = useSearch(supabase)` at the top level. Invoke `search()` from a click handler and catch failures in that handler.
-
-<PlatformExamples platform="react" />
-
-The hook runs only when you ask it to. It uses a fixed term so you can test the function before connecting a text input.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -80,13 +72,21 @@ bun add kizunasearch
 
 :::
 
+### Run your first query
+
+Save this hook in a module. At the top of your component, call `const { results, search } = useSearch(supabase)`. In the submit handler, call `await search()` inside a `try` block and handle errors in `catch`.
+
+<PlatformExamples platform="react" />
+
+The first call searches for `headphones`. Replace it with a name from your table before you connect the input.
+
 ## 3. Wire the form to the query
 
 Copy `Products.jsx` from the tab you chose. Render `<Products supabase={supabase} />` in a client component.
 
 <PlatformExamples full platform="react" />
 
-The form handles Enter and button clicks through the same submit event. Rows use the database ID as the React key. If you use a framework with server components, mark the interactive file as a client component and pass the Supabase client from another client component.
+The form handles Enter and button clicks in the same submit handler. Each row uses its database ID as the React key. If your framework uses Server Components, create the Supabase client in a Client Component and pass it to the form there.
 
 ## 4. Test the integration
 

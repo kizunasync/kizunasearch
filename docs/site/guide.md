@@ -5,56 +5,56 @@ description: "Choose the fields, apply one migration and make a search request f
 
 # Add search to a Supabase table
 
-By the end of this guide, a signed-in user will be able to search a table in your project. You can do the database setup in [Studio](/studio) without installing a package. If you prefer a terminal, use the [CLI guide](/setup/cli). Your [coding agent](/agents/start) can also prepare the migration.
+Let signed-in users search a table they can already read. You’ll use [Studio](/studio) to choose columns and generate SQL, then call the new function from your app. You can also generate the same SQL [in your terminal](/setup/cli) or [with a coding agent](/agents/start).
 
-We'll use a table called `products`. Substitute your own names throughout. For instance, a blog can use `articles`, `title` and `author` instead of `products`, `name` and `brand`.
+The example uses a `products` table with `id`, `name` and `brand` columns. Use the names from your own project. For a blog, you might search `articles.title` and show the author alongside each result.
 
 ## 1. Connect your project
 
-Pick a table in `public` that has a single primary key and a [read policy](/setup/permissions). Choose a word from a row you can read in your app. Check the [project requirements](/getting-started/requirements) if you use a self-hosted database.
+Choose a table in `public` with a single-column primary key and a [read policy](/setup/permissions). Find a word in a row your test user can see. You’ll search for that word after setup. If you host Supabase yourself, [check the project requirements](/getting-started/requirements) first.
 
 1. Open [KizunaSearch Studio](/studio), choose **SQL Editor** and click **Copy SQL**.
 2. Open your project in [Supabase](https://supabase.com/dashboard/projects). Paste the query into **SQL Editor** and click **Run**. This query only reads schema information.
-3. Copy the value in the **tables** column. In Studio, paste it into the box under **Paste the tables JSON** and select **Load tables**.
+3. Copy the value from the `tables` column. Return to Studio, paste it into **Paste the tables JSON** and select **Load tables**.
 
-<DocImage src="/images/studio-connect.jpg" alt="Copy the query from Studio and bring back the tables value from Supabase." />
+<DocImage src="/images/studio-connect.jpg" alt="The SQL Editor tab in Studio shows where to copy the query and paste the tables JSON." />
 
-You should now see your own tables on the left. If one is missing, [check how you connected](/getting-started/existing-project).
+Studio lists your tables on the left. If a table is missing, [check how Studio reads the schema](/getting-started/existing-project).
 
 ## 2. Choose what people can find
 
-Choose `products` and confirm `id` as the primary key. Select **Search** for `name`. Under **In results**, select `name` and `brand`.
+Choose `products` and confirm that `id` is the primary key. Check **Search** for `name`. Under **In results**, check both `name` and `brand`.
 
 <DocImage src="/images/studio-columns.jpg" alt="This selection lets someone find a product by name and see its brand." />
 
-A search for `Headphones` can now match a name. A search for the brand alone won't match. To support both, also check **Search** for `brand`. The primary key comes back as `hit.id`.
+With these settings, a shopper can find “Wireless Headphones” by typing `headphones`. The brand appears beside the name. To let shoppers find the product by brand too, check **Search** for `brand`.
 
-For short labels like product names, you can turn on [partial words](/search/matching#match-partial-words) to match abbreviations such as `wir phones`. Leave **Function access** on signed-in users unless you serve anonymous visitors.
+For short names, turn on [partial words](/search/matching#match-partial-words) if you want `wir phones` to find Wireless Headphones. Leave **Function access** set to signed-in users unless visitors should also be able to search.
 
 ## 3. Apply the migration
 
-Select **Review SQL**. Check the table, key, columns and roles. Choose **Save config** so you can [change the search](/setup/lifecycle) later.
+Select **Review SQL** and check the table, primary key, columns and roles. Choose **Save config** to keep a copy of the settings for [future changes](/setup/lifecycle).
 
 <DocImage src="/images/studio-review.jpg" alt="On the review screen, save your settings, download the migration or copy its SQL." />
 
-Use **Download SQL** for your usual migration workflow. If you manage the schema in the dashboard, select **Copy SQL**, confirm the staging project and run this second query once in the Supabase SQL Editor. This step creates indexes and functions. [Schedule the index build](/setup/deployment) before changing a busy table.
+If you keep migrations in source control, choose **Download SQL** and follow your [deployment process](/setup/deployment). If you manage the schema in the Supabase dashboard, choose **Copy SQL**. Open the SQL Editor in your staging project and run the migration once. This SQL creates indexes and functions. Step 1 only read the schema.
 
-When the migration succeeds, `public.kizunasearch_products` is ready to call. Nothing else needs to run in the background for text search.
+Once the migration succeeds, your app can call `public.kizunasearch_products`. You can close Studio.
 
 ## 4. Call the function from your app
 
-Use the same Supabase client that signed your user in. Choose your platform and one of the two tabs below.
+Use the client that signed your test user in. Choose your platform, then pick the call that fits your app.
 
-- **Supabase RPC** uses the Supabase library alone. Call the function by its full name.
-- **KizunaSearch SDK** lets you pass the table name to a helper. Check [availability for your platform](/clients/overview#get-the-adapter) before using the SDK example.
+- The **KizunaSearch SDK** takes a table name and builds the request. [Check whether the SDK is available for your platform](/clients/overview#get-the-adapter).
+- **Supabase RPC** calls the function by name with your existing Supabase library. You can use this option on every platform below.
 
 <PlatformExamples />
 
-Replace `headphones` with your test word. Studio also generates code for your exact table on the review screen. The [complete examples](/examples/platforms) show where to put it, how to submit the query and how to handle a failed request.
+Replace `headphones` with the word you chose in step 1. If your table has a different name, copy the code from Studio’s review screen. The [full examples](/examples/platforms) show where to put it and how to handle errors.
 
 ## 5. Check the results and permissions
 
-In the products example, the first result might contain these values.
+A search for `headphones` in the example catalog can return this product.
 
 ```json
 {
@@ -70,8 +70,8 @@ In the products example, the first result might contain these values.
 }
 ```
 
-Display `hit.fields.name`. The pair `[9, 10]` means the match starts after nine characters and spans the next ten, so you can [highlight “Headphones”](/search/highlights). Keep the order the function returns.
+Read the primary key from `hit.id` and the name from `hit.fields.name`. In `[9, 10]`, the match starts nine Unicode code points into the name and covers the next ten. That’s enough to [highlight the match](/search/highlights) in Wireless <mark>Headphones</mark>.
 
-Sign in as someone who cannot read the row. Search for the same word and confirm the private row is absent. If both accounts find it, [check the read policy](/setup/permissions). If neither does, [diagnose the request](/reference/troubleshooting). The project administrator in SQL Editor can see different rows from your app user.
+Repeat the search with an account that can’t read that product. If both accounts find it, [check the read policy](/setup/permissions). If neither finds it, [check the request and session](/reference/troubleshooting). Run this test in your app because a database administrator in SQL Editor can see rows that your users can’t.
 
 You can now [add a search box](/examples/platforms), [search as someone types](/recipes/typeahead) or [show filters and page counts](/search/pages).

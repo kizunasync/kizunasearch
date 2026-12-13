@@ -22,7 +22,7 @@ button:hover,a:hover{color:var(--link)}
 .bar nav{isolation:isolate}
 section[id]{scroll-margin-top:86px}
 .lead p a{color:var(--link);font-weight:660;text-decoration:underline;text-underline-offset:3px}
-.example-card{border-top:1px solid var(--rule)}
+.home-band{border-top:1px solid var(--rule)}
 .example-card img{width:100%;height:auto;border-radius:14px}
 @media(max-width:620px){&{--header-height:66px}.bar.raised nav::before{inset:0 -10px}.bar.raised nav{height:50px;transform:translateY(7px)}}
 @media(prefers-reduced-motion:reduce){.bar nav,.bar nav::before{transition:none}}
@@ -163,9 +163,8 @@ pre{white-space:pre;overflow:auto}
 
 
 
-.home-notes{padding-block:44px 64px;border-top:1px solid var(--rule)}
+.home-notes{padding-block:72px}
 .home-notes p{max-width:780px}
-.home-notes h3{font-size:20px;margin-top:28px;letter-spacing:-.025em}
 .home-notes p{margin:10px 0 20px}
 .adoption{padding-block:82px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:46px;margin-top:44px}
@@ -177,7 +176,7 @@ pre{white-space:pre;overflow:auto}
 @media(max-width:1020px){.sister{display:none}}
 @media(max-width:850px){.steps{grid-template-columns:1fr;gap:22px}.adoption{padding-block:52px}.links .reference{display:none}}
 @media(max-width:620px){.actions{flex-wrap:wrap}.actions .primary,.actions .secondary{padding-inline:11px;font-size:13px}.links{gap:10px}}
-.home-notes h2{font-size:29px}
+.home-notes h2{margin-bottom:18px}
 .header-anchor{display:none}
 .home-notes p a{color:var(--link);text-decoration:underline;text-underline-offset:3px}
 footer{border-top:1px solid var(--rule)}
@@ -280,7 +279,7 @@ dialog::backdrop{background:#0b1b3c63}
   to{transform:translateX(32px)}
 }
 
-.home-notes table { width:100%; margin:22px 0 52px; border-collapse:collapse; text-align:left; font-size:15px; line-height:1.55; }
+.home-notes table { width:100%; margin:22px 0 0; border-collapse:collapse; text-align:left; font-size:15px; line-height:1.55; }
 .home-notes th,.home-notes td { padding:18px 22px 18px 0; border-bottom:1px solid var(--rule); vertical-align:top; }
 .home-notes td:first-child { width:23%; font-weight:700; }
 .home-notes td:nth-child(2) { width:43%; }
@@ -291,4 +290,13 @@ dialog::backdrop{background:#0b1b3c63}
   .home-notes thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .home-notes tr{padding:14px 0;border-bottom:1px solid var(--rule)}
   .home-notes tr td:nth-child(n){width:100%;padding:4px 0;border:none}
+}
+
+.ss-home .compare-home { padding-block: 72px; scroll-margin-top: 85px }
+.ss-home .compare-home .compare-link { margin-top: 20px; min-height: 46px; height: auto; padding: 12px 19px; line-height: 1.4 }
+.ss-home .compare-home > p { max-width: 760px; font-size: 17px; color: var(--ks-muted); margin: 18px 0 30px; line-height: 1.7 }
+@media (max-width: 970px) { .ss-home nav .links .compare-nav { display: none } }
+@media (max-width: 620px) {
+  .ss-home .compare-home { padding-block: 42px }
+  .ss-home .compare-home > p { margin-block: 14px 20px; font-size: 16px }
 }

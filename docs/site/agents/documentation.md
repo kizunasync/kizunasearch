@@ -5,7 +5,7 @@ description: "Retrieve an individual guide, discover section links and pin the d
 
 # Markdown and indexes
 
-Start at [llms.txt](/llms.txt) when you know the task but need the right page. Every guide has a **Markdown** link. The raw page works without JavaScript and uses absolute links so it stays useful when copied into a different tool.
+Open the [task index](/llms.txt) to find a guide or choose **Markdown** on the page you’re reading. The Markdown includes absolute links, so you can paste a section into your editor and still follow its references.
 
 ## Choose a format
 
@@ -27,16 +27,18 @@ curl -fsS "$base/docs/index.json" | jq '.pages[] | select(.id == "search/highlig
 curl -fsS "$base/search/highlights.md"
 ```
 
-The JSON entry includes the HTML URL, Markdown source, section URLs and a SHA-256 digest of the raw Markdown. Save the digest with your test report if a later run needs to identify the exact copy you read. The guide URLs always serve the current deployment.
+Each entry lists the page, the Markdown URL, links to individual sections and the SHA-256 digest of the Markdown. The URLs always serve the current site. To reproduce a run, save the page and its digest with your test report.
 
-## Distinguish plans from instructions
+## Use the manual for your version
 
-Check the release version and [database requirements](/reference/compatibility) before selecting a procedure. Check `npx kizunasearch --help` for the commands in your release. Follow the [agent setup guide](/agents/start) to prepare SQL, verify access and report what remains unapplied.
+Run `npx kizunasearch --version` and check the [database requirements](/reference/compatibility). If a command on this site differs from the one you installed, use `npx kizunasearch --help` and the [manual bundled with your CLI](/agents/terminal#find-the-exact-instructions-for-your-version).
 
-Read the [agent guide](/agents/start) and inspect the [skill instructions](https://search.kizunasync.com/.well-known/skills/kizunasearch/SKILL.md). Run the following command at the root of your application and choose the coding agents that should use the skill.
+## Give your agent the setup instructions
+
+Read the [skill instructions](https://search.kizunasync.com/.well-known/skills/kizunasearch/SKILL.md), then run the following command at the root of your application. Choose the agents that should use the skill.
 
 ```sh
 npx skills add https://search.kizunasync.com --skill kizunasearch
 ```
 
-The skill provides instructions. Your application still uses the KizunaSearch CLI or Studio to prepare a migration.
+The skill walks the agent through the [setup procedure](/agents/start). Installing it leaves your database unchanged.

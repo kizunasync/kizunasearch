@@ -5,13 +5,13 @@ description: "Mount a plain JavaScript search box, call Supabase and render data
 
 # Search with vanilla JavaScript
 
-Build a search form with browser APIs and a Supabase client. The example works inside a page that has a module bundler and an empty element for results.
+Add a search box to a page with an empty `<section>` for the results. This example uses a bundler such as Vite and renders the form with browser APIs.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
-Pass the client your app already uses for sign-in. If this is your first Supabase request, install [Supabase for Vanilla JavaScript](https://supabase.com/docs/reference/javascript/initializing) in your app.
+Use the client that signs users in. If you’re [connecting to Supabase](https://supabase.com/docs/reference/javascript/initializing) for the first time, install the JavaScript client in your app.
 
 ::: code-group
 
@@ -46,15 +46,7 @@ Sign in with an account that can read the row. A publishable key by itself uses 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-Run the following call inside an async function or at the top level of an ES module. Replace `headphones` with a word in the table.
-
-<PlatformExamples platform="vanilla" />
-
-Inspect `hits.length`. When it is positive, `hits[0].fields.name` is the label for the first result. Put the request inside a try block when you connect the UI.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -79,6 +71,14 @@ bun add kizunasearch
 ```
 
 :::
+
+### Run your first query
+
+Run the following call inside an async function or at the top level of an ES module. Replace `headphones` with a word in the table.
+
+<PlatformExamples platform="vanilla" />
+
+If `hits.length` is greater than zero, `hits[0].fields.name` is the first product’s name. Wrap the call in `try…catch` so you can show a message if the request fails.
 
 ## 3. Mount the search box
 

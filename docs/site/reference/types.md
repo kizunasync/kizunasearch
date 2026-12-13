@@ -5,11 +5,11 @@ description: "Choose how a field matches, from a misspelled name to an exact UUI
 
 # Searchable types
 
-Choose **Search** for a field that should help find a row. Choose **In results** for a field the app should receive. These choices are independent. Studio shows how each type matches and explains alternatives for any field marked **Display only**.
+Check **Search** if a value should help someone find a row. Check **In results** if your app needs the value back. For example, shoppers can find a product by name and see the price without being able to search by price. If Studio shows **Display only**, hover over the type or focus its help button for an alternative.
 
 ## Pick the right match
 
-Use a string for `q`, even for a number. The CLI accepts PostgreSQL names and the short forms below. With `--search name,price:float8` the CLI treats `name` as text and `price` as double precision. Quote arguments that contain square brackets in your shell.
+Send `q` as a string, even when you’re looking for a number. The CLI accepts PostgreSQL names and the abbreviations below. For example, `--search name,price:float8` treats `name` as text and `price` as double precision. Quote an argument such as `'tags:text[]'` so your shell passes the brackets through.
 
 | PostgreSQL type | CLI type | What to enter |
 | --- | --- | --- |
@@ -23,8 +23,8 @@ Use a string for `q`, even for a number. The CLI accepts PostgreSQL names and th
 | boolean | `bool` | `true` or `false`. |
 | smallint | `int2` | An integer such as `17`. |
 | integer | `int4` | An integer such as `200000`. |
-| bigint | `int8` | A decimal string. Keep it as a string to preserve large IDs. |
-| numeric | `decimal`, `numeric(p,s)` | An exact decimal string such as `19.95`. PostgreSQL compares the original value using a B-tree index. |
+| bigint | `int8` | An integer written as a string. Converting a large ID to a JavaScript number can lose digits. |
+| numeric, decimal | `numeric`, `decimal`, `numeric(p,s)` | A decimal string such as `19.95`. PostgreSQL compares the original value and can use a B-tree index. |
 | real | `float4` | A decimal such as `1.25`. |
 | double precision | `float8` | A decimal such as `-0.125`. |
 | timestamp without time zone | `timestamp` | A local date and time such as `2026-02-01 09:30:00`. |
@@ -34,7 +34,7 @@ PGroonga 3.2.5 can fail when it builds a `real` index on an existing table. The 
 
 ## Search one field
 
-Suppose you chose `name`, `tags` and `price` under Search. This call finds items that cost 50 or less. It searches the price column even when a product name also contains 50.
+Suppose you chose `name`, `tags` and `price` under **Search**. This request finds items that cost 50 or less. A product named “Model 50” that costs 75 won’t match.
 
 <ClientSetup platform="vanilla" />
 
@@ -65,7 +65,7 @@ Use `match` for the default behavior in the table. Numbers and timestamps also a
 
 ## Search several fields
 
-Omit `search_field` to try the default match across all indexed columns. A field that cannot parse the input contributes no match. Use a specific field when a short number or a boolean could match many rows. Only scalar text and varchar return [character positions](/search/highlights).
+Leave out `search_field` to search all indexed columns. If a column can’t interpret the input, the other columns can still match. For example, `blue` can match a name even if the table also indexes a price. Only scalar `text` and `varchar` fields return [character positions](/search/highlights).
 
 ## Keep decimals exact
 

@@ -9,7 +9,7 @@ Your app depends on the function name and the shape of each result. Before chang
 
 ## Read what is installed
 
-Run the [schema query](/getting-started/existing-project#use-sql-editor) again after installing a search. The export includes the current configuration for a managed function. An old file may describe an earlier selection of roles or columns.
+Run the [schema query](/getting-started/existing-project#use-sql-editor) again to get the installed settings. A saved export can miss changes to roles or columns.
 
 Open the export in Studio and choose the table. In a terminal, save the export as `latest.json` and run this command with the [CLI](/reference/cli#install-the-cli).
 
@@ -20,11 +20,11 @@ npx kizunasearch info --catalog latest.json --table products --json
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch info --catalog latest.json --table products --json
+pnpm dlx kizunasearch info --catalog latest.json --table products --json
 ```
 
 ```sh [yarn]
-yarn kizunasearch info --catalog latest.json --table products --json
+yarn dlx kizunasearch info --catalog latest.json --table products --json
 ```
 
 ```sh [bun]
@@ -37,7 +37,7 @@ Look at `installed`, `rls` and `columns`. If the installed selection is missing,
 
 ## Change what matches
 
-Suppose the current configuration searches `name` and shows `brand`. After a customer asks to search by brand, you need to index the second field too. In Studio, select **Search** on the brand row, keep both columns in results and review the SQL. The CLI equivalent is below.
+If you already display `brand` beside each product name, you can make it searchable too. In Studio, check **Search** for `brand`, keep both columns in results and review the SQL. In the CLI, include both fields in `--search`.
 
 ::: code-group
 
@@ -47,12 +47,12 @@ npx kizunasearch edit --catalog latest.json --table products \
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch edit --catalog latest.json --table products \
+pnpm dlx kizunasearch edit --catalog latest.json --table products \
   --search name,brand --return name,brand --out edit.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch edit --catalog latest.json --table products \
+yarn dlx kizunasearch edit --catalog latest.json --table products \
   --search name,brand --return name,brand --out edit.sql
 ```
 
@@ -63,11 +63,11 @@ bunx kizunasearch edit --catalog latest.json --table products \
 
 :::
 
-Read the proposed changes. The list after `--search` replaces the previous search list. Omitting that flag keeps the current list. Test a word found only in the brand and a word from an existing name. Then check a private record with a second account.
+The list after `--search` replaces the previous selection. Omit the flag to keep the current fields. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
 
 ## Remove a search
 
-Remove calls from the app before retiring the function. Get a fresh export and use the installed table's removal option. The following command only writes a migration.
+Update the app to stop calling the function first. Import a fresh schema into Studio and choose the removal option for the installed table. If you use the CLI, this command saves the proposed migration for review.
 
 ::: code-group
 
@@ -76,11 +76,11 @@ npx kizunasearch delete --catalog latest.json --table products --out remove.sql
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch delete --catalog latest.json --table products --out remove.sql
+pnpm dlx kizunasearch delete --catalog latest.json --table products --out remove.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch delete --catalog latest.json --table products --out remove.sql
+yarn dlx kizunasearch delete --catalog latest.json --table products --out remove.sql
 ```
 
 ```sh [bun]
@@ -89,7 +89,7 @@ bunx kizunasearch delete --catalog latest.json --table products --out remove.sql
 
 :::
 
-Review the generated SQL. It targets the managed search functions and indexes for that table. Keep the configuration and a copy of the previous migration. Apply removal only after its owner approves the change. Your original table and its rows remain in place.
+Check that the SQL removes only the KizunaSearch functions and indexes for that table. Keep the previous migration and configuration. Apply the removal after the database owner approves it. Your table and its rows stay in place.
 
 ## Recover safely
 
