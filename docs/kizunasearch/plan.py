@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MODEL = "grok-4.7[context=500k,reasoning_effort=xhigh,fast=true]"
+REPOSITORY = "kizunasync/kizunasearch"
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "CONVENTIONS.md", "DESIGN.md")
 
 
@@ -60,7 +61,7 @@ def section(job):
 
 
 def validate(manifest):
-    require(manifest["version"] == 1 and manifest["project"] == "kizunasync/search",
+    require(manifest["version"] == 1 and manifest["project"] == REPOSITORY,
             "Wrong queue format or repository")
     require(manifest["model"] == MODEL and manifest["controller"] == "cursor-developer"
             and manifest["max_concurrent_runs_per_checkout"] == 1, "Unexpected controller policy")
@@ -148,10 +149,10 @@ def bind(ledger, job):
             "Refusing the unrelated staging workspace")
     if git("remote"):
         url = git("remote", "get-url", "origin").removesuffix(".git")
-        require(url in ("https://github.com/kizunasync/search", "git@github.com:kizunasync/search",
-                        "ssh://git@github.com/kizunasync/search"), "Wrong KizunaSearch remote")
+        prefixes = ("https://github.com/", "git@github.com:", "ssh://git@github.com/")
+        require(url in {prefix + REPOSITORY for prefix in prefixes}, "Wrong KizunaSearch remote")
     else:
-        require(ledger.get("target") == "local:kizunasync/search", "Confirm the offline repository")
+        require(ledger.get("target") == "local:" + REPOSITORY, "Confirm the offline repository")
     require(ledger.get("baseline") == git("rev-parse", "HEAD"), "Recheck the integration baseline")
     folders = {ROOT}
     for path in job["paths"]:

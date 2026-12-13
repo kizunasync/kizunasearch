@@ -4,7 +4,7 @@ Product and implementation plan, revised 12 December 2026. The [published alpha]
 
 This release includes a shared Rust and Wasm planner for validation and comparison, a JavaScript SQL generator, browser and terminal setup, owner-approved changes, MCP and HTTP tools. The generated functions cover the 15 PGroonga types in the test image and exact numeric comparisons with PostgreSQL B-tree indexes. Search supports field weights, fixed row conditions, ranked pages, PostGIS and pgvector. The manual pairs native Supabase calls with optional adapters. Studio supports the CLI connection and a configurable OAuth bridge. The owner deferred hosted OAuth registration.
 
-The project lives in [kizunasync/search](https://github.com/kizunasync/search). The canonical website is `https://search.kizunasync.com/`.
+The project lives in [kizunasync/kizunasearch](https://github.com/kizunasync/kizunasearch). The canonical website is `https://search.kizunasync.com/`.
 
 KizunaSearch lets a developer add search to an existing Supabase project without writing SQL or running a sync service. The owner chooses tables and columns through a dashboard, a CLI, an API or Model Context Protocol (MCP). KizunaSearch generates a migration that creates PGroonga indexes and search functions in the customer's Postgres database. The application searches through its existing Supabase client. PostgreSQL maintains the indexes as rows change, so search keeps working after the installer disconnects.
 
@@ -340,7 +340,7 @@ Fail a release when a public operation, option, configuration key or error code 
 
 ### Distribute the KizunaSearch skill through skills.sh
 
-Keep `skills/kizunasearch/SKILL.md` and its references in `kizunasync/search`. The repository is currently private. Verify access from a clean project before advertising a public installation or badge. If the library stays private, publish only the approved skill files in a public repository and update the shared install source before release. Use the same badge format and directory layout as [Recursive Decomposition](https://skills.sh/massimodeluisa/recursive-decomposition-skill) and [Expo Apple Sign In](https://skills.sh/smartsquad/expo-apple-sign-in).
+Keep `skills/kizunasearch/SKILL.md` and its references in `kizunasync/kizunasearch`. Verify the public skill from a clean project. Keep the npm version and skills.sh badges in the README. Use the directory layout from [Recursive Decomposition](https://skills.sh/massimodeluisa/recursive-decomposition-skill) and [Expo Apple Sign In](https://skills.sh/smartsquad/expo-apple-sign-in).
 
 ```text
 README.md
@@ -374,14 +374,14 @@ Check the installed CLI and project configuration before proposing changes. Use 
 
 #### README badge and install command
 
-Once public discovery works, put the [skills.sh install badge](https://skills.sh/docs) in the README badge row and a copyable command under “Install the agent skill”. The badge links to the repository page and displays installs across its skills.
+Link the skills.sh badge to the reviewed skill. Use the version served by the website for the install command and check the GitHub source before each release.
 
 ```html
-<a href="https://skills.sh/kizunasync/search"><img src="https://skills.sh/b/kizunasync/search" alt="KizunaSearch installs on skills.sh" /></a>
+<a href="skills/kizunasearch/SKILL.md"><img src="https://img.shields.io/badge/skills.sh-kizunasearch-CF3F80" alt="Agent skill" /></a>
 ```
 
 ```sh
-npx skills add kizunasync/search --skill kizunasearch
+npx skills add https://search.kizunasync.com --skill kizunasearch
 ```
 
 This command requires repository access and a published skill directory. It installs the instructions in the current project. Installing the KizunaSearch CLI, adding the client library and authorizing database changes are separate steps. [Vercel skills CLI](https://skills.sh/docs/cli)
@@ -390,9 +390,9 @@ This command requires repository access and a published skill directory. It inst
 
 Use the following wording in the README, `/agents/start.md` and the playground's copied prompt. Link to the skill source and the matching Markdown guide beside it. Put the same install command near the top of `/llms.txt`, in the CLI help and in the MCP setup resource. Generate these copies from one source so every agent gets the same repository and skill name.
 
-> Use the KizunaSearch skill for this project. If it is missing and project installs are allowed, review the source and run `npx skills add kizunasync/search --skill kizunasearch` through Vercel’s skills CLI. If you cannot install the skill, follow the Markdown guide at `https://search.kizunasync.com/agents/start.md`. Inspect the project and show the proposed search configuration and SQL before applying changes.
+> Use the KizunaSearch skill for this project. If it is missing and project installs are allowed, review the source and run `npx skills add https://search.kizunasync.com --skill kizunasearch` through Vercel’s skills CLI. If you cannot install the skill, follow the Markdown guide at `https://search.kizunasync.com/agents/start.md`. Inspect the project and show the proposed search configuration and SQL before applying changes.
 
-For an authorized unattended Codex install, use `npx --yes skills add kizunasync/search --skill kizunasearch --agent codex --yes --json`. Substitute the actual agent when targeting another client. Check `npx --yes skills list --agent codex --json` for a project installation before adding it again. If the installed skill targets a different release, use the matching guide and report the mismatch.
+For an authorized unattended Codex install, use `npx --yes skills add https://search.kizunasync.com --skill kizunasearch --agent codex --yes --json`. Substitute the actual agent when targeting another client. Check `npx --yes skills list --agent codex --json` for a project installation before adding it again. If the installed skill targets a different release, use the matching guide and report the mismatch.
 
 #### Discovery and listing
 

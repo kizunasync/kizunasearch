@@ -118,18 +118,29 @@ class PlanTests(unittest.TestCase):
             root = Path(folder).resolve()
             (root / ".git").mkdir()
             (root / "CONVENTIONS.md").write_text("Local instructions\n", encoding="utf-8")
-            cfg = {"root": str(root), "target": "local:kizunasync/search",
+            cfg = {"root": str(root), "target": "local:kizunasync/kizunasearch",
                    "baseline": "fixture", "rules": {}}
+
+            remote = ""
 
             def local_git(*args):
                 return {("rev-parse", "--show-toplevel"): str(root),
-                        ("remote",): "", ("rev-parse", "HEAD"): "fixture"}[args]
+                        ("remote",): "origin" if remote else "",
+                        ("remote", "get-url", "origin"): remote,
+                        ("rev-parse", "HEAD"): "fixture"}[args]
 
             with patch.object(plan, "ROOT", root), patch.object(plan, "git", local_git):
                 with self.assertRaisesRegex(ValueError, "Review instructions"):
                     plan.bind(cfg, self.jobs["F01"])
                 cfg["rules"]["CONVENTIONS.md"] = hashlib.sha256((root / "CONVENTIONS.md").read_bytes()).hexdigest()
                 self.assertIn("CONVENTIONS.md:1-1", plan.bind(cfg, self.jobs["F01"]))
+                for prefix in ("https://github.com/", "git@github.com:", "ssh://git@github.com/"):
+                    remote = prefix + "kizunasync/kizunasearch.git"
+                    self.assertIn("CONVENTIONS.md:1-1", plan.bind(cfg, self.jobs["F01"]))
+                remote = "git@github.com:kizunasync/kizunasync.git"
+                with self.assertRaisesRegex(ValueError, "Wrong KizunaSearch remote"):
+                    plan.bind(cfg, self.jobs["F01"])
+                remote = ""
                 (root / ".gstack").mkdir()
                 with self.assertRaisesRegex(ValueError, "staging workspace"):
                     plan.bind(cfg, self.jobs["F01"])

@@ -18,7 +18,7 @@ The plan has **15 subplans, 80 execution briefs and 16 operator checkpoints**. T
 | 12 December 2026 | Prepare work for cursor-developer using Grok 4.7 500K Fast in Max mode. | Keep analysis, live integrations, approvals, source review and commits with the orchestrator. |
 | 12 December 2026 | Verify Rust practice and the original project structure before committing. | Require a file-level review against the owner's skill and an explicit structure comparison at the release candidate. |
 
-The date records this planning pass. Decisions that still belong to the owner include public repository access, future SDK namespaces, the hosted service's commercial boundary, model provider, approved destinations and spending limits. Keep private development possible before these answers. Do not claim public availability, partner status or acceptable performance without evidence.
+The public repository now lives at [kizunasync/kizunasearch](https://github.com/kizunasync/kizunasearch). Use that name when you bind a checkout. The table records the original planning decisions. Decisions that still belong to the owner include future SDK namespaces, the hosted service's commercial boundary, model provider, approved destinations and spending limits. Keep private development possible before these answers. Do not claim public availability, partner status or acceptable performance without evidence.
 
 ## Engineering choices to verify
 

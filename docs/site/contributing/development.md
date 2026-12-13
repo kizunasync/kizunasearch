@@ -9,7 +9,7 @@ This page is for contributors working on KizunaSearch itself. To add search to y
 
 ## Build the website
 
-You’ll need access to the [KizunaSearch repository](https://github.com/kizunasync/search), Node.js 24, npm, zip and a Rust toolchain with rustup. Run these commands from the repository root.
+Clone [KizunaSearch](https://github.com/kizunasync/kizunasearch). Install Node.js 24, npm, zip, and Rust with rustup. Run these commands from the repository root.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -45,7 +45,7 @@ node tests/acceptance/run.mjs javascript typescript
 node tests/browser/apps.mjs
 ```
 
-The browser run covers the downloadable web components, React Native Web, and both ways to call search in each JavaScript and TypeScript guide. The [client test guide](https://github.com/kizunasync/search/blob/main/tests/acceptance/README.md) lists the optional language tools and the registry checks.
+The browser run covers the downloadable web components, React Native Web, and both ways to call search in each JavaScript and TypeScript guide. The [client test guide](https://github.com/kizunasync/kizunasearch/blob/main/tests/acceptance/README.md) lists the optional language tools and the registry checks.
 
 ## Refresh the agent skill
 
