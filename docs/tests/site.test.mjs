@@ -7,7 +7,19 @@ import {
   analyticsAllowed, isolatePrivatePages, publicPage, readChoice, saveChoice, syncAnalytics,
 } from '../.vitepress/theme/analytics.mjs'
 import { origin, pages } from '../navigation.mjs'
-import { publicContactLinks } from '../shared/organization.mjs'
+import { publicHtml } from '../scripts/public-html.mjs'
+import { version } from '../generated/release.mjs'
+
+test('pinned package examples keep their text without exposing unrelated addresses', () => {
+  const spec = 'kizunasearch@' + version
+  for (const command of [spec, 'npx ' + spec + ' --version']) {
+    const input = '<code>' + command + '</code>'
+    const visible = '<code><!--email_off-->' + command + '<!--/email_off--></code>'
+    const unrelated = '<code>owner@example.org</code><code>' + spec + ' owner@example.org</code>'
+    assert.equal(publicHtml('agents/mcp', input + unrelated), visible + unrelated)
+    assert.equal(publicHtml('reference/cli', visible), visible)
+  }
+})
 
 test('only the public contact in the home footer and legal notices gets a script-free mail link', () => {
   const support = '<a href="mailto:team@smartsquad.io" target="_blank">team@smartsquad.io</a>'
@@ -17,15 +29,15 @@ test('only the public contact in the home footer and legal notices gets a script
   const input = support + other + mismatched + support
   const expected = wrapped + other + mismatched + wrapped
   for (const page of ['privacy', 'terms']) {
-    assert.equal(publicContactLinks(page, input), expected)
-    assert.equal(publicContactLinks(page, expected), expected)
+    assert.equal(publicHtml(page, input), expected)
+    assert.equal(publicHtml(page, expected), expected)
   }
   const footer = '<a href="mailto:team@smartsquad.io">Contact</a>'
   const publicFooter = '<!--email_off-->' + footer + '<!--/email_off-->'
-  assert.equal(publicContactLinks('index', footer + input), publicFooter + input)
-  assert.equal(publicContactLinks('index', publicFooter), publicFooter)
-  assert.equal(publicContactLinks('terms', footer), footer)
-  assert.equal(publicContactLinks('guide', footer + input), footer + input)
+  assert.equal(publicHtml('index', footer + input), publicFooter + input)
+  assert.equal(publicHtml('index', publicFooter), publicFooter)
+  assert.equal(publicHtml('terms', footer), footer)
+  assert.equal(publicHtml('guide', footer + input), footer + input)
 })
 
 test('Studio accepts the tables cell, a raw editor export and JSON-encoded cells', () => {

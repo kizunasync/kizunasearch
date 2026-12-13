@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { dirname } from 'node:path'
 import { version } from '../generated/release.mjs'
 import { origin, pages } from '../navigation.mjs'
-import { publicContactLinks } from '../shared/organization.mjs'
+import { publicHtml } from './public-html.mjs'
 
 const dist = '.vitepress/dist/'
 const entries = []
@@ -52,7 +52,7 @@ await publishSkill()
 for (const { slug, section } of pages) {
   const raw = await readFile('site/' + slug + '.md', 'utf8')
   const html = await readFile(dist + slug + '.html', 'utf8')
-  const accessible = publicContactLinks(slug, html)
+  const accessible = publicHtml(slug, html)
   if (accessible !== html) await save(slug + '.html', accessible)
   const url = origin + '/' + (slug === 'index' ? '' : slug)
   const source = origin + '/' + slug + '.md'

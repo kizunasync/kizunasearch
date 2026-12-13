@@ -256,6 +256,18 @@ try {
       for (const address of await addresses.all()) assert(await address.isVisible())
       await preview.goBack()
     }
+    const index = await fetch(local + '/docs/index.json', { signal: AbortSignal.timeout(7500) })
+    assert.equal(index.status, 200)
+    const { version } = await index.json()
+    const spec = 'kizunasearch@' + version
+    for (const [path, command] of [
+      ['/agents/mcp', spec],
+      ['/reference/cli', 'npx ' + spec + ' --version'],
+    ]) {
+      await preview.goto(local + path)
+      assert((await preview.locator('code').allTextContents()).includes(command), path)
+      assert.equal(await preview.locator('a[href^="/cdn-cgi/l/email-protection"]').count(), 0)
+    }
     console.log('Public products, CLI instructions and legal contacts work with scripting disabled')
   } finally {
     await staticView.close()

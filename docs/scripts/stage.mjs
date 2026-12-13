@@ -13,7 +13,7 @@ const paths = [
   '.vitepress/config.mjs', '.vitepress/theme', 'navigation.mjs',
   'package.json', 'package-lock.json', 'vercel.json', 'api/search.js', 'api/catalog.js', 'api/places.js',
   'shared/organization.mjs', 'shared/home-faq.mjs', 'shared/availability.mjs', 'shared/comparison.mjs', 'shared/public-results.mjs', 'shared/places.mjs', 'shared/requests.mjs', 'shared/vectors.json', 'shared/product-page.mjs', 'shared/product-config.mjs', 'shared/search.mjs', 'shared/prompts.mjs', 'generated/products.mjs', 'generated/planner.mjs', 'generated/refresh.mjs', 'generated/snippets.mjs', 'generated/client-setup.mjs', 'shared/cafes.json', 'generated/advanced.mjs', 'generated/page.mjs', 'generated/fragments.mjs', 'generated/lifecycle.mjs', 'generated/core.mjs', 'generated/wasm.mjs', 'generated/release.mjs', 'scripts/export.mjs', 'scripts/highlight.mjs', 'scripts/platforms.mjs', 'generated/platforms.mjs',
-  'scripts/verify.mjs', 'scripts/publication.mjs', 'tests/publication.test.mjs', 'tests/search.test.mjs', 'tests/demos.test.mjs', 'tests/site.test.mjs',
+  'scripts/verify.mjs', 'scripts/publication.mjs', 'scripts/public-html.mjs', 'tests/publication.test.mjs', 'tests/search.test.mjs', 'tests/demos.test.mjs', 'tests/site.test.mjs',
   ...pages.map(page => 'site/' + page.slug + '.md'),
   ...assets.map(file => 'site/public/' + file)
 ]

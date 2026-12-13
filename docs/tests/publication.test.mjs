@@ -9,7 +9,9 @@ const page = (name, app = 'new', content = 'current') =>
 function built(path) {
   if (path === 'demos/cmdk.html') return '<main><span class="product-label">Guitar</span></main>'
   if (path.endsWith('.json')) return path
-  return page(path.replace('.html', ''))
+  const assets = page(path.replace('.html', '').replaceAll('/', '_'))
+  if (path === 'agents/mcp.html') return assets + '<code><!--email_off-->kizunasearch@1.2.3<!--/email_off--></code>'
+  return assets
 }
 
 function live(path) {
@@ -27,12 +29,14 @@ test('publication requires fresh pages and a complete catalog in the same poll',
     if (round === 5 && path === '/privacy') return page('privacy', 'old')
     if (round === 6 && path === '/terms') return page('terms', 'old')
     if (round === 7 && path === '/studio') return page('studio', 'old')
-    return live(path)
-  }, { pause() { round++ }, now: () => round * 3000, timeout: 24000 })
-  assert.equal(round, 8)
+    if (round === 8 && path === '/agents/mcp') return page('agents_mcp') + '<code>[email protected]</code>'
+    if (round === 9 && path === '/reference/cli') return page('reference_cli', 'old')
+    return live(path).replace('<!--email_off-->', '').replace('<!--/email_off-->', '')
+  }, { pause() { round++ }, now: () => round * 3000, timeout: 30000 })
+  assert.equal(round, 10)
   assert.equal(responses.get('/'), live('/'))
   assert.equal(responses.get('/demos/cmdk'), live('/demos/cmdk'))
-  assert.equal(responses.size, 9)
+  assert.equal(responses.size, 11)
 })
 
 test('the release fails at the deadline with the stale route and fetch error', async () => {
