@@ -19,6 +19,20 @@ for (const path of list.filter(path => privatePath.test(path))) {
 for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'catalog.sql', 'mark.svg']) {
   assert.ok(file(name).trim().length, name)
 }
+for (const [name, width, height] of [['og.png', 1200, 630], ['github.png', 1280, 640], ['og-animated.gif', 1200, 630]]) {
+  const bytes = readFileSync(dist + 'images/' + name)
+  assert(bytes.length < 1_000_000, name)
+  if (name.endsWith('.png')) {
+    assert.equal(bytes.toString('ascii', 1, 4), 'PNG', name)
+    assert.equal(bytes.readUInt32BE(16), width, name)
+    assert.equal(bytes.readUInt32BE(20), height, name)
+  } else {
+    assert.equal(bytes.toString('ascii', 0, 6), 'GIF89a', name)
+    assert.equal(bytes.readUInt16LE(6), width, name)
+    assert.equal(bytes.readUInt16LE(8), height, name)
+    assert(bytes.includes('NETSCAPE2.0'), 'Missing animation loop')
+  }
+}
 const discovery = JSON.parse(file('.well-known/agent-skills/index.json'))
 const [skill] = discovery.skills
 assert.equal(skill.name, 'kizunasearch')
@@ -120,8 +134,16 @@ for (const page of index.pages) {
   assert(html.includes('rel="canonical" href="' + page.url + '"'), page.url)
   const metadata = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)?.[1] ?? 'null')
   assert(metadata?.['@graph']?.some(node => node['@type'] === 'Organization' && node.email && node.logo && node.sameAs?.length), page.url)
-  assert(metadata['@graph'].some(node => node.url === page.url && node.description && node.image))
-  assert(html.includes('name="twitter:image"'), page.url)
+  const poster = origin + '/images/og.png'
+  assert(metadata['@graph'].some(node => node.url === page.url && node.description && node.image === poster))
+  assert(html.includes('name="twitter:image" content="' + poster + '"'), page.url)
+  const tags = field => [...html.matchAll(new RegExp('property="og:image' + field + '" content="([^"]+)"', 'g'))]
+    .map(match => match[1])
+  assert.deepEqual(tags(''), [poster, origin + '/images/og-animated.gif'], page.url)
+  assert.deepEqual(tags(':type'), ['image/png', 'image/gif'], page.url)
+  assert.deepEqual(tags(':width'), ['1200', '1200'], page.url)
+  assert.deepEqual(tags(':height'), ['630', '630'], page.url)
+  assert.equal(tags(':alt').length, 2, page.url)
   assert(!/\/Users\/|sb_secret_|VERCEL_TOKEN|cursor-developer/.test(html))
 }
 const documents = new Map()

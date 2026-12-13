@@ -47,6 +47,19 @@ node tests/browser/apps.mjs
 
 The browser run covers the downloadable web components, React Native Web, and both ways to call search in each JavaScript and TypeScript guide. The [client test guide](https://github.com/kizunasync/kizunasearch/blob/main/tests/acceptance/README.md) lists the optional language tools and the registry checks.
 
+## Regenerate the social previews
+
+The README animation uses the playground’s search results and product artwork. If you change either, build the website first. The renderer uses Chromium from the browser tests and needs FFmpeg on your path.
+
+```sh
+npm --prefix docs run build
+node scripts/social-preview.mjs
+npm --prefix docs run build
+npm --prefix docs run check:site
+```
+
+The second build copies the images to the public site. Review [the still image](/images/og.png) and [the animation](/images/og-animated.gif). Readers who prefer reduced motion get the still image in the README. A repository admin can upload [the wider PNG](/images/github.png) in GitHub’s **Settings → General → Social preview**.
+
 ## Refresh the agent skill
 
 The skill includes short extracts from the same Markdown as the website. When you change one of those sections, run `npm --prefix docs run prepare:skill` and review the diff in `skills/kizunasearch/references`. If a heading moved, update the section list in `docs/scripts/skill-references.mjs`. The regular build checks for drift.

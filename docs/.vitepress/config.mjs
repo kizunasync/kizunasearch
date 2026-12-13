@@ -13,8 +13,25 @@ const site = {
   '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/',
   name: 'KizunaSearch', publisher, inLanguage: 'en',
 }
-const image = origin + '/images/search.jpg'
-const imageDescription = 'KizunaSearch shows matching products and highlights the letters in a misspelled query.'
+const image = origin + '/images/og.png'
+const imageDescription = 'KizunaSearch finds four headphones for “headpones” and highlights the letters that match.'
+const animation = 'A search for “headpones” finds four products. The next query, “wispeker”, finds Wireless Speaker.'
+
+function openGraphImage(url, format, description) {
+  // VitePress merges repeated meta properties unless each image has its own IDs.
+  const tag = (field, content) => ['meta', {
+    property: field ? 'og:image:' + field : 'og:image',
+    content,
+    id: 'preview-' + format + '-' + (field || 'url'),
+  }]
+  return [
+    tag('', url),
+    tag('type', 'image/' + format),
+    tag('width', '1200'),
+    tag('height', '630'),
+    tag('alt', description),
+  ]
+}
 
 function describePage(page, url) {
   const home = page.relativePath === 'index.md'
@@ -87,10 +104,8 @@ export default defineConfig({
       ['link', { rel: 'canonical', href: url }],
       ['meta', { property: 'og:url', content: url }],
       ['meta', { property: 'og:type', content: ['index.md', 'studio.md', 'privacy.md', 'terms.md'].includes(pageData.relativePath) ? 'website' : 'article' }],
-      ['meta', { property: 'og:image', content: image }],
-      ['meta', { property: 'og:image:alt', content: imageDescription }],
-      ['meta', { property: 'og:image:width', content: '1200' }],
-      ['meta', { property: 'og:image:height', content: '630' }],
+      ...openGraphImage(image, 'png', imageDescription),
+      ...openGraphImage(origin + '/images/og-animated.gif', 'gif', animation),
       ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ['meta', { name: 'twitter:image', content: image }],
       ['meta', { name: 'twitter:image:alt', content: imageDescription }],

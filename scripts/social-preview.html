@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>KizunaSearch social preview</title>
+  <style>
+    @font-face {
+      font-family: Manrope;
+      font-weight: 200 800;
+      src: url(../docs/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2);
+    }
+    @font-face {
+      font-family: Geist;
+      font-weight: 100 900;
+      src: url(../docs/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2);
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: radial-gradient(ellipse 52% 81% at 76% 57%, #682345, #35192c 51%, transparent 92%),
+                  linear-gradient(118deg, #151219, #1d1421);
+      font: 600 20px Manrope;
+      color: #fffafd;
+    }
+    .grid {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(#ed99c942 1.15px, transparent 1.25px) center / 26px 26px;
+      mask-image: linear-gradient(90deg, transparent 12%, black 70%);
+    }
+    .wires {
+      position: absolute;
+      width: 904px;
+      height: 680px;
+      left: 74%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      mask-image: linear-gradient(90deg, transparent 9%, black 29%);
+      stroke: #e260a1;
+      fill: none;
+      stroke-width: 1.5;
+    }
+    header {
+      position: relative;
+      margin-left: 6vw;
+      padding: 11vh 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 35px; letter-spacing: -.048em; font-weight: 765 }
+    .brand img { width: 59px; margin-left: -6px }
+    h1 { margin: 0; font-size: 5.65vw; line-height: 1.1; letter-spacing: -.053em; font-weight: 790 }
+    h1 span { color: #ff91c2 }
+    footer { display: flex; align-items: center; gap: 11px; color: #e6d6e2; font: 460 21px Geist; letter-spacing: -.03em }
+    footer svg { width: 25px; stroke: #fe8dbe }
+    aside { position: relative; display: grid; align-content: center; padding: 0 6vw 0 4vw }
+    .panel {
+      border: 1.5px solid #6b415b;
+      border-radius: 26px;
+      background: linear-gradient(124deg, #2e232f, #201a25 57%);
+      box-shadow: 0 30px 60px #130a1475, 0 0 0 8px #f493c21c, inset 0 1px 0 #f6a4d431;
+      padding: 20px 21px 0;
+      overflow: hidden;
+    }
+    .input {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      height: 69px;
+      padding: 0 18px;
+      background: #19151c;
+      border: 2px solid #ec699e;
+      box-shadow: 0 0 0 4px #cf3f802b;
+      border-radius: 15px;
+      font-size: 27px;
+      letter-spacing: -.035em;
+    }
+    .input > svg { width: 27px; color: #ff89bc }
+    .input span { display: flex; align-items: center }
+    .input span::after { content: ''; margin-left: 3px; width: 2px; height: 29px; background: #ff8bbb; opacity: var(--cursor, 1) }
+    kbd { display: flex; align-items: center; gap: 5px; font: 500 17px Geist; color: #d3c3d4; background: #302836; padding: 3px 9px; border: 1px solid #524457; border-radius: 7px; margin-left: auto }
+    .rows { margin-top: 10px; overflow: hidden }
+    .pending .row > * { visibility: hidden }
+    .pending .row {
+      background: linear-gradient(#413445 0 0) 3px center / 55px 55px,
+                  linear-gradient(#4a394a 0 0) 72px 23px / 47% 15px,
+                  linear-gradient(#382e3f 0 0) 72px 48px / 14% 10px;
+      background-repeat: no-repeat;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 83px;
+      padding: 0 3px;
+      border-bottom: 1px solid #473747;
+    }
+    .row > svg { margin-left: auto; width: 23px; color: #b6a2ba }
+    .art { width: 55px; height: 55px; flex: none; display: grid; place-items: center; border-radius: 14px; background: #443346; color: #ff9fca }
+    .art svg { width: 100% }
+    .art .speaker { width: 34px }
+    strong { display: block; font-size: 23px; letter-spacing: -.035em; white-space: nowrap; font-weight: 700 }
+    small { display: block; font-size: 16px; margin-top: 2px; color: #d0bacf }
+    mark { background-color: #ffb4d2; color: #331027; border-radius: 4px }
+    .meta { height: 54px; display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 550; color: #deccdb }
+    .meta span:last-child { display: flex; align-items: center; gap: 9px }
+    .meta span:last-child::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ee649d; box-shadow: 0 0 0 4px #cf3f8030 }
+  </style>
+</head>
+<body>
+  <div class="grid"></div>
+  <svg class="wires" viewBox="0 0 904 680" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="layer" pathLength="1000" d="M37 326 427 103 Q452 89 477 103 L867 326 Q891 340 867 354 L477 577 Q452 591 427 577 L37 354 Q13 340 37 326Z"/>
+      <g id="plane">
+        <use href="#layer" opacity=".46"/>
+        <use href="#layer" stroke="#ff8bc1" stroke-width="3" stroke-linecap="round" stroke-dasharray="34 966"/>
+        <use href="#layer" stroke="#ffd0e3" stroke-width="7" stroke-linecap="round" stroke-dasharray=".1 999.9"/>
+      </g>
+    </defs>
+    <use href="#plane" y="-84"/>
+    <use href="#plane" y="-42"/>
+    <use href="#plane"/>
+    <use href="#plane" y="42"/>
+    <use href="#plane" y="84"/>
+  </svg>
+  <header>
+    <div class="brand"><img src="../docs/site/public/mark.svg" alt="">KizunaSearch</div>
+    <h1>Search built for<br><span>Supabase.</span></h1>
+    <footer>
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 7 7-7 7m10 0h8"/></svg>
+      npx kizunasearch
+    </footer>
+  </header>
+  <aside>
+    <section class="panel">
+      <div class="input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+        <span></span><kbd><svg width="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1 3h4l6 10h4M10 3h5"/></svg>K</kbd>
+      </div>
+      <div class="rows"></div>
+      <div class="meta"><span></span><span>Typo tolerance</span></div>
+    </section>
+  </aside>
+  <template>
+    <div class="row">
+      <div class="art">
+        <svg class="speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <rect x="4" y="2" width="16" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6.5" r=".55"/>
+        </svg>
+      </div>
+      <div><strong></strong><small></small></div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m5 19 14-14M5 5h14v14"/>
+      </svg>
+    </div>
+  </template>
+</body>
+</html>
