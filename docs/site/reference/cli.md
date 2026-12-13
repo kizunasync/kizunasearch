@@ -5,11 +5,11 @@ description: "Set up search interactively, prepare a migration from flags or ins
 
 # Use the CLI
 
-Run the CLI in a terminal to open the control panel. Choose your connection first, then select a table. You can set up search, view its settings, edit an installed configuration or prepare a removal.
+Run `npx kizunasearch` in a terminal to open the interactive menu. Connect to your project, then pick a table. You can set up search, inspect the current settings, change them or prepare a migration to remove search.
 
 ## Install the CLI
 
-In your app folder, install [kizunasearch](https://www.npmjs.com/package/kizunasearch) with the package manager you use for the rest of the project.
+You can [run the CLI once](#choose-a-package-runner) without adding a dependency. If you also use the JavaScript SDK or want to keep a specific CLI version in your project, install [kizunasearch](https://www.npmjs.com/package/kizunasearch) in your app folder.
 
 ::: code-group
 
@@ -31,9 +31,11 @@ bun add kizunasearch
 
 :::
 
-Run `npx kizunasearch --version` to see your version. This guide covers `0.1.1-alpha.1`. If your installed CLI lacks a command shown here, use `npx kizunasearch@latest` or [open Studio](/studio).
+Check your installed version with `npx kizunasearch --version`. This guide covers `0.1.1-alpha.1`. For a repeatable run, specify the version, for example `npx kizunasearch@0.1.1-alpha.1 --version`.
 
 ## Choose a package runner
+
+These commands open the same menu. Use the runner you already have. The Yarn examples here use modern Yarn.
 
 ::: code-group
 
@@ -42,11 +44,11 @@ npx kizunasearch
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch
+pnpm dlx kizunasearch
 ```
 
 ```sh [yarn]
-yarn kizunasearch
+yarn dlx kizunasearch
 ```
 
 ```sh [bun]
@@ -55,9 +57,13 @@ bunx kizunasearch
 
 :::
 
+If your package manager reports a quarantine, a minimum release age or no eligible version, [check the published version](https://www.npmjs.com/package/kizunasearch) and your team’s install policy. Pinning the version won’t shorten a waiting period. You can [open Studio](/studio) in the meantime.
+
 ## Inspect your schema
 
-Select **SQL Editor** to copy a read-only query and paste the result. Press Enter twice after pasting. To reuse the export, save it as `tables.json` and pass `--catalog tables.json`. The interactive **Project URL** option uses a publishable key. The Data API can omit tables, policies and installed search settings.
+Choose **SQL Editor**, copy the read-only query and run it in Supabase. Paste the value of the `tables` column into the terminal and press Enter twice. To reuse that export later, save it as `tables.json` and pass `--catalog tables.json`.
+
+With **Project URL**, the CLI reads the Data API using a publishable key. This method can miss tables, policies and settings for an existing installation.
 
 For direct access, select **Supabase account** and enter a personal access token at the masked prompt. You can also set `SUPABASE_ACCESS_TOKEN` in your terminal. Choose your project by name and verify its reference before continuing. Keep tokens out of config files and command arguments.
 
@@ -68,11 +74,11 @@ npx kizunasearch inspect --management --project "$PROJECT_REF" --json
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch inspect --management --project "$PROJECT_REF" --json
+pnpm dlx kizunasearch inspect --management --project "$PROJECT_REF" --json
 ```
 
 ```sh [yarn]
-yarn kizunasearch inspect --management --project "$PROJECT_REF" --json
+yarn dlx kizunasearch inspect --management --project "$PROJECT_REF" --json
 ```
 
 ```sh [bun]
@@ -83,7 +89,7 @@ bunx kizunasearch inspect --management --project "$PROJECT_REF" --json
 
 ## Generate a migration
 
-To skip the prompts, use `setup` or its preview alias `plan`. This example searches a product name and shows the name and brand. Replace both names with columns from your table.
+Use `setup` or `plan` to skip the prompts. This example lets people find a product by name and see both the name and brand. Replace the column names with the ones in your table.
 
 ::: code-group
 
@@ -94,13 +100,13 @@ npx kizunasearch setup --table products --key id \
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch setup --table products --key id \
+pnpm dlx kizunasearch setup --table products --key id \
   --search name --return name,brand \
   --save-config products.json --out products.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch setup --table products --key id \
+yarn dlx kizunasearch setup --table products --key id \
   --search name --return name,brand \
   --save-config products.json --out products.sql
 ```
@@ -113,7 +119,7 @@ bunx kizunasearch setup --table products --key id \
 
 :::
 
-Use `--catalog tables.json` to detect the key and types. Without a catalog, type each non-text search field explicitly, for example `--search name,price:float8`. SQL and configuration files are private by default. Choose a new filename each time.
+Pass `--catalog tables.json` to let the CLI look up the key and column types. Without a catalog, specify the type of every search field other than text, as in `--search name,price:float8`. The CLI creates private files and won’t overwrite an existing one.
 
 ## Open Studio from a terminal
 
@@ -124,11 +130,11 @@ npx kizunasearch studio
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch studio
+pnpm dlx kizunasearch studio
 ```
 
 ```sh [yarn]
-yarn kizunasearch studio
+yarn dlx kizunasearch studio
 ```
 
 ```sh [bun]
@@ -150,11 +156,11 @@ npx kizunasearch plan --config kizunasearch.json --out search.sql
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch plan --config kizunasearch.json --out search.sql
+pnpm dlx kizunasearch plan --config kizunasearch.json --out search.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch plan --config kizunasearch.json --out search.sql
+yarn dlx kizunasearch plan --config kizunasearch.json --out search.sql
 ```
 
 ```sh [bun]
@@ -184,11 +190,11 @@ npx kizunasearch delete --table products --catalog latest.json --out remove.sql
 ```
 
 ```sh [pnpm]
-pnpm exec kizunasearch delete --table products --catalog latest.json --out remove.sql
+pnpm dlx kizunasearch delete --table products --catalog latest.json --out remove.sql
 ```
 
 ```sh [yarn]
-yarn kizunasearch delete --table products --catalog latest.json --out remove.sql
+yarn dlx kizunasearch delete --table products --catalog latest.json --out remove.sql
 ```
 
 ```sh [bun]
@@ -201,7 +207,7 @@ The edit and removal scripts check the installed configuration and index ownersh
 
 ## Maintain vectors
 
-Use [`embed` and `backfill`](/search/embeddings) for an application-managed column. For a dedicated generation, [`embeddings setup`](/search/refresh) prepares a trigger. Use `embeddings status`, `embeddings backfill` or `embeddings retry` to generate read queries. Only `embeddings work` processes an exported batch. Review the resulting SQL as the table owner. Use `embeddings detach` when another system takes over.
+If your app maintains the embeddings, use [`embed` and `backfill`](/search/embeddings). For a [separate column and refresh queue](/search/refresh), `embeddings setup` prepares a trigger. The `status`, `backfill` and `retry` subcommands generate read queries. Use `embeddings work` to process an exported batch and review the SQL as the table owner. Use `embeddings detach` if another system takes over.
 
 ## Check search and save the installed settings
 
@@ -222,8 +228,8 @@ By default, the CLI prints or saves SQL. After reviewing the plan, reconnect wit
 | `--return` | The exact values in `fields`. Omit it on setup to show the searched columns. Pass an empty string for IDs only. |
 | `--roles` | Function access for `authenticated`, `anon` or both. Row policies still apply. |
 | `--fragments` | [Match partial words](/search/matching#match-partial-words) in short titles. Use `--no-fragments` to disable this during an edit. |
-| `--geo`, `--proximity` | [Radius filters and word gaps](/search/geo). |
-| `--vector`, `--filters` | [Semantic ranking](/search/hybrid) and exact matches on indexed fields. |
+| `--geo`, `--proximity` | Enable [location filters](/search/geo) or [a maximum gap between words](/search/proximity). |
+| `--vector`, `--filters` | Enable [semantic ranking](/search/hybrid) or [filters on indexed fields](/search/filters). |
 | `--sha256 DIGEST` | Compare the approval digest to the reviewed plan. Connected approvals include the target and schema. |
 | `--dry-run` | Show a migration without creating files or changing the database. |
 | `--remote`, `--workdir` | [Select a linked project, explicit project reference or named service](/setup/connected-changes). |

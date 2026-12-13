@@ -7,7 +7,7 @@ description: "Use a Supabase .NET client to return typed records and support can
 
 Add a search method to a .NET app that uses Supabase. Start with a JSON response, then map the two properties your UI needs to C# records.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -27,7 +27,7 @@ Start with [Supabase RPC](https://supabase.com/docs/reference/csharp/rpc). Your 
 
 ### Run your first query
 
-Use the imports at the top of the file. Run the request in an async method, or append the statements to an async top-level program. The first call returns raw JSON elements so you can inspect the fields.
+Put the imports at the top of the file. Run the request inside an async method or use top-level statements. The first call returns raw JSON so you can check which fields came back.
 
 <PlatformExamples platform="csharp" />
 
@@ -43,6 +43,6 @@ Pass the caller’s `CancellationToken` if the view can close or the query can c
 
 ## 4. Test the integration
 
-Try a product with a null name and confirm your view falls back to `hit.Id`. Cancel the next request before awaiting it. A cancelled operation should leave the view ready for a new search.
+If you search more than one field, try a row with a match in `brand` and a missing `name`. The label should fall back to `hit.Id`. Cancel the next request and check that you can start a new one.
 
 If you get a permission error, [check the session and grants](/setup/permissions). For a successful call with no matches, [check row visibility and the search field](/reference/troubleshooting).

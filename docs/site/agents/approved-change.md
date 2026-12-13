@@ -5,7 +5,7 @@ description: "Save a connected preview, check the exact migration and choose who
 
 # Approve one change
 
-You can let an agent install search without giving it a general SQL tool. First, the database owner reviews a plan for a specific table and project. The owner can then export a migration, apply it in the terminal or let a separate MCP or HTTP host accept that one change.
+Let an agent apply one migration without handing it a general SQL tool. As the database owner, you review the project, table and SQL first. You can then export a migration for your team, apply it yourself or let an agent apply it over MCP or HTTP.
 
 Use [a schema export](/getting-started/existing-project) if you only want a draft. You need a [connected project](/setup/connected-changes) for the approval steps below. These commands require `0.1.1-alpha.1`.
 
@@ -41,7 +41,7 @@ bunx kizunasearch plan --remote="$PROJECT_REF" --table products \
 
 :::
 
-This writes a new file without changing the database. Keep it private. The file contains the selected table's schema, the previous settings if any, the intended settings and the SQL. Use `edit` or `delete` in place of `plan` to review a change to an installed search. For removal, omit the column flags.
+The command saves the preview without changing your database. Keep the file private. It contains the table schema, any existing settings, the proposed settings and the SQL. To change an existing search, replace `plan` with `edit`. To remove it, use `delete` and omit the column flags.
 
 A connected [MCP tool](/agents/mcp) or [HTTP request](/agents/api) can supply the same file. Save the JSON text from the tool or the response body. A project owner still needs to review it.
 
@@ -119,7 +119,7 @@ Keep `data.operationId` with the deployment record. If the receipt and live sett
 
 ### Let an agent apply the reviewed change
 
-Run the host in an operator-controlled environment. Keep the Supabase management token, host launch settings and approval process out of the agent's control. An agent that can run arbitrary shell commands with the same credentials already has those privileges.
+Start the host in an environment you control. Keep the Supabase management token and host settings out of the agent’s reach. If the agent can run arbitrary shell commands with the same credentials, it can bypass the approval step.
 
 For MCP, start the following process from the host. For the [loopback API](/agents/api), replace `mcp` with `serve` and configure the separate API token.
 
@@ -164,6 +164,6 @@ curl --fail-with-body http://127.0.0.1:64422/v1/get_index_status \
 
 ## 4. Check what users can find
 
-Run the [installation checks](/reference/diagnostics) and search from the app as two users with different permissions. Verify a visible result and a restricted result. A successful deployment only confirms the installed configuration.
+Run the [installation checks](/reference/diagnostics) and search from the app with two accounts that have different permissions. Pick a row only one account can read. Confirm that only that account gets a match. The deployment check verifies the settings, so you still need this test of your row policies.
 
 If the connection drops, stop and [inspect the receipt](/setup/connected-changes#recover-after-an-interruption). When the table changes, get a fresh preview and approval. Never replay a migration just because the first response went missing.

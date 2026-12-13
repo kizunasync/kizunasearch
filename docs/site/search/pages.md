@@ -5,15 +5,17 @@ description: "Count visible matches, show filter choices and fetch the next page
 
 # Facets, grouping and pagination
 
-Every new migration installs a second function with the suffix `_page`. Use it when you want counts or more than 20 results. It reads the same table under the caller’s permissions.
+Each search migration creates a second function ending in `_page`. Call it when you need more than 20 hits, a total count or a breakdown by brand. It uses the same table permissions as the main search function.
 
-[Try the product catalog](/examples/playground) to see how the price slider, brand list and result count change together. Open **Supabase RPC** below the results to see exactly what the app sent.
+[Open the product catalog](/examples/playground) and move the price slider. Watch the brand counts and the number of matches change. Under **Request**, choose **Supabase RPC** to see how to ask for that page in your app.
 
 <DocImage src="/images/product-page.jpg" alt="The product catalog shows a match for wire hdpones with filters, a page count and its Supabase request." />
 
 ## Count matching brands
 
-Select `name` for search and include `name` and `brand` in results. To filter by a brand as well, add `brand` to Search. Pass the display field names in `page.facets`. Counts include visible matches across pages, before grouping. The function accepts up to eight facets and lists up to 50 values per facet. Check `truncated` when the rest of a list matters.
+Select **Search** for `name` and **In results** for `name` and `brand`. To let shoppers filter by brand too, select **Search** for `brand` and enable [filters](/search/filters).
+
+Pass `brand` in `page.facets` to count matching products by brand across pages, before grouping. You can request up to eight facets. The response lists up to 50 values for each one. If `truncated` is true, more values exist.
 
 <ClientSetup platform="vanilla" />
 
@@ -71,7 +73,9 @@ if (first.next_cursor) {
 
 ## Keep a page sequence consistent
 
-Keep the query, page settings, filters and user session unchanged between calls. Start again without a cursor when a user changes a filter or signs out. The cursor marks the last result or group you saw. If someone inserts a cheaper item ahead of a page sorted by price, you can still continue after the same product. The function checks row access on every request. If the last product disappears, its price changes or you lose access, start a new search. Other records can still move as the catalog changes.
+Use `next_cursor` to continue after the last result or group you received. Keep the query, filters, page settings and session the same. If someone changes a filter or signs out, leave out the cursor and start again.
+
+The cursor marks a place in a changing catalog. If someone adds a cheaper product to a list sorted by price, you can still continue after the same product. If the last product disappears, its price changes or you lose access to it, request the first page again.
 
 | Page option | Behavior |
 | --- | --- |
@@ -81,11 +85,11 @@ Keep the query, page settings, filters and user session unchanged between calls.
 | `facets` | Counts values in fields that your app can display. |
 | `cursor` | Use the previous `next_cursor`. A null value in the response means you reached the end. |
 
-For [semantic and hybrid search](/search/hybrid), `count_scope` is `candidates`. It describes the combined candidate pool. For lexical search, `count_scope` is `matches` and `total` counts all eligible hits. The `groups` count reflects the optional grouping step.
+For a keyword search, `count_scope` is `matches` and `total` counts all visible matches. For [semantic or hybrid search](/search/hybrid), `count_scope` is `candidates`, so the count covers only the rows considered for ranking. Use `groups` to show the count after grouping.
 
 ## Browse without a query
 
-An empty search normally returns no hits. For a catalog view, send an empty `q` with `options.mode` set to `browse` to the page function. Leave `search_field` unset. This explicitly requests all rows the caller can read, subject to the filters.
+By default, an empty query returns no hits. To show a catalog before anyone starts typing, pass an empty `q` and set `options.mode` to `browse` on the page function. Leave `search_field` unset. The same row policies and filters apply.
 
 ::: code-group
 

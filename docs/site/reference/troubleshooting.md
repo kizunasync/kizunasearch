@@ -11,7 +11,7 @@ For a managed installation, [run the diagnostic checks](/reference/diagnostics) 
 
 ## My table is missing
 
-The publishable key sees the schema the Data API chooses to expose. If discovery fails or a table is absent, use the [SQL Editor method](/getting-started/existing-project#use-sql-editor). The alpha lists ordinary tables in `public`. Check the schema and relation type before changing any grants.
+With a publishable key, Studio can only see what the Data API exposes. Try the [SQL Editor method](/getting-started/existing-project#use-sql-editor) before changing any grants. Check that the table is in `public` and that it’s an ordinary table. Views won’t appear in this list.
 
 ## The CLI will not start
 
@@ -19,7 +19,7 @@ Run `npx kizunasearch --version` with Node.js 20.12 or newer. If your package ma
 
 ## Search is disabled for one column
 
-Read the Matching column in Studio. A field marked **Display only** has no supported search mapping in the imported metadata. Check its type in SQL Editor against the [type reference](/reference/types). A text array and a varchar array support different matches.
+Check **Matching** in Studio. If a field says **Display only**, focus or hover over its type to see why. Compare the imported type with the one in SQL Editor. For example, `text[]` supports word search while `varchar[]` matches whole elements. See the [type reference](/reference/types) for alternatives.
 
 ## The migration stopped
 
@@ -31,11 +31,11 @@ Confirm the API exposes `public` and that the migration completed in the project
 
 ## Search returns an empty list
 
-Try a known word with the same account that can view the row. Check the 80-character limit, the exact field name and whether you chose Search or only **In results**. Range comparisons require a named number or timestamp field. If SQL Editor returns more results, compare the two sessions’ permissions.
+Search for a word you can see when signed in as the same user. Check the field name and the 80-character limit. In Studio, make sure you checked **Search** for that field. **In results** alone only displays it. For a range, specify a number or timestamp field. If SQL Editor finds more rows than the app, compare the two sessions’ permissions.
 
 ## My app loses a result or a highlight
 
-Inspect the raw response before rendering. Disable cmdk’s local filtering to [keep the database order](/examples/cmdk#keep-the-database-order). A fuzzy result can have no literal highlight. For a literal match, treat the second number in each [position pair](/search/highlights) as the length.
+Check the response before the UI renders it. With cmdk, disable local filtering to [keep the database order](/examples/cmdk#keep-the-database-order). A typo can match a row without returning a literal span. When the response includes [position pairs](/search/highlights), the second number tells you how many characters to mark.
 
 ## A private row appeared
 

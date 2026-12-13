@@ -1,3 +1,6 @@
+import { homeFaqMarkdown } from '../shared/home-faq.mjs'
+import { sdkNotice } from '../shared/availability.mjs'
+import { comparisonMarkdown } from '../shared/comparison.mjs'
 import { setupPrompt, reviewPrompt, appPrompt } from '../shared/prompts.mjs'
 
 const prompts = { setup: setupPrompt, review: reviewPrompt, app: appPrompt }
@@ -13,9 +16,10 @@ function initialization({ setup }) {
 function markdown(items, platform) {
   const examples = platform ? items.filter(item => item.id === platform) : items
   if (!examples.length) throw Error('Unknown platform ' + platform)
-  return examples.map(({ label, code, native, lang, setup }) => [
+  return examples.map(({ id, label, code, native, lang, setup }) => [
     '**' + label + '**',
     initialization({ setup }),
+    ...(sdkNotice(id) ? [sdkNotice(id)] : []),
     '**KizunaSearch SDK**',
     '```' + lang + '\n' + code + '\n```',
     '**Supabase RPC**',
@@ -27,6 +31,7 @@ export function expandPlatforms(text, { quick, full, catalog }) {
   return text
     .replace(/<ClientSetup(?: platform="(\w+)")? \/>/g,
       (_, id = 'vanilla') => initialization(quick.find(item => item.id === id)))
+    .replaceAll('<SearchComparison />', () => comparisonMarkdown())
     .replaceAll('<PlacesDemo />', '[Open the interactive café map](/examples/places)')
     .replaceAll('<CatalogList />', () => [
       '| Product | Brand |',
@@ -50,5 +55,6 @@ export function manualPage(raw, examples, slug) {
     .replace(/^```(\w+) \[([^\]]+)\]$/gm, '**$2**\n\n```$1')
     .replace(/^::: \w+ (.+)$/gm, '> **$1**')
     .replace(/^:::$/gm, '')
-  return (slug === 'index' ? '# KizunaSearch\n\n' : '') + body.trimEnd() + '\n'
+  if (slug === 'index') return '# KizunaSearch\n\n' + body.trimEnd() + '\n\n' + homeFaqMarkdown + '\n'
+  return body.trimEnd() + '\n'
 }

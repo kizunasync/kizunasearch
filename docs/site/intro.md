@@ -5,17 +5,19 @@ description: "Add typo-tolerant search to a Supabase table, keep your existing p
 
 # What is KizunaSearch?
 
-KizunaSearch turns a [Supabase](https://supabase.com/) table into a search API. Type `headpones` in [the search box](/examples/playground?q=headpones) and Wireless <mark>Headp</mark>h<mark>ones</mark> still comes up. You can give your own users the same experience without copying their data to another service.
+KizunaSearch adds typo-tolerant search to a [Supabase](https://supabase.com/) table. Try `headpones` in the [product catalog](/examples/playground?q=headpones). Wireless <mark>Headp</mark>h<mark>ones</mark> comes up even though you left out an h. The highlights show which letters matched.
 
-[Choose your columns in Studio](/guide) or give the prompt below to your coding agent. KizunaSearch generates the [PGroonga](https://pgroonga.github.io/) indexes and the function your app calls. Once you approve and run the SQL, Postgres keeps search up to date as you edit rows.
+[Choose the columns in Studio](/guide) or give the prompt below to your coding agent. KizunaSearch writes a SQL migration that adds [PGroonga](https://pgroonga.github.io/) indexes and a search function to your project. Once you apply it, [Postgres updates the indexes](/getting-started/how-it-works) whenever you edit a row.
 
 <AgentPrompt />
 
 <SearchFlow />
 
+If you already use `textSearch()`, [compare the results](/compare) for the same 16 queries. You can see which searches work with Supabase alone and where partial words make a difference.
+
 ## Choose how to set it up
 
-You only need one of these paths. Each produces a migration, a SQL file that changes your database.
+Choose one way to create the SQL file. You can review it before anything changes in your database.
 
 | How you work | Where to start |
 | --- | --- |
@@ -25,19 +27,19 @@ You only need one of these paths. Each produces a migration, a SQL file that cha
 
 ## Why keep search in Postgres?
 
-An external index can be a good fit when you want search to run on separate infrastructure. In a [typical Supabase-to-Typesense setup](https://typesense.org/docs/guide/supabase-full-text-search.html), you copy existing rows and forward later changes. With KizunaSearch, Postgres updates its own index when you change a row. Your team has one place to manage read access and pays for the work on the database.
+In a [Supabase-to-Typesense setup](https://typesense.org/docs/guide/supabase-full-text-search.html), you copy existing rows to a separate index and forward subsequent changes. That gives search its own infrastructure. KizunaSearch keeps the index in Postgres, so you can use your existing read policies and skip the sync process. Your database handles the extra work of indexing and running queries.
 
-You could write the indexes, functions and grants by hand. Studio and the CLI generate them from your field choices. You keep the SQL, so your team can review it and deploy it with the rest of the schema.
+Studio and the CLI generate the indexes, functions and grants from your field choices. You can commit the SQL alongside your other migrations.
 
 ## What do I install in my app?
 
-You already have the client you need if your app uses Supabase. Its `rpc` method calls a Postgres function by name. For a table called `products`, that function is `kizunasearch_products`.
+Your existing Supabase client can call the search function through `rpc`. For a table called `products`, the function is `kizunasearch_products`.
 
-The optional **KizunaSearch SDK** makes the same request by table name. It uses the Supabase client that signs people in. Switch tabs to compare the calls.
+The optional KizunaSearch SDK lets you write the table name instead. Both calls use the same Supabase session. Switch tabs to compare the code.
 
 <PlatformExamples platform="vanilla" />
 
-In both cases you get ranked rows with the selected fields and the positions of matching text. [Choose your platform](/clients/overview) for installation instructions and a complete example.
+Both calls return the same ranked rows. Each result includes the fields you chose and, where available, the positions of matching text. [Choose your platform](/clients/overview) to check SDK availability and see the full example.
 
 ## What can I build?
 
@@ -46,4 +48,4 @@ In both cases you get ranked rows with the selected fields and the positions of 
 - Look up [IDs, numbers, dates and JSON values](/reference/types) alongside names and descriptions.
 - Combine text with [vector search](/search/hybrid) when a description and a query use different words.
 
-Start with [one table and a word you know](/guide). You can add the other features after you see the first result.
+[Add search to one of your tables](/guide) and try a word from a row your test account can read. If you’re still deciding, the [FAQ](/faq) covers setup, costs and access to your data.

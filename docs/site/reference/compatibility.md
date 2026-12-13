@@ -5,6 +5,8 @@ description: "Choose the right schema discovery method and check the database fe
 
 # Compatibility
 
+Check the database version and extensions first, especially if you run Supabase yourself. The way you connect determines which schema details Studio can read.
+
 ## Choose a setup path
 
 | Project | Connection |
@@ -15,10 +17,10 @@ description: "Choose the right schema discovery method and check the database fe
 
 ## Database coverage
 
-The integration fixture uses Supabase Postgres 17 and PGroonga in `extensions`. The generated SQL uses `pg_input_is_valid`, available from Postgres 16. Check your extension version before relying on fuzzy matching. [Compare PGroonga types and exact decimals](/reference/types).
+Use Postgres 16 or later. The generated SQL calls `pg_input_is_valid`, which Postgres added in version 16. The integration tests run on Supabase Postgres 17 with PGroonga in the `extensions` schema. [Check the extension version](/setup/pgroonga) and [compare supported types](/reference/types) before testing typo tolerance.
 
 Optional location searches expect PostGIS geography points in SRID 4326. For semantic search, use fixed-size vectors with 1 to 2,000 dimensions in pgvector. These extensions must also be in `extensions`.
 
 ## App integration
 
-Use a Supabase client that supports RPC calls. The CLI runs on Node.js 20.12 or later. The web planner uses WebAssembly. The site’s [sample search](/reference/playground) has its own matching rules. Always evaluate relevance against your installed function and real data.
+Use a Supabase client that supports RPC calls. Studio needs a browser with WebAssembly support. The CLI needs Node.js 20.12 or later. The [playground](/reference/playground) uses sample data, so check the ranking against your own table before you ship.

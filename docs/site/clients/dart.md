@@ -7,7 +7,7 @@ description: "Connect a Flutter search screen to a Supabase table, submit a quer
 
 Add search to an existing Flutter app. The widget accepts a Supabase client, handles submissions from the keyboard and releases its text controller when the screen closes.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -35,11 +35,11 @@ Start with [Supabase RPC](https://supabase.com/docs/reference/dart/rpc). Your Su
 
 ### Run your first query
 
-Place the import, if present, at file scope. Put the query in an async method with access to `supabase`. In a Flutter screen that can be `Supabase.instance.client`.
+Put any imports at the top of the file. Run the query inside an async method. In a Flutter screen, you can get `supabase` from `Supabase.instance.client`.
 
 <PlatformExamples platform="dart" />
 
-The extension converts the result to `List<Map<String, dynamic>>`. The RPC example in the full widget performs that conversion explicitly.
+The SDK converts the response to `List<Map<String, dynamic>>`. The RPC tab shows how to do that yourself in the full widget below.
 
 ## 3. Connect the text input and list
 

@@ -1,6 +1,6 @@
 ---
 title: "Verify an agent-assisted install"
-description: "Distinguish a valid configuration, an applied migration and a working search for the intended users."
+description: "Check the proposed SQL, confirm the migration ran and test what each user can find."
 ---
 
 # Verify an agent-assisted install
@@ -13,10 +13,10 @@ Read the CLI’s `version` and `config`. Confirm that every indexed field and ev
 
 ## Check the installed function
 
-After an authorized deployment, verify the [signature and indexes](/setup/deployment). Run one call as each of two accounts with different row access. Verify a shared match and a restricted match. Include a negative case for unsigned visitors and a type-specific query for each indexed type.
+After deployment, check the [function signature and indexes](/setup/deployment). Search with two accounts. Both should find a shared row, and only one should find a private row. Then sign out and check what a visitor can see. Run at least one query for each indexed type.
 
 Run [the keyboard checks](/recipes/testing#repeat-the-ui-checks) if the application includes a picker. Check that old results disappear on sign-out.
 
 ## Report the outcome
 
-Give the CLI version, migration reference, environment, tests run and any failures or skipped checks. If you only generated SQL, say the migration remains unapplied. A working playground query cannot establish that a customer’s migration ran.
+Record the CLI version, migration, environment and test results. Include any failures and skipped checks. If the agent only generated SQL, say that the migration still needs to run. A result from the playground tells you nothing about which migrations ran in your project.

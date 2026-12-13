@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 import { loadLocalSearchIndex } from 'vitepress/dist/client/theme-default/support/local-search.js'
 import config from '../.vitepress/config.mjs'
 import { platforms } from '../generated/snippets.mjs'
+import { features, observations } from '../shared/comparison.mjs'
+import { homeFaq } from '../shared/home-faq.mjs'
 import { pages, origin } from '../navigation.mjs'
 import assert from 'node:assert/strict'
 const dist = '.vitepress/dist/'
@@ -63,7 +65,7 @@ for (const page of index.pages) {
   if (/\bsupabase\s*\.rpc\(|\bwithSearch\(supabase\)/.test(md)) {
     assert.match(md, /Initialize Supabase in |createClient\(/, slug + ' needs a Supabase client')
   }
-  assert.doesNotMatch(md, /<ClientSetup|<PlatformExamples|<AgentPrompt|<CommandPreview|<DocImage|<ProductDemo|<PlacesDemo|<SearchFlow|\/roadmap\//, page.id)
+  assert.doesNotMatch(md, /<ClientSetup|<PlatformExamples|<AgentPrompt|<CommandPreview|<DocImage|<ProductDemo|<PlacesDemo|<SearchFlow|<SearchComparison|\/roadmap\//, page.id)
   assert.equal(createHash('sha256').update(md).digest('hex'), page.sha256)
   assert(file('sitemap.xml').includes('<loc>' + page.url + '</loc>'), page.url)
   assert(file('llms-full.txt').includes(md.trim()))
@@ -76,9 +78,48 @@ for (const page of index.pages) {
   }
   assert(file('llms.txt').includes(page.source))
   const html = file(slug.replace('.md', '.html'))
+  if (page.id === 'faq') {
+    assert.equal((md.match(/^### /gm) ?? []).length, 27)
+    for (const { id, question } of homeFaq) {
+      assert(html.includes('id="' + id + '"'), id)
+      const block = source => source.split('### ' + question + '\n')[1]?.split(/\n(?:## |### |\[Read the full FAQ\])/)[0].trim()
+      assert(block(md), question)
+      assert.equal(block(file('index.md')), block(md), question)
+    }
+  }
+  if (page.id === 'index') {
+    assert.equal(homeFaq.length, 6)
+    assert.equal((html.match(/class="faq-card"/g) ?? []).length, homeFaq.length)
+    assert(html.includes('href="/faq"'))
+  }
+  if (page.id === 'setup/cli' || page.id === 'reference/cli') {
+    for (const runner of ['npx', 'bunx', 'pnpm dlx', 'yarn dlx']) {
+      assert(md.includes('\n' + runner + ' kizunasearch\n'), runner + ' should work without an installed CLI')
+    }
+  }
+  if (page.id === 'index' || page.id === 'compare') {
+    const expected = page.id === 'index' ? [] : features
+    if (page.id === 'index') {
+      assert(html.includes('Check the complete comparison'))
+      assert(!html.includes('class="compare-tabs"'))
+    }
+    assert.deepEqual([...html.matchAll(/data-feature="([^"]+)"/g)].map(match => match[1]), expected.map(row => row.id))
+    if (page.id === 'compare') {
+      assert.equal(features.length, 24)
+      assert.equal(observations.length, 16)
+      assert.equal(new Set(features.map(row => row.id)).size, features.length)
+      for (const feature of features) {
+        assert(md.includes(feature.source), feature.source)
+        assert(md.includes(feature.name) && md.includes(feature.basic.text) && md.includes(feature.sdk.text), feature.id)
+      }
+      for (const { q, basic, standard, sdk } of observations) {
+        assert(md.includes('| `' + q + '` | ' + [basic.length, standard.length, sdk.length].join(' | ') + ' |'), q)
+      }
+    }
+  }
   assert(html.includes('rel="canonical" href="' + page.url + '"'), page.url)
   const metadata = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)?.[1] ?? 'null')
-  assert(metadata?.['@graph']?.some(node => node['@type'] === 'Organization' && node.email), page.url)
+  assert(metadata?.['@graph']?.some(node => node['@type'] === 'Organization' && node.email && node.logo && node.sameAs?.length), page.url)
   assert(metadata['@graph'].some(node => node.url === page.url && node.description && node.image))
   assert(html.includes('name="twitter:image"'), page.url)
   assert(!/\/Users\/|sb_secret_|VERCEL_TOKEN|cursor-developer/.test(html))

@@ -5,13 +5,13 @@ description: "Search Supabase from a Python application and return labels for th
 
 # Search with Python
 
-Use Python when you want to search from a server route or a script. The example returns ID and label pairs that a template or API response can use.
+Use the same search from a script or a web request. The example returns pairs of IDs and labels you can pass to a template or send in a response.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
-For a web request, use a Supabase client scoped to the current user. Keep sessions separate across concurrent users. For a script, [install the Supabase client](https://supabase.com/docs/reference/python/installing) in your virtual environment and read its public configuration from the environment.
+In a web app, use a separate Supabase client for each user so concurrent requests can’t share a session. For a script, [install the Python client](https://supabase.com/docs/reference/python/installing) in your virtual environment and set the project URL and publishable key as environment variables.
 
 ```sh
 python -m pip install supabase
@@ -19,7 +19,7 @@ python -m pip install supabase
 
 <ClientSetup platform="python" />
 
-This creates an anonymous client. Sign in through your app's existing auth flow for signed-in searches. Using an administrative key here would invalidate a permissions test.
+This client starts out as an anonymous visitor. Sign in through your app to run the search as a user. An administrative key can bypass row policies and give you misleading test results.
 
 ## 2. Choose how to call search
 
@@ -35,7 +35,6 @@ An async server can use `search_async` with its asynchronous Supabase client. Aw
 
 ```python
 from kizunasearch import search_async
-
 
 async def find_products(client, term: str):
     return await search_async(client, "products", term, field="name")

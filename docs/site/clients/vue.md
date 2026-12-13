@@ -5,9 +5,9 @@ description: "Search a Supabase table from a Vue 3 single-file component and sho
 
 # Search with Vue
 
-Add a product search to a Vue 3 page. The form binds the query with `v-model` and keeps a failed request separate from a successful empty result.
+Add a product search to a Vue 3 page. The form binds the query with `v-model` and shows different messages for “No matches” and a failed request.
 
-These calls use a [searchable table](/guide) called `products`. The `name` field is searchable and visible. Include `brand` if you want to show it too. For a different table, copy its [generated call](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
+The [setup guide](/guide) lets you search `products` by `name` and show the name and brand in each result. If you picked another table, [copy the call for that table](/examples/platforms#generate-a-call-for-your-own-table) from Studio.
 
 ## 1. Reuse your Supabase client
 
@@ -46,15 +46,7 @@ Sign in with an account that can read the row. A publishable key by itself uses 
 
 ## 2. Choose how to call search
 
-Start with [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc). Your Supabase client can call `kizunasearch_products` directly. The **KizunaSearch SDK** tab uses `withSearch` from [the optional JavaScript package](#install-the-optional-sdk). Both tabs use the same session.
-
-### Run your first query
-
-Use the code inside `<script setup>` with the client available as `supabase`. Call `search()` from a submit handler, catch failures there and read `results.value` from script or `results` from the template.
-
-<PlatformExamples platform="vue" />
-
-The direct call checks the Supabase error object. The SDK throws on the same failure. In both cases the view receives an array only after a successful call.
+The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
 
 ### Install the optional SDK
 
@@ -79,6 +71,14 @@ bun add kizunasearch
 ```
 
 :::
+
+### Run your first query
+
+Put the code in `<script setup>` and pass in your client as `supabase`. Call `search()` from your submit handler and catch errors there. Read `results.value` in the script and `results` in the template.
+
+<PlatformExamples platform="vue" />
+
+The direct call checks the Supabase error object. The SDK throws on the same failure. In both cases the view receives an array only after a successful call.
 
 ## 3. Render the single-file component
 

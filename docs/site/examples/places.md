@@ -5,13 +5,13 @@ description: "Compare distance and semantic order in a small interactive example
 
 # Search nearby cafés
 
-Compare keywords, meaning and distance across 12 fictional cafés. For **late night jazz**, the jazz club ranks first. Reduce the radius to 500 m and the club disappears. Select a pin to find its name in the list, or change the order to see which place is closest.
+Search for **late night jazz** from the starting point. The jazz club ranks first. Shrink the radius to 500 m and the club drops out of the list. Hover over a pin to find the café in the list, or hover over a name to find its pin.
 
 Choose your platform under **Request** to copy the call with the current coordinates and search mode. Open **Response** for the ranked rows or **Config** for the table settings.
 
 <PlacesDemo />
 
-The map uses an example starting point. It never asks for your location. Drag the origin, click a point or focus the move button and press an arrow key. **Search this area** narrows the map around that origin. It adds a [bounding box](/search/geo#filter-the-visible-map) alongside the radius.
+The map shows 12 fictional cafés and never asks for your location. Drag the starting point, click the map or focus the move button and press an arrow key. Choose **Search this area** to limit results to the [visible part of the map](/search/geo#filter-the-visible-map). The radius still applies.
 
 For semantic and hybrid searches, pass a list of numbers in `queryVector` (`query_vector` in Python). It represents the embedding of the current phrase. [Download the sample table, query vectors and migration](/downloads/kizunasearch-places.zip) to run the examples in an empty project.
 
@@ -21,9 +21,9 @@ The radius limits which places qualify. The sort order determines whether a near
 
 **Keyword** looks for words in the title and category. **Semantic** compares vectors from the [quantized MiniLM model](https://huggingface.co/Xenova/all-MiniLM-L6-v2). **Hybrid** [combines both rankings](/search/hybrid#combine-two-result-lists). Try `jazz` in all three modes. The exact term gives you a small set of results. An embedding can also match a music venue.
 
-The Supabase Postgres example runs the search function with PostGIS and pgvector. The offline sample uses 144 recorded similarity values for 12 presets and a local word comparison. Custom phrases fall back to keywords when no encoder is available. Distances are illustrative.
+Look at the label below the results. **Supabase Postgres** runs the function with PostGIS and pgvector. **Recorded sample** and **Offline sample** use 144 saved similarity scores for 12 example phrases and compare words locally. If there’s no encoder for a custom phrase, the example falls back to keywords. Distances are approximate.
 
-These are cosine similarities for the original starting point. The search function returns a ranking score, which has a different scale.
+The table shows cosine similarity at the original starting point. The function returns a ranking score on a different scale, so its numbers won’t match this table.
 
 | Search phrase | Highest similarity within 1 km | Score |
 | --- | --- | ---: |

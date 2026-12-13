@@ -1,41 +1,41 @@
 ---
 title: "Run the CLI from an agent or CI"
-description: "Choose the caller, target and output format independently. Handle failures and confirm the version of the offline manual."
+description: "Run a search command without prompts, read the JSON response and decide what to do if a check fails."
 ---
 
 # Run the CLI from an agent or CI
 
-Give an agent the name of a table, the app roles and the fields a user should see. Start with a read-only [schema export](/getting-started/existing-project). The example below reads `tables.json`, plans search for product names and returns an app call for React.
+Give the agent a read-only [schema export](/getting-started/existing-project) and tell it who can search, which columns should match and what the app can display. This command reads `tables.json` and prepares a migration to search products by name. It also returns a React example.
 
 ::: code-group
 
 ```sh [npm]
 npx kizunasearch plan --catalog tables.json --table products \
-  --search name --return name,brand --platform react --client supabase \
+  --search name --return name,brand --platform react --client sdk \
   --agent=yes --output-format=json --dry-run
 ```
 
 ```sh [pnpm]
 pnpm exec kizunasearch plan --catalog tables.json --table products \
-  --search name --return name,brand --platform react --client supabase \
+  --search name --return name,brand --platform react --client sdk \
   --agent=yes --output-format=json --dry-run
 ```
 
 ```sh [yarn]
 yarn kizunasearch plan --catalog tables.json --table products \
-  --search name --return name,brand --platform react --client supabase \
+  --search name --return name,brand --platform react --client sdk \
   --agent=yes --output-format=json --dry-run
 ```
 
 ```sh [bun]
 bunx kizunasearch plan --catalog tables.json --table products \
-  --search name --return name,brand --platform react --client supabase \
+  --search name --return name,brand --platform react --client sdk \
   --agent=yes --output-format=json --dry-run
 ```
 
 :::
 
-Read `data.config` and `data.sql` to review the migration. Use `data.snippets[0].setup` to initialize the client and `data.snippet` to call search. The dry run writes no files and applies no SQL. If you want an SDK example, change `--client supabase` to `--client sdk`. For more platforms, see the [client overview](/clients/overview).
+Check `data.config` and `data.sql` before sharing the migration. In React, use `data.snippets[0].setup` to initialize the client and `data.snippet` to call search. For a direct RPC call, change `--client sdk` to `--client supabase`. You can also [choose a different platform](/clients/overview). This dry run writes no files and applies no SQL.
 
 ## Find the exact instructions for your version
 
@@ -59,7 +59,7 @@ bunx kizunasearch skill display
 
 :::
 
-Use `skill display clients/swift` to print a specific guide, or `docs search "row security"` to find relevant sections. These commands read the installed manual without a network connection. Your application's Supabase session is only needed for an actual [search request](/reference/rpc).
+Run `skill display clients/swift` to print the Swift guide or `docs search "row security"` to find related sections. Both commands read the manual that came with the CLI. You can read it offline, before you connect to Supabase.
 
 ## Decide whether to show prompts
 
@@ -69,7 +69,7 @@ Use `skill display clients/swift` to print a specific guide, or `docs search "ro
 | `--agent=yes` | Disables prompts and defaults to compact JSON. Set this explicitly in agent tools. |
 | `--agent=no` | Allows the interactive menu in a human terminal with text output. CI, a pipe or redirection still prevents prompting. |
 
-A bare unattended invocation prints help. Neither agent detection nor a piped answer grants permission to apply SQL. For a human using the CLI, [start with the interactive steps](/setup/cli).
+If you omit the command in an unattended run, the CLI prints help. To choose a table with the keyboard, [open the interactive menu](/setup/cli). The CLI still requires approval before it applies a migration.
 
 ## Choose the output format
 
@@ -93,7 +93,7 @@ Existing scripts can use `--json` or `--agent=yes` alone. Those shortcuts keep t
 
 ## Handle an unsuccessful command
 
-With an explicit output format, exit code 0 means the operation succeeded. Code 1 means a request failed or a check could not pass. Code 2 means the caller needs to provide input, resolve authorization or review a new plan. Read `error.message`, `error.next_action` and `error.docs_url`. For an incomplete [diagnostic](/reference/diagnostics), inspect `data.checks`.
+Read the exit code before using the response. Code 0 means the command succeeded. Code 1 means a request or a check failed. Code 2 means the caller needs to provide input, resolve authorization or review a new plan. In structured JSON, read `error.message`, `error.next_action` and `error.docs_url`. If a [diagnostic](/reference/diagnostics) couldn’t finish, check `data.checks`.
 
 | Error code | Next step |
 | --- | --- |

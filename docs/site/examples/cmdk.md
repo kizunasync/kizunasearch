@@ -5,21 +5,23 @@ description: "Show database matches in cmdk and keep keyboard selection in sync 
 
 # Build a React command palette
 
-Try the [cmdk](https://github.com/dip/cmdk) keyboard controls against 128 products. Open the palette, type `wir phones` and press Enter to select **Wireless Headphones**. Use ⌘ K on macOS or Ctrl K on Windows and Linux to reopen it.
+Open the [cmdk](https://github.com/dip/cmdk) palette, type `wir phones` and press Enter to select **Wireless Headphones**. Press ⌘ K on macOS or Ctrl K on Windows and Linux to open it again.
 
 <CommandPreview />
 
-The timer shows how long the latest request took, in milliseconds. It starts after you pause typing and clears when you change the query. Clear the input to browse all 128 products. When you type, the palette shows the five highest ranked hits from the [catalog example](/examples/playground). [Download the React app](/downloads/kizunasearch-cmdk.zip) to run it on your project. The sample includes a standalone setup for testing in a disposable database.
+Clear the input to browse all 128 products. As you type, the palette shows the top five matches from the [sample catalog](/examples/playground). The timer starts after the typing delay and measures the latest request in milliseconds. It clears with each new query.
+
+[Download the React app](/downloads/kizunasearch-cmdk.zip) to connect your project or try the included sample in an empty test database.
 
 ## Browse the demo catalog
 
-Choose a product to try its name in the command palette. The list comes from the same public rows as the demo database. A separate unpublished row tests the access policy.
+Select a product to search for its name. This list contains the 128 published products in the sample data. The database fixture also has a private product so you can test that visitors never see it.
 
 <CatalogList />
 
 ## Add it to a React app
 
-[Set up search](/guide) on `products`, choose `name` for Search and include `name` and `brand` in results. Start with a signed-in [React client](/clients/react) and install the command palette.
+[Add search to `products`](/guide). Check **Search** for `name` and **In results** for `name` and `brand`. Sign in with your [React client](/clients/react), then install cmdk.
 
 ::: code-group
 
@@ -43,7 +45,7 @@ bun add cmdk
 
 ## Connect the input
 
-Choose **Supabase RPC** to call the database directly. For the **KizunaSearch SDK** tab, also [install the adapter](/clients/react#install-the-optional-sdk). Both use the same signed-in session.
+For the **KizunaSearch SDK** example, [install the adapter](/clients/react#install-the-optional-sdk). To use your existing Supabase client alone, choose **Supabase RPC**. Both calls use the same signed-in session.
 
 <ClientSetup platform="react" />
 
@@ -234,7 +236,7 @@ In the downloadable app, set `VITE_KIZUNASEARCH_INSTALLED=true` alongside your p
 
 ## Keep the database order
 
-Set `shouldFilter={false}` because PGroonga has already selected and ordered the matches. Otherwise cmdk can remove a corrected spelling or reorder the items. Use the ID as the item value so two products with the same name remain distinct.
+Set `shouldFilter={false}` so cmdk keeps the order it receives. Filtering the list again can hide a result when a user misspells its name. Use the ID as the item value so people can still choose between two products with the same label.
 
 ## Check the keyboard
 

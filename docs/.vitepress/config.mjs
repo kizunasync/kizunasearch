@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitepress'
 
+import { homeFaq } from '../shared/home-faq.mjs'
 import { origin, sidebar } from '../navigation.mjs'
 import { version } from '../generated/release.mjs'
 
@@ -7,8 +8,13 @@ const organization = {
   '@type': 'Organization', '@id': 'https://smartsquad.io/#organization',
   name: 'Smart Squad', legalName: 'Smart Squad Srl', url: 'https://smartsquad.io/',
   email: 'team@smartsquad.io',
+  logo: 'https://smartsquad.io/api/media/file/sq-logo-squared.svg',
+  sameAs: ['https://www.linkedin.com/company/smartsquadsrl', 'https://github.com/smartsquad', 'https://x.com/smartsquadsrl'],
 }
-const publisher = { '@id': organization['@id'] }
+const publisher = {
+  '@type': 'Organization', '@id': organization['@id'],
+  name: organization.name, url: organization.url,
+}
 const site = {
   '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/',
   name: 'KizunaSearch', publisher, inLanguage: 'en',
@@ -49,12 +55,12 @@ export default defineConfig({
   appearance: false,
   vue: { template: { compilerOptions: { isCustomElement: tag => tag === 'ks-appearance' } } },
   themeConfig: {
-    logo: '/mark.svg',
+    logo: { src: '/mark.svg', alt: 'Home' },
     sidebar,
     nav: [
       { text: 'Playground', link: '/examples/playground' },
       { text: 'Studio', link: '/studio' },
-      { text: 'Docs', link: '/intro', activeMatch: '^/(intro|guide|getting-started|setup|search|sdk|examples/(?!playground)|recipes|clients)' },
+      { text: 'Docs', link: '/intro', activeMatch: '^/(intro|guide|faq|compare|getting-started|setup|search|sdk|examples/(?!playground)|recipes|clients)' },
       { text: 'Reference', link: '/reference/rpc', activeMatch: '^/reference/' },
       { text: 'For agents', link: '/agents/start', activeMatch: '^/agents/' },
       { text: 'KizunaSync', link: 'https://kizunasync.com/' }
@@ -74,6 +80,9 @@ export default defineConfig({
     ['meta', { property: 'og:locale', content: 'en_US' }],
     ['meta', { name: 'author', content: 'Smart Squad' }]
   ],
+  transformPageData(page) {
+    if (page.relativePath === 'index.md') page.frontmatter.homeFaq = homeFaq
+  },
   transformHead({ pageData }) {
     if (pageData.isNotFound) return [['meta', { name: 'robots', content: 'noindex, follow' }]]
     const url = origin + '/' + pageData.relativePath.replace(/(?:index)?\.md$/, '')
