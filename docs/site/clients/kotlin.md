@@ -34,9 +34,17 @@ Keep the Auth session on the client you pass to Compose. Wait for sign-in before
 
 ## 2. Choose how to call search
 
-Choose [Supabase RPC](https://supabase.com/docs/reference/kotlin/rpc) in the examples below to use your existing Kotlin client. Keep its PostgREST plugin and the Ktor engine for your platform.
+Use the **KizunaSearch SDK** to search by table name. Add [KizunaSearch from Maven Central](https://central.sonatype.com/artifact/com.kizunasync/kizunasearch/0.1.1-alpha.1) to `app/build.gradle.kts`, then sync your project.
 
-The **KizunaSearch SDK** tab previews the Kotlin adapter. The Maven Central release is pending. You can use the RPC examples now without adding a dependency.
+```kotlin
+dependencies {
+    implementation("com.kizunasync:kizunasearch:0.1.1-alpha.1")
+}
+```
+
+The SDK targets Android and the JVM. It uses Supabase Kotlin 3.9.0. Keep the PostgREST plugin and your Ktor engine.
+
+To call `kizunasearch_products` directly, skip the dependency and select **[Supabase RPC](https://supabase.com/docs/reference/kotlin/rpc)** below. Both calls use the same signed-in client.
 
 ### Run your first query
 

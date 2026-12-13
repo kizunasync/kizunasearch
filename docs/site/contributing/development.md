@@ -9,7 +9,7 @@ This page is for contributors working on KizunaSearch itself. To add search to y
 
 ## Build the website
 
-You’ll need access to the [KizunaSearch repository](https://github.com/kizunasync/search), Node.js 24, npm, zip and a Rust toolchain with rustup. Run these commands from the repository root.
+Clone [KizunaSearch](https://github.com/kizunasync/kizunasearch). Install Node.js 24, npm, zip, and Rust with rustup. Run these commands from the repository root.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -45,7 +45,20 @@ node tests/acceptance/run.mjs javascript typescript
 node tests/browser/apps.mjs
 ```
 
-The browser run covers the downloadable web components, React Native Web, and both ways to call search in each JavaScript and TypeScript guide. The [client test guide](https://github.com/kizunasync/search/blob/main/tests/acceptance/README.md) lists the optional language tools and the registry checks.
+The browser run covers the downloadable web components, React Native Web, and both ways to call search in each JavaScript and TypeScript guide. The [client test guide](https://github.com/kizunasync/kizunasearch/blob/main/tests/acceptance/README.md) lists the optional language tools and the registry checks.
+
+## Regenerate the social previews
+
+The README animation uses the playground’s search results and product artwork. If you change either, build the website first. The renderer uses Chromium from the browser tests and needs FFmpeg on your path.
+
+```sh
+npm --prefix docs run build
+node scripts/social-preview.mjs
+npm --prefix docs run build
+npm --prefix docs run check:site
+```
+
+The second build copies the images to the public site. Review [the still image](/images/og.png) and [the animation](/images/og-animated.gif). Readers who prefer reduced motion get the still image in the README. A repository admin can upload [the wider PNG](/images/github.png) in GitHub’s **Settings → General → Social preview**.
 
 ## Refresh the agent skill
 

@@ -7,7 +7,7 @@
   "homepage": "https://search.kizunasync.com/reference/cli",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kizunasync/search.git",
+    "url": "git+https://github.com/kizunasync/kizunasearch.git",
     "directory": "packages/cli"
   },
   "keywords": [

@@ -6,7 +6,7 @@ A fresh agent starts at `/llms.txt`, opens `/agents/start.md`, identifies the re
 
 Use [the documentation map](../documentation.md) to assign page ownership. Every implementation job writes the associated source fragment and example before handoff. These integration jobs assemble the material, expose missing content and run retrieval tests. Keep internal planning, operator evidence, customer identifiers and secrets out of all public exports.
 
-The planned repository is private at the most recent check. A local skill install proves the directory works. Enabling a public badge requires separate publication and discovery. Follow [skills.sh discovery](https://skills.sh/docs/faq) and the [Agent Skills format](https://agentskills.io/specification).
+Verify the [public repository](https://github.com/kizunasync/kizunasearch) and the website skill in separate clean projects. The README badge links to the source. Check discovery separately before claiming an install count. Follow [skills.sh discovery](https://skills.sh/docs/faq) and the [Agent Skills format](https://agentskills.io/specification).
 
 ## D01 Build the Markdown compiler and coverage inventory
 

@@ -67,9 +67,9 @@ publishing {
                     }
                 }
                 scm {
-                    url = 'https://github.com/kizunasync/search'
-                    connection = 'scm:git:https://github.com/kizunasync/search.git'
-                    developerConnection = 'scm:git:ssh://git@github.com/kizunasync/search.git'
+                    url = 'https://github.com/kizunasync/kizunasearch'
+                    connection = 'scm:git:https://github.com/kizunasync/kizunasearch.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/kizunasync/kizunasearch.git'
                 }
             }
         }

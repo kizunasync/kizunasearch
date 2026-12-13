@@ -4,7 +4,7 @@
 
 The first reproducible result is a versioned product fixture. A worker must be able to turn nine products into a plan without a cloud account. A separate integration run proves what the database actually returns.
 
-Treat the packet as source material. The staging workspace can contain another project's history. Before any worker sees a prompt, bind it to an independent main checkout of `kizunasync/search`. Preserve any existing work. Transfer only the inventory in the [handoff guide](../handoff.md). Keep plan tooling outside the future public VitePress input.
+Treat the packet as source material. The staging workspace can contain another project's history. Before any worker sees a prompt, bind it to an independent main checkout of `kizunasync/kizunasearch`. Preserve any existing work. Transfer only the inventory in the [handoff guide](../handoff.md). Keep plan tooling outside the future public VitePress input.
 
 Use a Cargo workspace with the six crates named in [the product plan](../../../PLAN.md#proposed-repository-layout). Give each crate a private implementation directory and a narrow facade. Keep the CLI as the composition root for embedded Studio and stdio mode. Use npm workspaces for the dashboard, docs, JS adapter, browser tests and examples. Preserve the standalone React example until its migration. Keep the four other native build systems and Python packaging in their SDK directories. Pin tools and dependency versions in one reviewed dependency record before installation.
 

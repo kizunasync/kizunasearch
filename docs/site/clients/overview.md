@@ -43,7 +43,9 @@ Pick a guide to see how to initialize Supabase and run your first query. Each gu
 
 ## Get the adapter
 
-The JavaScript, TypeScript and [Swift](/clients/swift) SDKs are available now. The [Kotlin adapter](/clients/kotlin) is waiting for its Maven Central release. Flutter, Python and .NET adapters are also in preview. On those platforms, choose **Supabase RPC** to use packages you can install today.
+For [Swift](/clients/swift), add KizunaSearch with Swift Package Manager. For [Kotlin](/clients/kotlin), add the [Maven Central dependency](https://central.sonatype.com/artifact/com.kizunasync/kizunasearch/0.1.1-alpha.1) to your app’s Gradle build.
+
+The Flutter, Python, and .NET adapters are in preview. Choose **Supabase RPC** on those platforms to use your existing Supabase library.
 
 For JavaScript and TypeScript, the [kizunasearch](https://www.npmjs.com/package/kizunasearch) package includes both the SDK and the CLI.
 

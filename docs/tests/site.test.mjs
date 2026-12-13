@@ -9,6 +9,16 @@ import {
 import { origin, pages } from '../navigation.mjs'
 import { publicHtml } from '../scripts/public-html.mjs'
 import { version } from '../generated/release.mjs'
+import { sdkNotice } from '../shared/availability.mjs'
+
+test('only clients awaiting publication direct readers to the native RPC', () => {
+  for (const id of ['vanilla', 'typescript', 'react', 'expo', 'vue', 'svelte', 'swift', 'kotlin']) {
+    assert.equal(sdkNotice(id), '', id)
+  }
+  for (const id of ['dart', 'python', 'csharp']) {
+    assert.match(sdkNotice(id), /Supabase RPC/, id)
+  }
+})
 
 test('pinned package examples keep their text without exposing unrelated addresses', () => {
   const spec = 'kizunasearch@' + version

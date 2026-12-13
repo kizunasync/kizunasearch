@@ -27,7 +27,7 @@ if (process.argv.includes('--database')) {
 const { redirects } = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'))
 const endpoints = new Map([['/api/search', handler], ['/api/catalog', products], ['/api/places', cafes]])
 const types = {html:'text/html',js:'application/javascript',css:'text/css',json:'application/json',md:'text/markdown',
-  jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',woff2:'font/woff2',xml:'application/xml',zip:'application/zip'}
+  jpg:'image/jpeg',png:'image/png',gif:'image/gif',svg:'image/svg+xml',woff2:'font/woff2',xml:'application/xml',zip:'application/zip'}
 const server = createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   try {

@@ -49,7 +49,7 @@ Use `python3 -B docs/kizunasearch/plan.py check` to validate the queue and obtai
 }
 ```
 
-Set `revision` to the reported plan digest, `root` to the physical checkout and `baseline` to its current Git HEAD. In an approved isolated checkout without an origin, use `local:kizunasync/search` for `target`. With a remote, the renderer verifies the GitHub owner and name. Map each applicable instruction path to its reviewed SHA-256 in `rules`. Map each accepted ID to its private evidence path in `accepted`. Do not place credentials or raw transcripts in this file.
+Set `revision` to the reported plan digest, `root` to the physical checkout and `baseline` to its current Git HEAD. In an approved isolated checkout without an origin, use `local:kizunasync/kizunasearch` for `target`. With a remote, the renderer verifies the GitHub owner and name. Map each applicable instruction path to its reviewed SHA-256 in `rules`. Map each accepted ID to its private evidence path in `accepted`. Do not place credentials or raw transcripts in this file.
 
 For uncommitted work, also capture the current changed and untracked file inventory, sizes, modification times and hashes before each job. HEAD alone cannot identify these changes. A single orchestrator controls the checkout and ledger. The tool validates dependency order and checks for an active run. It cannot grant authorization, authenticate a test result, lock a checkout or reserve budget.
 
