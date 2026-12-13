@@ -22,9 +22,14 @@ const released = !local && process.env.RUNNER_TEMP
 const pageText = async path => released.get(path) ?? (await read(path)).text()
 const homepage = await pageText('/')
 assert(homepage.includes('Use KizunaSync for free'))
-for (const [image, mime] of [['og.png', 'image/png'], ['og-animated.gif', 'image/gif']]) {
+for (const [image, mime] of [
+  ['og.png', 'image/png'],
+  ['og-animated.gif', 'image/gif'],
+  ['github.png', 'image/png'],
+]) {
   const path = '/images/' + image
-  assert(homepage.includes('property="og:image" content="' + deployed + path + '"'), path)
+  const advertised = homepage.includes('property="og:image" content="' + deployed + path + '"')
+  assert.equal(advertised, image !== 'github.png', path)
   const response = await read(path)
   assert.equal(response.headers.get('content-type')?.split(';')[0], mime, path)
   assert((await response.arrayBuffer()).byteLength > 0, path)

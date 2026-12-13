@@ -58,7 +58,9 @@ npm --prefix docs run build
 npm --prefix docs run check:site
 ```
 
-The second build copies the images to the public site. Review [the still image](/images/og.png) and [the animation](/images/og-animated.gif). Readers who prefer reduced motion get the still image in the README. A repository admin can upload [the wider PNG](/images/github.png) in GitHub’s **Settings → General → Social preview**.
+Open the three files in `docs/site/public/images/`. Check the highlighted letters in `og.png`, watch `og-animated.gif` through one loop, and check the crop in `github.png`. The README uses the still image when a reader prefers reduced motion.
+
+Compare your files with the published [still image](https://search.kizunasync.com/images/og.png), [animation](https://search.kizunasync.com/images/og-animated.gif), and [GitHub preview](https://search.kizunasync.com/images/github.png). To update the repository preview, an admin uploads `github.png` under **Settings → General → Social preview** on GitHub.
 
 ## Refresh the agent skill
 
