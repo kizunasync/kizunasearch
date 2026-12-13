@@ -85,7 +85,7 @@ Use `search_page` for facets and cursors. With an asynchronous client, await `se
 
 ## Native clients
 
-Each adapter extends the Supabase client. Its row method returns the matches in database order. Its page method also returns counts, facets and the next cursor. The Swift guide covers Swift Package Manager. The Kotlin, Flutter, Python and .NET adapters are in preview. Each guide also includes the equivalent direct Supabase call.
+Each adapter extends the Supabase client. Its row method returns the matches in database order. Its page method also returns counts, facets and the next cursor. Use [Swift Package Manager](https://github.com/kizunasync/kizunasearch-swift) for Swift and [Maven Central](https://central.sonatype.com/artifact/com.kizunasync/kizunasearch/0.1.1-alpha.1) for Kotlin. The Flutter, Python, and .NET adapters are in preview. Each guide includes the equivalent direct Supabase call.
 
 | Platform | Rows | Page |
 | --- | --- | --- |
