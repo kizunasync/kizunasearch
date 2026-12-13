@@ -74,6 +74,11 @@ for (const [path, expected] of [['/', 1], ['/privacy', 2], ['/terms', 1]]) {
   assert.equal(notice.match(/href="mailto:team@smartsquad\.io"/g)?.length, expected, path)
   assert.doesNotMatch(notice, /href="\/cdn-cgi\/l\/email-protection/)
 }
+for (const path of ['/agents/mcp', '/reference/cli']) {
+  const guide = await pageText(path)
+  assert(guide.includes('kizunasearch@' + index.version), path)
+  assert.doesNotMatch(guide, /href="\/cdn-cgi\/l\/email-protection/)
+}
 const palette = await pageText('/demos/cmdk')
 assert.match(palette, /\/demos\/cmdk\.js/)
 assert.equal(palette.match(/class="product-label"/g)?.length, 128)

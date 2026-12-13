@@ -8,7 +8,8 @@ function pageMatcher(html, path) {
   const bundle = html.match(/src="(\/assets\/app\.[\w-]+\.js)"/)?.[1]
   const page = html.match(/href="(\/assets\/[\w-]+\.md\.[\w-]+\.lean\.js)"/)?.[1]
   if (!bundle || !page) throw Error('Missing built assets on ' + path)
-  return body => body.includes(bundle) && body.includes(page)
+  const commands = Array.from(html.matchAll(/<code><!--email_off-->([^<]+)<!--\/email_off--><\/code>/g), match => match[1])
+  return body => body.includes(bundle) && body.includes(page) && commands.every(command => body.includes(command))
 }
 
 function catalogMatcher(html) {
@@ -25,7 +26,7 @@ export async function publishedPages(readBuiltFile, fetchText, {
   const checks = new Map([
     ['/docs/index.json', body => body === index],
     ['/.well-known/agent-skills/index.json', body => body === skill],
-    ...['', 'compare', 'faq', 'studio', 'privacy', 'terms'].map(slug => [
+    ...['', 'compare', 'faq', 'studio', 'privacy', 'terms', 'agents/mcp', 'reference/cli'].map(slug => [
       '/' + slug, pageMatcher(readBuiltFile((slug || 'index') + '.html'), '/' + slug),
     ]),
     ['/demos/cmdk', catalogMatcher(readBuiltFile('demos/cmdk.html'))],

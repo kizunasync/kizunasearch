@@ -208,12 +208,21 @@ const studio = file('studio.html')
 assert(studio.includes('class="studio-fallback"'))
 assert.match(studio, /<footer class="privacy"[^>]*>.*href="\/privacy".*href="\/terms".*<\/footer>/)
 const contactCounts = new Map([['index.html', 1], ['privacy.html', 2], ['terms.html', 1]])
+const packageName = 'kizunasearch@' + index.version
+const pinnedExamples = new Map([
+  ['agents/mcp.html', packageName],
+  ['reference/cli.html', 'npx ' + packageName + ' --version'],
+])
 for (const path of list.filter(path => path.endsWith('.html'))) {
   const text = file(path)
   const expected = contactCounts.get(path) ?? 0
   assert.equal(text.match(/href="mailto:team@smartsquad\.io"/g)?.length ?? 0, expected, path)
   assert.equal(text.match(/<!--email_off--><a href="mailto:team@smartsquad\.io"/g)?.length ?? 0, expected, path)
-  assert.equal(text.match(/<!--\/email_off-->/g)?.length ?? 0, expected, path)
+  const command = pinnedExamples.get(path)
+  if (command) assert(text.includes('<code><!--email_off-->' + command + '<!--/email_off--></code>'), path)
+  const exceptions = expected + Number(Boolean(command))
+  assert.equal(text.match(/<!--email_off-->/g)?.length ?? 0, exceptions, path)
+  assert.equal(text.match(/<!--\/email_off-->/g)?.length ?? 0, exceptions, path)
 }
 const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
 const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
