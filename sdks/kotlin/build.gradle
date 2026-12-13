@@ -50,7 +50,7 @@ publishing {
             artifact tasks.named('apiDocs')
             pom {
                 name = 'KizunaSearch'
-                description = 'Search Supabase Postgres with your existing Kotlin client.'
+                description = 'Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.'
                 url = 'https://search.kizunasync.com/clients/kotlin'
                 licenses {
                     license {

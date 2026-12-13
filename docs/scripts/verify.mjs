@@ -6,7 +6,7 @@ import config from '../.vitepress/config.mjs'
 import { platforms } from '../generated/snippets.mjs'
 import { features, observations } from '../shared/comparison.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
-import { pages, origin } from '../navigation.mjs'
+import { pages, origin, productDescription } from '../navigation.mjs'
 import assert from 'node:assert/strict'
 const dist = '.vitepress/dist/'
 const file = name => readFileSync(dist + name, 'utf8')
@@ -169,6 +169,14 @@ for (const name of list.filter(name => name.endsWith('.html'))) {
   }
 }
 const front = file('index.html')
+const lead = front.match(/<div class="lead"[^>]*>[^]*?<p[^>]*>([^]*?)<\/p>/)?.[1]
+assert.equal(lead?.replace(/<[^>]+>/g, ''), productDescription, 'Homepage description')
+for (const attr of ['name="description"', 'name="twitter:description"', 'property="og:description"']) {
+  assert(front.includes(attr + ' content="' + productDescription + '"'), attr)
+}
+for (const name of ['index.md', 'intro.md', 'llms.txt', 'llms-full.txt']) {
+  assert(file(name).includes(productDescription), name + ' product description')
+}
 assert.match(front, /<a [^>]*class="cross"[^>]*href="https:\/\/kizunasync\.com\/"[^>]*>[\s\S]*?Need full offline support for Supabase\?[\s\S]*?Use KizunaSync for free[\s\S]*?<\/a>/)
 assert.match(front, /aria-label="Pause background animation"/)
 assert.match(front, /aria-label="Search nearby cafés"/)

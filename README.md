@@ -4,8 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>Typo-tolerant search for Supabase</strong><br />
-  Choose the columns people can search. Keep your existing Supabase client and row policies.
+  <strong>Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.</strong>
 </p>
 
 <p align="center">

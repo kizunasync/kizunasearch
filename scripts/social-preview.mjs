@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { search } from '../docs/shared/search.mjs'
+import { productDescription } from '../docs/navigation.mjs'
 
 const { chromium } = createRequire(new URL('../tests/browser/package.json', import.meta.url))('playwright-core')
 const pub = new URL('../docs/site/public/images/', import.meta.url)
@@ -13,6 +14,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 async function generate() {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
   await page.goto(new URL('social-preview.html', import.meta.url).href)
+  await page.locator('.description').evaluate((el, text) => { el.textContent = text }, productDescription)
   const queries = ['headpones', 'wispeker']
   const states = queries.map(q => search(q).hits)
   assert.deepEqual(states.map(hits => hits.length), [4, 1], 'Update the poster layout and social descriptions for this catalog')
@@ -65,6 +67,15 @@ async function generate() {
 
   // Each half-loop holds one completed search, then types the next query while the panel resizes.
   async function frame(t) {
+    if (t === 0) {
+      const fits = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect()
+        return box('.brand').bottom + 20 < box('h1').top &&
+          box('.description').bottom + 20 < box('footer').top &&
+          box('footer').bottom < innerHeight
+      })
+      assert(fits, 'The preview text needs more space')
+    }
     const state = t >= 28 && t < 76 ? 1 : 0
     const next = t >= 48 ? 0 : 1
     const cycle = t % 48

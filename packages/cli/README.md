@@ -1,6 +1,8 @@
 # KizunaSearch
 
-Add search to an existing Supabase table. The CLI prepares SQL for you to review. Your app calls a Postgres function with its current Supabase client.
+Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
+
+The CLI prepares SQL for you to review. Your app calls a Postgres function with its current Supabase client. Enable [PostGIS](https://search.kizunasync.com/search/geo) if you need to filter or sort by distance.
 
 ```sh
 npx kizunasearch

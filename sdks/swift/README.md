@@ -1,6 +1,8 @@
 # KizunaSearch for Swift
 
-Add typo-tolerant search to a Supabase table and show the matches in SwiftUI. KizunaSearch calls the Postgres function you install on that table. It uses the session on your existing `SupabaseClient`.
+Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
+
+KizunaSearch calls the Postgres function you install on your table. It uses the session on your existing `SupabaseClient`.
 
 ## Prepare your table
 

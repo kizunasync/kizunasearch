@@ -1,5 +1,7 @@
 # KizunaSearch documentation
 
+Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
+
 To add search to an application, open [Studio](https://search.kizunasync.com/studio) or follow the [CLI guide](https://search.kizunasync.com/reference/cli). The [alpha review](kizunasearch/alpha-review.md) covers the shipped SQL generator and website. The [engineering index](kizunasearch/README.md) covers the implementation plan, [controller guide](kizunasearch/handoff.md), [shared contracts](kizunasearch/contracts.md) and [prototype review](kizunasearch/review.md).
 
 ## Work on the website

@@ -1,4 +1,5 @@
 export const origin = 'https://search.kizunasync.com'
+export const productDescription = 'Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.'
 
 function group(text, pages, collapsed = false) {
   const items = pages.map(([slug, label]) => ({ text: label, link: '/' + slug }))

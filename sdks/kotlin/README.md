@@ -1,5 +1,7 @@
 # KizunaSearch for Kotlin
 
+Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
+
 KizunaSearch adds `searchRows` and `searchPage` to your Supabase Kotlin client. Both calls reuse the current session. Start with the [setup guide](https://search.kizunasync.com/guide) to create a search function for your table.
 
 ## Install with Gradle

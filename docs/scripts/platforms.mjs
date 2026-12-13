@@ -1,4 +1,5 @@
 import { homeFaqMarkdown } from '../shared/home-faq.mjs'
+import { productDescription } from '../navigation.mjs'
 import { sdkNotice } from '../shared/availability.mjs'
 import { comparisonMarkdown } from '../shared/comparison.mjs'
 import { setupPrompt, reviewPrompt, appPrompt } from '../shared/prompts.mjs'
@@ -55,6 +56,8 @@ export function manualPage(raw, examples, slug) {
     .replace(/^```(\w+) \[([^\]]+)\]$/gm, '**$2**\n\n```$1')
     .replace(/^::: \w+ (.+)$/gm, '> **$1**')
     .replace(/^:::$/gm, '')
-  if (slug === 'index') return '# KizunaSearch\n\n' + body.trimEnd() + '\n\n' + homeFaqMarkdown + '\n'
+  if (slug === 'index') {
+    return ['# KizunaSearch', productDescription, body.trimEnd(), homeFaqMarkdown].join('\n\n') + '\n'
+  }
   return body.trimEnd() + '\n'
 }
