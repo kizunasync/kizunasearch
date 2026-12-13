@@ -194,6 +194,17 @@ for (const guide of ['clients/react', 'clients/vue', 'clients/vanilla', 'clients
     assert(text.includes('\n' + command + ' kizunasearch\n'), guide + ' ' + command)
   }
 }
+const demo = file('demos/cmdk.html')
+assert(file('sitemap.xml').includes('<loc>' + origin + '/demos/cmdk</loc>'))
+assert(demo.includes('rel="canonical" href="' + origin + '/demos/cmdk"'))
+assert(demo.includes('property="og:image" content="' + origin + '/cmdk.png"'))
+assert.match(demo, /<noscript>[\s\S]+Find command/)
+assert.doesNotMatch(demo, /noindex|\{\{\w+\}\}|Prototype Headphones|Unreleased/)
+assert.equal((demo.match(/class="product-label"/g) ?? []).length, 128)
+const demoMetadata = JSON.parse(demo.match(/<script type="application\/ld\+json">(.+?)<\/script>/)?.[1] ?? '{}')
+const application = demoMetadata['@graph']?.find(node => node['@type'] === 'WebApplication')
+assert.equal(application?.url, origin + '/demos/cmdk')
+assert(file('studio.html').includes('class="studio-fallback"'))
 const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
 const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
 assert.deepEqual(entries('skill').toSorted(), legacy.files.toSorted())
