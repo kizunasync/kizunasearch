@@ -6,11 +6,12 @@ export const organization = {
   sameAs: ['https://www.linkedin.com/company/smartsquadsrl', 'https://github.com/smartsquad', 'https://x.com/smartsquadsrl'],
 }
 
-/** Cloudflare's default email links require JavaScript. These notices need a usable public contact without it. */
+/** Cloudflare's default email links require JavaScript. Keep the published support address usable without it. */
 export function publicContactLinks(slug, html) {
-  if (slug !== 'privacy' && slug !== 'terms') return html
+  if (!['index', 'privacy', 'terms'].includes(slug)) return html
+  const expectedLabel = slug === 'index' ? 'Contact' : organization.email
   return html.replace(/<a href="mailto:([^"]+)"[^>]*>([^<]+)<\/a>(?!<!--\/email_off-->)/g, (link, address, label) => {
-    if (address !== organization.email || label !== address) return link
+    if (address !== organization.email || label !== expectedLabel) return link
     return '<!--email_off-->' + link + '<!--/email_off-->'
   })
 }

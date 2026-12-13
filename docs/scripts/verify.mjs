@@ -207,10 +207,13 @@ assert.equal(application?.url, origin + '/demos/cmdk')
 const studio = file('studio.html')
 assert(studio.includes('class="studio-fallback"'))
 assert.match(studio, /<footer class="privacy"[^>]*>.*href="\/privacy".*href="\/terms".*<\/footer>/)
-for (const [notice, expected] of [['privacy', 2], ['terms', 1]]) {
-  const text = file(notice + '.html')
-  assert.equal(text.match(/<!--email_off--><a href="mailto:team@smartsquad\.io"/g)?.length, expected)
-  assert.equal(text.match(/<!--\/email_off-->/g)?.length, expected)
+const contactCounts = new Map([['index.html', 1], ['privacy.html', 2], ['terms.html', 1]])
+for (const path of list.filter(path => path.endsWith('.html'))) {
+  const text = file(path)
+  const expected = contactCounts.get(path) ?? 0
+  assert.equal(text.match(/href="mailto:team@smartsquad\.io"/g)?.length ?? 0, expected, path)
+  assert.equal(text.match(/<!--email_off--><a href="mailto:team@smartsquad\.io"/g)?.length ?? 0, expected, path)
+  assert.equal(text.match(/<!--\/email_off-->/g)?.length ?? 0, expected, path)
 }
 const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
 const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
