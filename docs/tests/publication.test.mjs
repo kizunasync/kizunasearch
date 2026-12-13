@@ -24,12 +24,15 @@ test('publication requires fresh pages and a complete catalog in the same poll',
     if (round === 2 && path === '/docs/index.json') return 'previous'
     if (round === 3 && path === '/faq') throw Error('CDN unavailable')
     if (round === 4 && path === '/demos/cmdk') return '<main>Launching…</main>'
+    if (round === 5 && path === '/privacy') return page('privacy', 'old')
+    if (round === 6 && path === '/terms') return page('terms', 'old')
+    if (round === 7 && path === '/studio') return page('studio', 'old')
     return live(path)
-  }, { pause() { round++ }, now: () => round * 3000, timeout: 15000 })
-  assert.equal(round, 5)
+  }, { pause() { round++ }, now: () => round * 3000, timeout: 24000 })
+  assert.equal(round, 8)
   assert.equal(responses.get('/'), live('/'))
   assert.equal(responses.get('/demos/cmdk'), live('/demos/cmdk'))
-  assert.equal(responses.size, 6)
+  assert.equal(responses.size, 9)
 })
 
 test('the release fails at the deadline with the stale route and fetch error', async () => {

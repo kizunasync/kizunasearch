@@ -204,7 +204,14 @@ assert.equal((demo.match(/class="product-label"/g) ?? []).length, 128)
 const demoMetadata = JSON.parse(demo.match(/<script type="application\/ld\+json">(.+?)<\/script>/)?.[1] ?? '{}')
 const application = demoMetadata['@graph']?.find(node => node['@type'] === 'WebApplication')
 assert.equal(application?.url, origin + '/demos/cmdk')
-assert(file('studio.html').includes('class="studio-fallback"'))
+const studio = file('studio.html')
+assert(studio.includes('class="studio-fallback"'))
+assert.match(studio, /<footer class="privacy"[^>]*>.*href="\/privacy".*href="\/terms".*<\/footer>/)
+for (const [notice, expected] of [['privacy', 2], ['terms', 1]]) {
+  const text = file(notice + '.html')
+  assert.equal(text.match(/<!--email_off--><a href="mailto:team@smartsquad\.io"/g)?.length, expected)
+  assert.equal(text.match(/<!--\/email_off-->/g)?.length, expected)
+}
 const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
 const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
 assert.deepEqual(entries('skill').toSorted(), legacy.files.toSorted())

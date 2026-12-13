@@ -7,6 +7,21 @@ import {
   analyticsAllowed, isolatePrivatePages, publicPage, readChoice, saveChoice, syncAnalytics,
 } from '../.vitepress/theme/analytics.mjs'
 import { origin, pages } from '../navigation.mjs'
+import { publicContactLinks } from '../shared/organization.mjs'
+
+test('only the public support address in the two legal notices gets a script-free mail link', () => {
+  const support = '<a href="mailto:team@smartsquad.io" target="_blank">team@smartsquad.io</a>'
+  const wrapped = '<!--email_off-->' + support + '<!--/email_off-->'
+  const other = '<a href="mailto:other@example.org">other@example.org</a>'
+  const mismatched = support.replace('>team@', '>other@')
+  const input = support + other + mismatched + support
+  const expected = wrapped + other + mismatched + wrapped
+  for (const page of ['privacy', 'terms']) {
+    assert.equal(publicContactLinks(page, input), expected)
+    assert.equal(publicContactLinks(page, expected), expected)
+  }
+  assert.equal(publicContactLinks('index', input), input)
+})
 
 test('Studio accepts the tables cell, a raw editor export and JSON-encoded cells', () => {
   const tables = [{
