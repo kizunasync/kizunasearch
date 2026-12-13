@@ -51,6 +51,24 @@ async function accessibility(name) {
   console.log('Accessibility', name, audit[name].map(item => item.id + '(' + item.nodes.length + ')').join(' ') || 'passed')
 }
 
+async function checkPaletteFooter() {
+  await page.locator('[cmdk-input]').fill('wispeker')
+  await page.locator('.response-time').waitFor()
+  for (const width of [320, 375, 521]) {
+    await page.setViewportSize({ width, height: 640 })
+    const fits = await page.locator('[cmdk-dialog] footer').evaluate(node => {
+      const area = node.getBoundingClientRect()
+      const controls = [node.querySelector('.try'), node.querySelector('.response-time'), node.querySelector('a')]
+      return area.bottom <= innerHeight && controls.every(el => {
+        const rect = el.getBoundingClientRect()
+        return rect.width > 0 && rect.left >= area.left && rect.right <= area.right
+      })
+    })
+    assert(fits, 'Palette controls clipped at ' + width)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+}
+
 try {
   await go('/')
   await page.locator('.cookie-choice').waitFor()
@@ -285,17 +303,44 @@ try {
   assert.equal(await page.locator('.inventory li').count(), 128)
   const input = page.locator('[cmdk-input]')
   await input.waitFor()
-  await page.waitForFunction(() => document.querySelectorAll('[cmdk-item]').length === 128)
+  const fullCatalog = () => page.waitForFunction(() => document.querySelectorAll('[cmdk-item]').length === 128)
+  await fullCatalog()
+  const guideLink = page.getByRole('dialog').getByRole('link', { name: 'React guide' })
+  assert.equal(await guideLink.getAttribute('href'), '/examples/cmdk')
+  await page.locator('.try').press('Enter')
+  assert.equal(await input.inputValue(), 'headpones')
+  await page.locator('.response-time').waitFor()
+  await page.locator('.input-bar button').press('Enter')
+  await input.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('h1').textContent(), 'Audio catalog')
+  await page.keyboard.press('Control+k')
+  await fullCatalog()
+  await page.route('**/api/catalog', route => route.fulfill({ status: 403, body: '' }), { times: 1 })
   await input.fill('wispeker')
+  await page.getByRole('button', { name: 'Retry' }).press('Enter')
   await page.locator('.response-time').waitFor()
   assert.match(await page.locator('.response-time').textContent(), /\d+ ms/)
   assert.match(await page.locator('[cmdk-item]').first().textContent(), /Wireless Speaker/)
   await shot('command-palette')
   await accessibility('cmdk')
+  await input.focus()
+  await page.keyboard.press('Shift+Tab')
+  assert(await guideLink.evaluate(link => document.activeElement === link))
+  await page.keyboard.press('Enter')
+  await page.waitForURL(origin + '/examples/cmdk')
+  await page.locator('.catalog-list').waitFor()
+  await go('/demos/cmdk')
+  await fullCatalog()
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await input.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('h1').textContent(), 'Studio Headphones')
+  await page.keyboard.press('Control+k')
+  await fullCatalog()
   await page.keyboard.press('Escape')
   await click('.inventory li button')
   assert.equal(await page.locator('h1').textContent(), 'Wireless Headphones')
-  console.log('Both catalogs, command palette, response timer and result selection passed')
+  console.log('Both catalogs, palette keyboard controls, guide, retry, timer and result selection passed')
 
   await go('/examples/places')
   const marker = page.locator('.pin[aria-label="Music café"]')
@@ -321,6 +366,7 @@ try {
   for (const route of ['/', '/compare', '/faq', '/studio', '/intro', '/clients/swift', '/examples/places', '/examples/cmdk', '/demos/cmdk']) {
     await go(route)
     await shot('mobile-' + (route.slice(1).replaceAll('/', '-') || 'home'))
+    if (route === '/demos/cmdk') await checkPaletteFooter()
   }
   for (const width of [320, 390, 768, 960, 1024, 1300]) {
     await page.setViewportSize({ width, height: 844 })

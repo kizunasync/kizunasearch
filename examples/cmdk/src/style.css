@@ -80,7 +80,11 @@ footer .response-time { display: inline-flex; white-space: nowrap; font-variant-
 .sample-source + .response-time::before { content: '·'; margin-right: 3px }
 footer svg { width: 14px; height: 14px }
 .try { color: var(--accent); margin-right: auto; font-weight: 600; font-size: 13px }
-.try:hover { text-decoration: underline }
+.palette-guide {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-block: -6px;
+  color: var(--accent); font-weight: 600; white-space: nowrap; text-decoration: none;
+}
+.try:hover, .palette-guide:hover { text-decoration: underline; text-underline-offset: 3px }
 @media (max-width: 520px), (max-height: 580px) {
   [cmdk-dialog] { top: 14px }
   [cmdk-list] { max-height: calc(100dvh - 152px) }
@@ -109,6 +113,10 @@ footer svg { width: 14px; height: 14px }
 .inventory button:focus-visible { outline-offset: -3px; }
 .inventory button svg { width: 16px; color: var(--accent); }
 .inventory small { margin-left: auto; color: var(--muted); font-size: 12px; }
+@media (max-width: 360px) {
+  [cmdk-dialog] footer { padding-inline: 12px; gap: 8px; flex-wrap: wrap }
+  .palette-guide svg { display: none }
+}
 @media (max-width: 440px) {
   header { gap: 9px; padding: 14px; }
   header strong { font-size: 16px; gap: 5px; }

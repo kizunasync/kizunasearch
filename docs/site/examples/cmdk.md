@@ -9,7 +9,7 @@ Open the [cmdk](https://github.com/dip/cmdk) palette, type `wir phones` and pres
 
 <CommandPreview />
 
-Clear the input to browse all 128 products. As you type, the palette shows the top five matches from the [sample catalog](/examples/playground). The timer starts after the typing delay and measures the latest request in milliseconds. It clears with each new query.
+Clear the input to browse all 128 products. As you type, the palette shows the top five matches from the [sample catalog](/examples/playground). The timer starts after the typing delay and measures the latest request in milliseconds. It clears with each new query. Choose **React guide** in the palette to come back to this page.
 
 [Download the React app](/downloads/kizunasearch-cmdk.zip) to connect your project or try the included sample in an empty test database.
 
@@ -241,5 +241,7 @@ Set `shouldFilter={false}` so cmdk keeps the order it receives. Filtering the li
 ## Check the keyboard
 
 Type a partial name. Move down a row with the arrow keys, press Enter and verify the selected ID. Start a second request before the first returns. Confirm that a late result cannot replace the selection. Test Escape in your surrounding dialog and restore focus to the control that opened it.
+
+Tab to **Try** in the [live palette](/demos/cmdk) and press Enter. The suggestion should fill the input and keep the palette open. If you add a button or link inside `Command.Dialog`, call `event.stopPropagation()` for Enter in that control’s `onKeyDown` handler. Otherwise cmdk can also select the active product. Leave Enter on the search input alone so it still selects a result.
 
 The [standalone sample catalog](/contributing/catalog) includes a runnable command palette with its own sample function. Use the [generated function’s positions](/search/highlights) for highlights in your app.

@@ -87,7 +87,11 @@ function Catalog() {
           <p>{product ? product.brand : catalog.length + ' products'}</p>
           <h1>{product?.name ?? 'Audio catalog'}</h1>
         </section>
-        <ProductMenu search={search} onSelect={select} source={source} initialQuery={initialQuery} />
+        <ProductMenu search={search} onSelect={select} source={source} initialQuery={initialQuery}>
+          <a className="palette-guide" href="/examples/cmdk">
+            React guide <ArrowUpRight aria-hidden="true" />
+          </a>
+        </ProductMenu>
         <section className="inventory" aria-label="Published products">
           <h2>All {catalog.length} products</h2>
           <ul>

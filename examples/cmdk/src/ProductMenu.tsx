@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { Description, Title } from '@radix-ui/react-dialog'
 import { Command } from 'cmdk'
 import {
@@ -14,6 +20,7 @@ import {
 import type { Product } from './products'
 
 type Props = {
+  children?: ReactNode
   source?: string
   initialQuery?: string
   search: (query: string, signal: AbortSignal) => Promise<Product[]>
@@ -69,7 +76,18 @@ const suggestions = [
   'turntable',
 ]
 
-export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Props) {
+function keepEnterOnControl(event: ReactKeyboardEvent) {
+  // cmdk otherwise selects the active product when Enter bubbles up from a button or link.
+  if (event.key === 'Enter') event.stopPropagation()
+}
+
+export function ProductMenu({
+  search,
+  onSelect,
+  source,
+  initialQuery = '',
+  children,
+}: Props) {
   const [example, setExample] = useState(0)
   const [open, setOpen] = useState(true)
   const [query, setQuery] = useState(initialQuery)
@@ -130,6 +148,7 @@ export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Pro
   return (
     <>
       <button
+        type="button"
         ref={trigger}
         className="launcher"
         onClick={() => setOpen(true)}
@@ -160,7 +179,12 @@ export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Pro
             maxLength={80}
             placeholder="Search audio products…"
           />
-          <button onClick={() => setOpen(false)} aria-label="Esc — Close search">
+          <button
+            type="button"
+            onKeyDown={keepEnterOnControl}
+            onClick={() => setOpen(false)}
+            aria-label="Esc — Close search"
+          >
             <kbd>Esc</kbd>
           </button>
         </div>
@@ -172,6 +196,8 @@ export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Pro
             <div role="alert">
               Search failed. Check your connection.{' '}
               <button
+                type="button"
+                onKeyDown={keepEnterOnControl}
                 onClick={() => {
                   setResults({ state: 'pending' })
                   setAttempt((n) => n + 1)
@@ -207,8 +233,9 @@ export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Pro
               </Command.Group>
             ))}
         </Command.List>
-        <footer>
+        <footer onKeyDown={keepEnterOnControl}>
           <button
+            type="button"
             className="try"
             onClick={() => {
               changeQuery(suggestions[example])
@@ -237,6 +264,7 @@ export function ProductMenu({ search, onSelect, source, initialQuery = '' }: Pro
           <span>
             <CornerDownLeft /> Select
           </span>
+          {children}
         </footer>
       </Command.Dialog>
     </>
