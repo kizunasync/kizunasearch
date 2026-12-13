@@ -1,6 +1,6 @@
 ---
 title: "Search built for Supabase"
-description: "Configure full-text search on your Supabase tables. Try the playground, choose columns in Studio or generate SQL with the KizunaSearch CLI."
+description: "Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS."
 home: true
 ---
 

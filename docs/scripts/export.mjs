@@ -6,7 +6,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname } from 'node:path'
 import { version } from '../generated/release.mjs'
-import { origin, pages } from '../navigation.mjs'
+import { origin, pages, productDescription } from '../navigation.mjs'
 import { publicHtml } from './public-html.mjs'
 
 const dist = '.vitepress/dist/'
@@ -14,8 +14,8 @@ const entries = []
 const markdown = []
 const menu = [
   '# KizunaSearch',
+  '> ' + productDescription,
   '- [Agent skill](' + origin + '/.well-known/skills/kizunasearch/SKILL.md)',
-  '> Add PGroonga search to an existing Supabase table with Studio or the CLI. Call the generated function with your Supabase client or the optional KizunaSearch SDK.',
   '- [Complete Markdown](' + origin + '/llms-full.txt)\n- [Documentation index](' + origin + '/docs/index.json)'
 ]
 

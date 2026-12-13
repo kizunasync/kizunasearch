@@ -160,7 +160,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="catalog" aria-label="Interactive product catalog">
+  <section class="catalog" id="catalog" aria-label="Interactive product catalog">
     <div class="row query">
       <Search :size="20" />
       <input v-model="filters.q" type="text" aria-label="Search products" placeholder="Browse all products"

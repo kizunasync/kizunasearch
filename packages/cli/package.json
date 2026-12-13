@@ -17,7 +17,7 @@
     "full-text-search",
     "cli"
   ],
-  "description": "Generate a reviewable PGroonga migration for a Supabase table.",
+  "description": "Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./index.mjs",
@@ -72,6 +72,7 @@
     "studio/index.html",
     "studio/book.json",
     "studio/assets/reader.css",
+    "studio/assets/reader.js",
     "studio/assets/appearance.js",
     "studio/assets/appearance.css",
     "studio/images/*.jpg",

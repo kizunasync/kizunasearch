@@ -122,7 +122,7 @@ onUnmounted(() => clearTimeout(clear))
 </template>
 
 <style scoped>
-.places{scroll-margin-top:94px;border:1px solid var(--vp-c-divider);border-radius:15px;overflow:hidden;margin:1.4rem 0;font-size:14px;line-height:1.5;container-type:inline-size}
+.places{border:1px solid var(--vp-c-divider);border-radius:15px;overflow:hidden;margin:1.4rem 0;font-size:14px;line-height:1.5;container-type:inline-size}
 .controls,.sample{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:16px}
 .controls{padding:18px;background:var(--vp-c-bg-soft);border-bottom:1px solid var(--vp-c-divider)}
 label,button,.source{font-size:13px;font-weight:650}

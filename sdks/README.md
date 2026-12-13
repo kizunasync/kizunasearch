@@ -1,5 +1,7 @@
 # Search from your app
 
+Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
+
 Install search on [one of your tables](../docs/site/guide.md) first. KizunaSearch creates a Postgres function for the table. Your existing Supabase client can call that function directly. The optional KizunaSearch SDK builds the function name and arguments for you. Both paths use the same signed-in session and row policies.
 
 The examples below assume that `products` has a searchable `name`, exposes `name` and `brand` in results, and allows the current user to read the matching rows. A new client uses anonymous access until the user signs in. In an app with authentication, reuse the client that already holds the session.

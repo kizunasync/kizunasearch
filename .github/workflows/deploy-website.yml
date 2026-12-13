@@ -89,6 +89,7 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           test -x "$CHROMIUM"
           npm --prefix tests/browser ci --ignore-scripts --no-fund --no-audit
+          node tests/browser/sections.mjs "$RUNNER_TEMP/site/.vitepress/dist"
           node tests/acceptance/setup.mjs javascript
           node tests/acceptance/run.mjs javascript typescript
           node tests/acceptance/comparison.mjs

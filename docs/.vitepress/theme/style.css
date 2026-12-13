@@ -20,7 +20,7 @@ button:hover,a:hover{color:var(--link)}
 .bar.raised nav{transform:translateY(10px);height:60px}
 .bar.raised nav::before{inset:0 -22px;border-radius:16px;background:var(--ks-nav);backdrop-filter:blur(18px);border-color:var(--rule);box-shadow:0 5px 24px #42203b12}
 .bar nav{isolation:isolate}
-section[id]{scroll-margin-top:86px}
+section[id],.home-notes h2[id]{scroll-margin-top:86px}
 .lead p a{color:var(--link);font-weight:660;text-decoration:underline;text-underline-offset:3px}
 .home-band{border-top:1px solid var(--rule)}
 .example-card img{width:100%;height:auto;border-radius:14px}
@@ -265,7 +265,7 @@ dialog::backdrop{background:#0b1b3c63}
 @media(max-width:1110px){nav{gap:16px}.links{gap:16px}.sister{display:none}}
 @media(max-width:900px){.links .reference{display:none}}
 @media(max-width:690px){nav{gap:10px}.links{gap:12px}.links a:first-child{display:none}}
-@media(max-width:435px){.links a[href="/#cli"]{display:none}.nav-tools{gap:5px}}
+@media(max-width:435px){.links a[href$="#cli"]{display:none}.nav-tools{gap:5px}}
 @media(max-width:380px){nav .brand{font-size:16px}nav .brand img{width:24px;height:24px}.bar .wrap{width:calc(100% - 24px)}.links{gap:8px}nav{gap:7px}}
 @media(max-width:350px){.links a[href="/intro"]{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

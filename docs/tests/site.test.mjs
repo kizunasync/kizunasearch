@@ -10,6 +10,22 @@ import { origin, pages } from '../navigation.mjs'
 import { publicHtml } from '../scripts/public-html.mjs'
 import { version } from '../generated/release.mjs'
 import { sdkNotice } from '../shared/availability.mjs'
+import { sectionAt } from '../.vitepress/theme/section-links.mjs'
+
+test('section links follow the sticky header and leave the introduction unfragmented', () => {
+  const headings = [
+    { id: 'setup', top: -52, margin: 64 },
+    { id: 'install', top: 92.25, margin: 88 },
+    { id: 'verify', top: 394, margin: 64 },
+  ]
+  assert.equal(sectionAt([], 50, 20), '')
+  assert.equal(sectionAt(headings, 0, 0), '')
+  assert.equal(sectionAt(headings.slice(1), 60, 110), '')
+  assert.equal(sectionAt(headings, 60, 110), 'setup')
+  headings[1].top = 91.75
+  assert.equal(sectionAt(headings, 61, 109), 'install')
+  assert.equal(sectionAt(headings, 169, 0.5), 'verify')
+})
 
 test('only clients awaiting publication direct readers to the native RPC', () => {
   for (const id of ['vanilla', 'typescript', 'react', 'expo', 'vue', 'svelte', 'swift', 'kotlin']) {

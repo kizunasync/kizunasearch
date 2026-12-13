@@ -15,6 +15,7 @@ function render({ id, title }, content) {
 <script src="/assets/appearance.js"></script><link rel="stylesheet" href="/assets/appearance.css">
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/assets/reader.css">
+<script type="module" src="/assets/reader.js"></script>
 </head>
 <body>
 <nav><img src="/mark.svg" alt=""><a href="/intro">KizunaSearch</a>

@@ -47,7 +47,7 @@
     header {
       position: relative;
       margin-left: 6vw;
-      padding: 11vh 0;
+      padding: 9vh 0;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -57,6 +57,16 @@
     .brand img { width: 59px; margin-left: -6px }
     h1 { margin: 0; font-size: 5.65vw; line-height: 1.1; letter-spacing: -.053em; font-weight: 790 }
     h1 span { color: #ff91c2 }
+    .description {
+      max-width: 43vw;
+      margin: 24px 0 0;
+      font-size: 1.85vw;
+      font-weight: 540;
+      letter-spacing: -.015em;
+      line-height: 1.48;
+      color: #e6d6e2;
+      text-wrap: balance;
+    }
     footer { display: flex; align-items: center; gap: 11px; color: #e6d6e2; font: 460 21px Geist; letter-spacing: -.03em }
     footer svg { width: 25px; stroke: #fe8dbe }
     aside { position: relative; display: grid; align-content: center; padding: 0 6vw 0 4vw }
@@ -132,7 +142,10 @@
   </svg>
   <header>
     <div class="brand"><img src="../docs/site/public/mark.svg" alt="">KizunaSearch</div>
-    <h1>Search built for<br><span>Supabase.</span></h1>
+    <div>
+      <h1>Search built for<br><span>Supabase.</span></h1>
+      <p class="description"></p>
+    </div>
     <footer>
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 7 7-7 7m10 0h8"/></svg>
       npx kizunasearch

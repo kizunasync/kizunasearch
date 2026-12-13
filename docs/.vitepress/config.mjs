@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 import { organization } from '../shared/organization.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
-import { origin, sidebar } from '../navigation.mjs'
+import { origin, productDescription, sidebar } from '../navigation.mjs'
 import { version } from '../generated/release.mjs'
 
 const publisher = {
@@ -60,7 +60,7 @@ function describePage(page, url) {
 export default defineConfig({
   lang: 'en-US',
   title: 'KizunaSearch',
-  description: 'Add typo-tolerant search to your Supabase tables with Studio or the CLI. Review the PGroonga migration and call it from your app.',
+  description: productDescription,
   srcDir: 'site',
   cleanUrls: true,
   appearance: false,
@@ -114,7 +114,7 @@ export default defineConfig({
       ['meta', { name: 'robots', content: 'index, follow, max-image-preview:large' }],
       ['script', { type: 'application/ld+json' }, JSON.stringify(describePage(pageData, url)).replaceAll('<', '\\u003c')],
       ['meta', { property: 'og:title', content: pageData.title }],
-      ['meta', { property: 'og:description', content: pageData.description || 'A working search example for Supabase projects.' }]
+      ['meta', { property: 'og:description', content: pageData.description || productDescription }]
     ]
   },
   vite: { build: { assetsInlineLimit: 0 } }
