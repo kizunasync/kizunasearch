@@ -1,6 +1,6 @@
 ---
 title: "Keep embeddings up to date"
-description: "Refresh a product's embedding after a rename, retry failed updates and check which rows still need a vector."
+description: "Refresh an embedding when a product name changes, retry failed updates and check which rows still need a vector."
 ---
 
 # Keep embeddings up to date
