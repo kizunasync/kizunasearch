@@ -69,8 +69,8 @@ assert((await (await read('/studio')).text()).includes('Connect to Supabase'))
 assert((await (await read('/reference/types.md')).text()).includes('timestamptz'))
 await read('/intro')
 assert.match(await pageText('/studio'), /<footer class="privacy"[^>]*>.*href="\/privacy".*href="\/terms".*<\/footer>/)
-for (const [path, expected] of [['/privacy', 2], ['/terms', 1]]) {
-  const notice = await pageText(path)
+for (const [path, expected] of [['/', 1], ['/privacy', 2], ['/terms', 1]]) {
+  const notice = path === '/' ? homepage : await pageText(path)
   assert.equal(notice.match(/href="mailto:team@smartsquad\.io"/g)?.length, expected, path)
   assert.doesNotMatch(notice, /href="\/cdn-cgi\/l\/email-protection/)
 }

@@ -15,6 +15,9 @@ const failures = []
 const page = await context.newPage()
 page.setDefaultTimeout(7500)
 page.on('pageerror', err => failures.push(err.message))
+page.on('console', message => {
+  if (/hydration.*mismatch/i.test(message.text())) failures.push(message.text())
+})
 await context.route('**/*', async route => {
   const url = new URL(route.request().url())
   if (url.origin === origin) {
@@ -51,6 +54,9 @@ async function accessibility(name) {
 try {
   await go('/')
   await page.locator('.cookie-choice').waitFor()
+  const contact = '.legal-links a[href="mailto:team@smartsquad.io"]'
+  assert.equal(await page.locator(contact).count(), 1)
+  assert(await page.locator(contact).isVisible())
   assert.equal(analytics.length, 0)
   await shot('home-consent')
   await click('#ks-reject')
@@ -223,6 +229,9 @@ try {
   try {
     const preview = await staticView.newPage()
     preview.setDefaultTimeout(7500)
+    await preview.goto(local + '/')
+    assert.equal(await preview.locator(contact).count(), 1)
+    assert(await preview.locator(contact).isVisible())
     await preview.goto(local + '/demos/cmdk')
     const labels = await preview.locator('.inventory .product-label').allTextContents()
     assert.equal(labels.length, 128)

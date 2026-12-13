@@ -227,7 +227,7 @@ watch(() => page.value.relativePath, async () => {
     <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a>
     <div class="legal-links">
       <span>Built by <a href="https://smartsquad.io/">Smart Squad</a></span>
-      <a href="mailto:team@smartsquad.io">Contact</a>
+      <span><a href="mailto:team@smartsquad.io">Contact</a></span>
       <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
       <button type="button" @click="manageCookies">Cookie settings</button>
     </div>
