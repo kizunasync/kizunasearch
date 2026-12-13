@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { setTimeout as wait } from 'node:timers/promises'
+import { publishedPages } from './publication.mjs'
 import { createHash } from 'node:crypto'
 import { origin as deployed, pages } from '../navigation.mjs'
 import { defaultPlace } from '../shared/places.mjs'
@@ -13,24 +13,16 @@ async function read(path, options, expected = 200) {
   assert.equal(response.status, expected, path + ' returned ' + response.status)
   return response
 }
-// The production alias can briefly serve the previous release while Vercel routes the new deployment.
-if (!local && process.env.RUNNER_TEMP) {
-  const expected = readFileSync(process.env.RUNNER_TEMP + '/site/.vitepress/dist/docs/index.json', 'utf8')
-  const deadline = Date.now() + 120000
-  for (;;) {
-    try {
-      const actual = await read('/docs/index.json', { cache: 'no-store' })
-      if (await actual.text() === expected) break
-    } catch (error) {
-      if (Date.now() >= deadline) throw error
-    }
-    if (Date.now() >= deadline) throw Error('Production does not match this build')
-    await wait(3000)
-  }
-}
-const homepage = await (await read('/')).text()
+const released = !local && process.env.RUNNER_TEMP
+  ? await publishedPages(
+      file => readFileSync(process.env.RUNNER_TEMP + '/site/.vitepress/dist/' + file, 'utf8'),
+      async path => (await read(path, { cache: 'no-store' })).text(),
+    )
+  : new Map()
+const pageText = async path => released.get(path) ?? (await read(path)).text()
+const homepage = await pageText('/')
 assert(homepage.includes('Use KizunaSync for free'))
-const index = await (await read('/docs/index.json')).json()
+const index = JSON.parse(await pageText('/docs/index.json'))
 assert.deepEqual(index.pages.map(page => page.id), pages.map(page => page.slug))
 if (local) {
   const files = new Set()
@@ -69,7 +61,8 @@ assert.equal(index.version, '0.1.1-alpha.1')
 assert(homepage.includes('npx kizunasearch'))
 assert(!homepage.includes('data-feature="'))
 assert(homepage.includes('Check the complete comparison'))
-const comparison = await (await read('/compare')).text()
+assert.match(await pageText('/faq'), /id="setup-and-costs"/)
+const comparison = await pageText('/compare')
 assert.equal(comparison.match(/data-feature="/g)?.length, 24)
 assert.match(await (await read('/compare.md')).text(), /\| `headpones` \| 0 \| 4 \| 4 \|/)
 assert((await (await read('/studio')).text()).includes('Connect to Supabase'))
@@ -85,7 +78,7 @@ await read('/downloads/kizunasearch-' + index.version + '.tgz', {}, 404)
 const retired = await read('/roadmap/overview', { redirect: 'manual' }, 308)
 assert.equal(new URL(retired.headers.get('location'), origin).pathname, '/getting-started/how-it-works')
 await read('/llms.txt')
-const [skill] = (await (await read('/.well-known/agent-skills/index.json')).json()).skills
+const [skill] = JSON.parse(await pageText('/.well-known/agent-skills/index.json')).skills
 assert.equal(skill.name, 'kizunasearch')
 assert.equal(skill.url, '/downloads/kizunasearch-skill.zip')
 const archive = new Uint8Array(await (await read(skill.url)).arrayBuffer())

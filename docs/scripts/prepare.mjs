@@ -7,7 +7,7 @@ import { clientSetup } from '../../packages/cli/client-setup.mjs'
 import { platforms, snippets } from '../../packages/cli/snippets.mjs'
 import { pages } from '../navigation.mjs'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -108,5 +108,17 @@ const manual = pages.map(({slug,label}) => {
 writeFileSync(cli + 'manual.json', JSON.stringify(manual) + '\n')
 
 const skillFiles = prepareSkill(manual, JSON.parse(readFileSync(cli + 'package.json', 'utf8')).version, process.argv.includes('--write-skill'))
+// Skill discovery caches the ZIP digest. Keep checkout times and file modes out of it.
+const skillStage = root + 'docs/generated/agent-skill/'
+const zipEpoch = Date.UTC(1980, 0, 1) / 1000
+for (const name of skillFiles) {
+  const staged = skillStage + name
+  mkdirSync(dirname(staged), { recursive: true })
+  copyFileSync(root + 'skills/kizunasearch/' + name, staged)
+  chmodSync(staged, 0o644)
+  utimesSync(staged, zipEpoch, zipEpoch)
+}
 writeFileSync(assets + 'downloads/kizunasearch-skill.zip',
-  execFileSync('zip', ['-X', '-q', '-', ...skillFiles], { cwd: root + 'skills/kizunasearch/' }))
+  execFileSync('zip', ['-X', '-0', '-q', '-', ...skillFiles], {
+    cwd: skillStage, env: { ...process.env, TZ: 'UTC' },
+  }))

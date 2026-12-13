@@ -196,6 +196,11 @@ for (const guide of ['clients/react', 'clients/vue', 'clients/vanilla', 'clients
 }
 const zip = name => dist + 'downloads/kizunasearch-' + name + '.zip'
 const entries = name => execFileSync('unzip', ['-Z1', zip(name)], { encoding: 'utf8' }).trim().split('\n')
+assert.deepEqual(entries('skill').toSorted(), legacy.files.toSorted())
+for (const path of legacy.files) {
+  const copy = execFileSync('unzip', ['-p', zip('skill'), path], { encoding: 'utf8' })
+  assert.equal(copy, file(publicSkill + '/' + path), path)
+}
 for (const name of ['cmdk', 'platforms', 'catalog', 'places']) {
   assert(!entries(name).some(f => /(^|\/)(?:vendor|node_modules)\/|\.tgz$/.test(f)), name)
 }
