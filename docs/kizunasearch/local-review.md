@@ -4,6 +4,18 @@ This report covers the KizunaSearch 0.1.1-alpha.1 release candidate. The [first 
 
 To add search to a project, start with the [illustrated guide](../site/guide.md). To review the design against the original goals, read [the product plan](../../PLAN.md) and [the engineering conventions](../../CONVENTIONS.md).
 
+## Published package checks
+
+The [registry tests](../../tests/acceptance/README.md#verify-the-public-release) passed for all three packages at version `0.1.1-alpha.1`. We verified the last package on December 13, 2026.
+
+| Package | What we verified |
+| --- | --- |
+| [npm](https://www.npmjs.com/package/kizunasearch) | JavaScript and TypeScript each passed 63 cases. The CLI generated the migration from the README. A separate check ran both code samples against Postgres and PostgREST with simulated sign-in. Two accounts saw different rows under the same policy. |
+| [Swift Package Manager](https://github.com/kizunasync/kizunasearch-swift/tree/0.1.1-alpha.1) | The client resolved the release tag and passed 63 cases, including two calls from the Swift guide. |
+| [Maven Central](https://central.sonatype.com/artifact/com.kizunasync/kizunasearch/0.1.1-alpha.1) | All five artifacts, five signatures and 20 checksums matched the submitted bundle. A clean Gradle project resolved the Kotlin library from Central and passed 63 cases, including two calls from its guide. |
+
+The candidate results below describe the earlier source build. The [deployment workflow](https://github.com/kizunasync/kizunasearch/actions/workflows/deploy-website.yml) records each website build separately.
+
 ## What a developer can do
 
 | Task | Local evidence | Scope |
@@ -40,7 +52,7 @@ The local Mac ran macOS on Apple silicon with Rust and Cargo 1.99.1, the committ
 - npm reported zero known advisories in the CLI, website, command palette and browser test lockfiles. The source review also covered the command, SQL and credential boundaries. The scope excludes third-party infrastructure and a production penetration test.
 - The planning tool validated the 96 entries in the [execution queue](queue.json) and passed 11 tests. These results cover plan structure. Individual release jobs still require their own evidence.
 
-The workspace prohibits typechecks. Clippy and client typechecks did not run. The client fixtures do not cover a physical mobile device, production credentials or a hosted sign-in. Validate hosted consent and revocation, project-specific query plans and model costs separately. Keep the [deep scan and follow-up crawl](../../PLAN.md#final-website-validation) for an authorized public release.
+The workspace prohibits typechecks. Clippy and client typechecks did not run. The client fixtures do not cover a physical mobile device, production credentials or a hosted sign-in. Validate hosted consent and revocation, project-specific query plans and model costs separately. Run the [deep scan and follow-up crawl](../../PLAN.md#final-website-validation) after a website release.
 
 ## Repeat the checks
 
