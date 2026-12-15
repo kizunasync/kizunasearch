@@ -51,7 +51,7 @@ curl --fail-with-body http://127.0.0.1:64422/v1/plan \
   }'
 ```
 
-Check `checkedCatalog` to see whether the server checked your column names against the schema. Review `config` and `sql`, then save `sha256` with the SQL. Use `snippets[0].setup` to initialize the client and `snippet` to call search. You can request another plan without changing the database.
+Check `checkedCatalog` to see whether the server checked your column names against the schema. That check doesn’t compare the plan with the queries your app already sends. When you replace a search the app already runs, [list those queries](/agents/start#replace-a-search-the-app-already-runs) and compare them with `config`. Review `config` and `sql`, then save `sha256` with the SQL. Use `snippets[0].setup` to initialize the client and `snippet` to call search. You can request another plan without changing the database.
 
 ## Operations
 

@@ -77,8 +77,10 @@ test('management uses a read-only inspection, fails closed on drift and verifies
 test('MCP exposes only bounded read operations and indexes local Markdown',async()=>{
   const call = (method,params,id=1) => handle({jsonrpc:'2.0',id,method,params},'test',{})
   assert.equal((await call('initialize',{})).result.serverInfo.name,'kizunasearch')
+  assert.match((await call('initialize',{})).result.instructions,/first list every query it sends from the source code/)
   const list = (await call('tools/list')).result.tools
   assert.ok(list.every(t=>t.annotations.readOnlyHint))
+  assert.match(list.find(t=>t.name==='plan').inputSchema.properties.search.description,/every field and filter column/)
   const plan = await call('tools/call',{name:'plan',arguments:{table:'products',key:'id',search:'name'}})
   assert.equal(JSON.parse(plan.result.content[0].text).rpc,'kizunasearch_products')
   for (const item of [{name:'apply'},{name:'inspect',arguments:{catalog:'private'}},{name:'plan',arguments:{apply:true}}]) {

@@ -9,7 +9,7 @@ Choose a prompt based on whether you already have a migration or a search functi
 
 ## Add search to a table
 
-Use this when the app has a Supabase table and no search function. Add the name of the screen, who uses it and a search term you expect to work. The agent can infer field names from code and validate them against a [schema export](/getting-started/existing-project).
+Use this when the app has a Supabase table and no search function. Add the name of the screen, who uses it and a search term you expect to work. The agent can infer field names from code and validate them against a [schema export](/getting-started/existing-project). If the app already searches with another engine, the agent lists every query the app sends before it chooses a table, so the plan keeps or explicitly excludes each field that only one screen or role uses. See [Replace a search the app already runs](/agents/start#replace-a-search-the-app-already-runs).
 
 <AgentPrompt />
 

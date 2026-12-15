@@ -9,11 +9,11 @@ Use [the setup procedure](/agents/start) to prepare the SQL. Record which projec
 
 ## Check the plan
 
-Read the CLI’s `version` and `config`. Confirm that every indexed field and every returned field was approved. Compare the field types to the current schema. Check for existing indexes and function names, an explicit `security invoker` clause and a restricted execution grant. Default access should include `authenticated` only.
+Read the CLI’s `version` and `config`. Confirm that every indexed field and every returned field was approved. If the app already had search, compare `config` with the agent’s list of the queries the app sends. The plan fails this check when a field from that list is missing from `config` and has no written exclusion that names its file and reason. Compare the field types to the current schema. Check for existing indexes and function names, an explicit `security invoker` clause and a restricted execution grant. Default access should include `authenticated` only.
 
 ## Check the installed function
 
-After deployment, check the [function signature and indexes](/setup/deployment). Search with two accounts. Both should find a shared row, and only one should find a private row. Then sign out and check what a visitor can see. Run at least one query for each indexed type.
+After deployment, check the [function signature and indexes](/setup/deployment). Search with two accounts. Both should find a shared row, and only one should find a private row. If the old search gave roles different collections, search with one account for each of those roles and compare the results with what that role could find before. Then sign out and check what a visitor can see. Run at least one query for each indexed type.
 
 Run [the keyboard checks](/recipes/testing#repeat-the-ui-checks) if the application includes a picker. Check that old results disappear on sign-out.
 

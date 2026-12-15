@@ -33,11 +33,11 @@ Make these selections in [Studio](https://search.kizunasync.com/studio) or pass 
 
 ## Decide what can leave the database
 
-The response includes the primary key in `id` and the columns you select under **In results** in `fields`. Leave internal notes and personal data out of both selections. Even if you hide the value, a match can reveal that a row contains the phrase someone searched for.
+The response includes the primary key in `id` and the columns you select under **In results** in `fields`. Leave internal notes and personal data out of both selections. Even if you hide the value, a match can reveal that a row contains the phrase someone searched for. If the app’s current search already uses one of these fields, note which screen sends it and why you’re leaving it out, and let the owner decide. Leaving it out without a note changes what that screen can find.
 
 Callers need read access to the key and to every column the function uses. [Check table access](https://search.kizunasync.com/setup/permissions) separately, especially for anonymous visitors.
 
-Each migration covers one table with a single-column primary key. For another table, create a separate plan and call its function. If a table is missing, [import its schema from SQL Editor](https://search.kizunasync.com/getting-started/existing-project#use-sql-editor) before changing any grants.
+Each migration covers one table with a single-column primary key. For another table, create a separate plan and call its function. When you replace a search the app already runs, plan each collection or index it queries this way, and don’t merge one collection’s fields into another table. If a table is missing, [import its schema from SQL Editor](https://search.kizunasync.com/getting-started/existing-project#use-sql-editor) before changing any grants.
 
 ## Check three layers of access
 

@@ -20,6 +20,14 @@ Use the [agent guide](https://search.kizunasync.com/agents/start.md) for the pub
 
 If the host exposes KizunaSearch tools, use `docs_search` and `docs_read` to open the relevant guides. Call `inspect`, then `info` for the chosen table. Use `plan` for a new table or `plan_edit` for an installation. Use `summary: true` to compare proposals, then request the complete plan without that flag. Check `checkedCatalog` before relying on the draft. Tell the owner if the host has no catalog. Only a separate, owner-approved host may apply a change.
 
+## Replace a search the app already runs
+
+If the app already searches with another engine or with its own queries, build the field list from its source code before you choose a table. Search every package and file type for calls to the search client and for the constants passed as query fields, including fields that a permission, role or feature flag adds. For each call, record the file, the collection or index, the text fields, the filters and the displayed fields. A README, usage document or comment shows where to look. The source code wins when they disagree, and an expected number of calls never ends the search.
+
+Give each recorded field a column in the plan for the table that serves that caller, or a written exclusion that names the file, the field and the reason. Exact filters only work on searchable columns, so add each filter column the app sends to `--search`, with `--filters` for exact matches. Plan each collection separately, because another table with similar fields doesn’t replace it. If the current search sends internal notes or personal data, write the exclusion and let the owner decide.
+
+List each role’s collections and per-user filter from the code that issues search keys or checks access. Every signed-in user calls the function as `authenticated`, so row policies decide which rows each role finds. Stop and report, without preparing SQL, when a field is missing from the table, a plan would need more than 16 columns across search and return, or a role would find more or fewer rows than it does today. Never trim the list to fit. `checkedCatalog: true` confirms that the names exist in the schema and says nothing about the app’s queries. Show SQL for approval only when every field in the list is selected or excluded in writing.
+
 ## Plan the search
 
 Identify the application’s target environment, table, primary key, indexed fields and the exact values the app should receive. Use existing trusted schema metadata. When needed, print the read-only query with `npx kizunasearch schema` and inspect its JSON result with `npx kizunasearch inspect --catalog tables.json --json`. Keep private schemas, row data and credentials out of reports.
@@ -30,7 +38,7 @@ Run `npx kizunasearch plan --config kizunasearch.json --json` for a Studio expor
 npx kizunasearch plan --table products --key id --search 'name,tags:text[],price:float8' --return name,brand --json
 ```
 
-An untyped field defaults to text. Match the [PostgreSQL type](https://search.kizunasync.com/reference/types.md) exactly. The key appears as `id`. With `--return`, only the listed columns appear in `fields`. Include each field you need to highlight. The default function grant is for signed-in users. Include anonymous access only when the app requires it and the owner approves.
+An untyped field defaults to text. Match the [PostgreSQL type](https://search.kizunasync.com/reference/types.md) exactly. The key appears as `id`. With `--return`, only the listed columns appear in `fields`. Include each field you need to display or highlight. The default function grant is for signed-in users. Include anonymous access only when the app requires it and the owner approves.
 
 Inspect `config`, `rpc` and `sql`. Check index names, lock impact, roles and schema changes against the target. Generating SQL does not apply it. Use the project’s established migration process only with permission to change that environment. Check the actual state before retrying a failed installation.
 
