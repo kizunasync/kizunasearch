@@ -63,7 +63,7 @@ bunx kizunasearch edit --catalog latest.json --table products \
 
 :::
 
-The list after `--search` replaces the previous selection. Omit the flag to keep the current fields. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you stopped returning. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
 
 ## Remove a search
 

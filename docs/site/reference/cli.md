@@ -31,7 +31,7 @@ bun add kizunasearch
 
 :::
 
-Check your installed version with `npx kizunasearch --version`. This guide covers `0.1.1-alpha.1`. For a repeatable run, specify the version, for example `npx kizunasearch@0.1.1-alpha.1 --version`.
+Check your installed version with `npx kizunasearch --version`. This guide covers `0.1.1-alpha.2`. For a repeatable run, specify the version, for example `npx kizunasearch@0.1.1-alpha.2 --version`.
 
 ## Choose a package runner
 
@@ -224,8 +224,8 @@ By default, the CLI prints or saves SQL. After reviewing the plan, reconnect wit
 | `--table`, `--key` | The public table and single primary key. |
 | `--where` | Require [fixed boolean conditions](/setup/permissions#keep-drafts-out-of-search) before ranking, such as `published:true,archived:false`. Use `off` to remove them during an edit. |
 | `--weights` | Set [field weights](/search/ranking#give-one-column-more-weight), for example `title:5,body:1`. On edit, `off` restores the default ranking. |
-| `--search` | Comma-separated column names with optional [types](/reference/types). |
-| `--return` | The exact values in `fields`. Omit it on setup to show the searched columns. Pass an empty string for IDs only. |
+| `--search` | Comma-separated column names with optional [types](/reference/types). On edit, the list replaces the installed one, so include every field you keep. |
+| `--return` | The exact values in `fields`. Omit it on setup to show the searched columns, or on edit to keep the installed list. Pass an empty string for IDs only. Include each field used for sorting, grouping or facets. |
 | `--roles` | Function access for `authenticated`, `anon` or both. Row policies still apply. |
 | `--fragments` | [Match partial words](/search/matching#match-partial-words) in short titles. Use `--no-fragments` to disable this during an edit. |
 | `--geo`, `--proximity` | Enable [location filters](/search/geo) or [a maximum gap between words](/search/proximity). |

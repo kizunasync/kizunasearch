@@ -1,6 +1,6 @@
 # Set up a table
 
-KizunaSearch 0.1.1-alpha.1
+KizunaSearch 0.1.1-alpha.2
 
 ## Check the table
 
@@ -137,3 +137,14 @@ curl --fail-with-body http://127.0.0.1:64422/v1/get_index_status \
 Run the [installation checks](https://search.kizunasync.com/reference/diagnostics) and search from the app with two accounts that have different permissions. Pick a row only one account can read. Confirm that only that account gets a match. The deployment check verifies the settings, so you still need this test of your row policies.
 
 If the connection drops, stop and [inspect the receipt](https://search.kizunasync.com/setup/connected-changes#recover-after-an-interruption). When the table changes, get a fresh preview and approval. Never replay a migration just because the first response went missing.
+
+## Change what matches
+
+If you already display `brand` beside each product name, you can make it searchable too. In Studio, check **Search** for `brand`, keep both columns in results and review the SQL. In the CLI, include both fields in `--search`.
+
+```sh
+npx kizunasearch edit --catalog latest.json --table products \
+  --search name,brand --return name,brand --out edit.sql
+```
+
+The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you stopped returning. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.

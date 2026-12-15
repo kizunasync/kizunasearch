@@ -54,7 +54,7 @@ For the page tests, start the database preview on port 64420 in a second termina
 
 ## Verify the public release
 
-Use a fresh work directory after publishing. The registry path resolves the exact npm version, Git tag and Maven coordinate specified by the CLI manifest. A missing version fails the run.
+Use a fresh work directory after publishing. The registry path resolves the npm version in the CLI manifest, the Swift tag pinned in `sdks/swift/README.md` and the Maven coordinate in `sdks/kotlin/build.gradle`. A missing version fails the run.
 
 ```sh
 export KS_WORK="$(mktemp -d)"

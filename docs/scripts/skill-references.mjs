@@ -6,6 +6,7 @@ const selections = {
     'setup/schema': ['Map the columns', 'Decide what can leave the database'],
     'setup/permissions': ['Check three layers of access', 'Keep drafts out of search'],
     'agents/approved-change': ['1. Save a preview', '2. Review the change', '3. Choose one deployment path', '4. Check what users can find'],
+    'setup/lifecycle': ['Change what matches'],
   }],
   search: ['Query and rank results', {
     'reference/rpc': ['Arguments', 'Result fields'],

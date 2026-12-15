@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const fixture = fileURLToPath(new URL('./clients/', import.meta.url))
 const version = JSON.parse(readFileSync(root + 'packages/cli/package.json')).version
+const kotlinVersion = readFileSync(root + 'sdks/kotlin/build.gradle', 'utf8').match(/^version = '([^']+)'$/m)?.[1]
+const swiftVersion = readFileSync(root + 'sdks/swift/README.md', 'utf8').match(/exact: "([^"]+)"/)?.[1]
+if (!kotlinVersion || !swiftVersion) throw Error('Pin the Kotlin version in sdks/kotlin/build.gradle and the Swift version in sdks/swift/README.md.')
 const gradle = process.env.GRADLE_BIN || 'gradle'
 const registry = process.argv.includes('--registry')
 
@@ -104,7 +107,7 @@ export async function setup(name) {
     await execute(join(work, 'csharp'), 'dotnet', ['build', '-c', 'Release', '--nologo'])
   } else if (name === 'kotlin') {
     const cwd = join(work, 'kotlin')
-    const env = { KS_VERSION: version }
+    const env = { KS_VERSION: kotlinVersion }
     if (!registry) {
       await execute(root + 'sdks/kotlin', gradle, [
         '--no-daemon', '--max-workers=3', 'publishLibraryPublicationToStagingRepository',
@@ -131,7 +134,7 @@ import PackageDescription
 let package = Package(
     name: "RemoteConsumer", platforms: [.macOS(.v13)],
     dependencies: [
-        .package(url: "https://github.com/kizunasync/kizunasearch-swift.git", exact: "${version}"),
+        .package(url: "https://github.com/kizunasync/kizunasearch-swift.git", exact: "${swiftVersion}"),
         .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.55.8")
     ],
     targets: [.testTarget(name: "LiveTests", dependencies: [

@@ -41,8 +41,8 @@ Migration options
   --catalog FILE       Load the tables JSON from SQL Editor
   --management         Connect using SUPABASE_ACCESS_TOKEN and --project REF
   --config FILE        Read a saved configuration
-  --search LIST        Index names or name:type pairs, separated by commas
-  --return LIST        Include exactly these fields in results (default search fields)
+  --search LIST        Index names or name:type pairs, separated by commas; edit replaces the installed list
+  --return LIST        Include exactly these fields in results (default search fields); edit replaces the installed list
   --roles LIST         Choose authenticated, anon or both
   --geo COLUMN         Add a geography(Point,4326) column, or off to remove it
   --vector COLUMN      Add a vector(n) column, or off to remove it

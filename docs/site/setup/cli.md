@@ -31,7 +31,7 @@ bunx kizunasearch
 
 :::
 
-Check `npx kizunasearch --version` if your menu looks different. This guide uses `0.1.1-alpha.1`. If a package manager blocks a recent release or uses an older version, [check the installation instructions](/reference/cli#choose-a-package-runner). You can also [use Studio](/studio) while you wait.
+Check `npx kizunasearch --version` if your menu looks different. This guide uses `0.1.1-alpha.2`. If a package manager blocks a recent release or uses an older version, [check the installation instructions](/reference/cli#choose-a-package-runner). You can also [use Studio](/studio) while you wait.
 
 ## 2. Choose how to connect
 

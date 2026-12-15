@@ -1,6 +1,6 @@
 # Location, embeddings and natural language
 
-KizunaSearch 0.1.1-alpha.1
+KizunaSearch 0.1.1-alpha.2
 
 ## Filter by distance
 

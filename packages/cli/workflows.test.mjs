@@ -81,6 +81,10 @@ test('MCP exposes only bounded read operations and indexes local Markdown',async
   const list = (await call('tools/list')).result.tools
   assert.ok(list.every(t=>t.annotations.readOnlyHint))
   assert.match(list.find(t=>t.name==='plan').inputSchema.properties.search.description,/every field and filter column/)
+  assert.match((await call('initialize',{})).result.instructions,/carry every installed field forward/)
+  assert.match((await call('initialize',{})).result.instructions,/across all collections/)
+  assert.match(list.find(t=>t.name==='plan_edit').description,/replace the installed ones/)
+  assert.match(list.find(t=>t.name==='plan').inputSchema.properties.return.description,/sorting, grouping or facets/)
   const plan = await call('tools/call',{name:'plan',arguments:{table:'products',key:'id',search:'name'}})
   assert.equal(JSON.parse(plan.result.content[0].text).rpc,'kizunasearch_products')
   for (const item of [{name:'apply'},{name:'inspect',arguments:{catalog:'private'}},{name:'plan',arguments:{apply:true}}]) {

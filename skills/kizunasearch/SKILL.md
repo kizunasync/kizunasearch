@@ -1,11 +1,11 @@
 ---
 name: kizunasearch
-description: Configure KizunaSearch on an existing Supabase table, generate and review PGroonga migrations, integrate the search RPC, and diagnose matches or row visibility.
+description: Configure KizunaSearch on an existing Supabase table, replace a search the app already runs, change an installed search, generate and review PGroonga migrations, integrate the search RPC, and diagnose matches or row visibility.
 ---
 
 # KizunaSearch
 
-Check the installed version with `npx kizunasearch --version`. The references below describe 0.1.1-alpha.1. Use the CLI help to check which options the installed version supports.
+Check the installed version with `npx kizunasearch --version`. The references below describe 0.1.1-alpha.2. Use the CLI help to check which options the installed version supports.
 
 - For a new installation or a reviewed change, read [setup](references/setup.md).
 - For search parameters, field weights, highlights or cursors, read [search](references/search.md).
@@ -18,15 +18,19 @@ Use the [agent guide](https://search.kizunasync.com/agents/start.md) for the pub
 
 ## Work through MCP
 
-If the host exposes KizunaSearch tools, use `docs_search` and `docs_read` to open the relevant guides. Call `inspect`, then `info` for the chosen table. Use `plan` for a new table or `plan_edit` for an installation. Use `summary: true` to compare proposals, then request the complete plan without that flag. Check `checkedCatalog` before relying on the draft. Tell the owner if the host has no catalog. Only a separate, owner-approved host may apply a change.
+If the host exposes KizunaSearch tools, use `docs_search` and `docs_read` to open the relevant guides. Call `inspect`, then `info` for the chosen table. Use `plan` for a new table or `plan_edit` for an installation. Use `summary: true` to compare proposals, then request the complete plan without that flag. Check that `checkedCatalog` is true before relying on the draft’s column names. Tell the owner if the host has no catalog. Only a separate, owner-approved host may apply a change.
 
 ## Replace a search the app already runs
 
-If the app already searches with another engine or with its own queries, build the field list from its source code before you choose a table. Search every package and file type for calls to the search client and for the constants passed as query fields, including fields that a permission, role or feature flag adds. For each call, record the file, the collection or index, the text fields, the filters and the displayed fields. A README, usage document or comment shows where to look. The source code wins when they disagree, and an expected number of calls never ends the search.
+If the app already searches with another engine or with its own queries, build the field list from its source code before you choose a table. The request usually names one screen, while the code can query more collections and give each role a different scope. Search every package and file type for calls to the search client and for the constants passed as query fields, including calls and fields that a permission, role or feature flag adds. For each call, record the file, the collection or index, the text fields, the filters and the displayed fields. Also record its query options: sort order, facets, grouping, page size, pagination, highlighted fields, typo or prefix settings, location filters and whether an empty query lists rows. Then read the code that fills the old index, such as a sync job, a trigger or a webhook, and note the table and column behind each field. A README, usage document or comment shows where to look. The source code wins when they disagree, so name each disagreement in the report. An expected number of calls never ends the search.
 
-Give each recorded field a column in the plan for the table that serves that caller, or a written exclusion that names the file, the field and the reason. Exact filters only work on searchable columns, so add each filter column the app sends to `--search`, with `--filters` for exact matches. Plan each collection separately, because another table with similar fields doesn’t replace it. If the current search sends internal notes or personal data, write the exclusion and let the owner decide.
+Give each recorded field a column in the plan for the table that serves that caller, or a written exclusion that names the file, the field and the reason. A field joined from another table or computed while indexing isn’t a column of that table, and the search function can’t join, so treat it as missing. Exact filters only work on searchable columns, so add each filter column the app sends to `--search`, with `--filters` for exact matches. Plan each collection separately, because another table with similar fields doesn’t replace it. If the current search sends internal notes or personal data, write the exclusion and let the owner decide.
 
-List each role’s collections and per-user filter from the code that issues search keys or checks access. Every signed-in user calls the function as `authenticated`, so row policies decide which rows each role finds. Stop and report, without preparing SQL, when a field is missing from the table, a plan would need more than 16 columns across search and return, or a role would find more or fewer rows than it does today. Never trim the list to fit. `checkedCatalog: true` confirms that the names exist in the schema and says nothing about the app’s queries. Show SQL for approval only when every field in the list is selected or excluded in writing.
+Map each query option to a KizunaSearch setting or write an exclusion. The search function returns up to 20 rows ordered by relevance. The function ending in `_page` adds a `limit` of up to 100, a `cursor`, `sort_by`, `group_by`, up to eight `facets` and browsing with an empty query. It pages with a cursor and has no offset or page number. Sorting, grouping and facets accept only fields in `--return`, so count those fields toward the column limit.
+
+List each role’s collections and per-user filter from the code that issues search keys or checks access. Every signed-in user calls the function as `authenticated`, so row policies decide which rows each role finds. A filter the app sends only narrows the results, so it can’t replace a row policy. Stop and report, without preparing SQL, when a field is missing from the table, a plan would need more than 16 columns across search and return, a query option has no equivalent, or a role would find more or fewer rows than it does today. Never trim the list to fit, and never leave out a collection because the request didn’t name it. `checkedCatalog: true` confirms that the names exist in the schema and says nothing about the app’s queries. Show SQL for approval only when every field and query option in the list is selected or excluded in writing.
+
+Ask the owner before you leave any collection on the old engine. If this change moves only some collections, report each collection and call site that stays on the old engine, with its fields and the problems that block it. After the owner applies the change, switch every call site in the list to the new function, or name each one you leave on the old engine. Keep the old engine, its keys and its sync job running while any call site still uses it and until each switched call site passes its checks for every role.
 
 ## Plan the search
 
@@ -40,12 +44,14 @@ npx kizunasearch plan --table products --key id --search 'name,tags:text[],price
 
 An untyped field defaults to text. Match the [PostgreSQL type](https://search.kizunasync.com/reference/types.md) exactly. The key appears as `id`. With `--return`, only the listed columns appear in `fields`. Include each field you need to display or highlight. The default function grant is for signed-in users. Include anonymous access only when the app requires it and the owner approves.
 
+For a table that already has KizunaSearch, start from the `installed` selection that `info` returns and use `edit` or `plan_edit`. The search and return lists you pass replace the installed ones, so include every field you keep along with the change. Omitted roles, filters, weights and fixed conditions stay as installed. Before you report the plan, check that `diff.unindexed` names only the fields the owner asked to stop searching and `diff.removed` only the fields they asked to stop returning. In the report, name each screen that calls the function and the returned fields it reads. Before you remove a returned field, check that no screen still reads it.
+
 Inspect `config`, `rpc` and `sql`. Check index names, lock impact, roles and schema changes against the target. Generating SQL does not apply it. Use the project’s established migration process only with permission to change that environment. Check the actual state before retrying a failed installation.
 
 The [approved change workflow](https://search.kizunasync.com/agents/approved-change.md) lets a host owner authorize one reviewed plan for one target. The MCP and HTTP defaults are read-only. If the owner enabled an approved plan, call `get_index_status` before `apply_index`. Give each tool only the approved `sha256`. A changed schema or uncertain result requires inspection. Never assume that a digest alone grants permission.
 
 ## Verify the integration
 
-Call the [function](https://search.kizunasync.com/reference/rpc.md) with an ordinary application session. Compare an allowed match and a restricted match across two accounts. Keep errors separate from empty results. Scalar text positions are character offset and length. A corrected spelling can match without a literal span.
+Call the [function](https://search.kizunasync.com/reference/rpc.md) with an ordinary application session. Compare an allowed match and a restricted match across two accounts. If the change replaced another search, repeat the check from each switched call site with one account per role. Keep errors separate from empty results. Scalar text positions are character offset and length. A corrected spelling can match without a literal span.
 
 Report what was planned, applied and verified. Name untested cases and remaining blockers. For unexpected results, see [troubleshooting](https://search.kizunasync.com/reference/troubleshooting.md).
