@@ -52,6 +52,7 @@
     "advanced.mjs",
     "page.mjs",
     "fragments.mjs",
+    "tiers.mjs",
     "lifecycle.mjs",
     "management.mjs",
     "commands.mjs",

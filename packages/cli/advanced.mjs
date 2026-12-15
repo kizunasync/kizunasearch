@@ -1,3 +1,5 @@
+import { highlightWords, matchingOptions, missingWords, optionChecks, optionColumns, tierOrder, tieredCTEs } from './tiers.mjs'
+
 const qualified = (name, source = 'p') => source + '."' + name + '"'
 
 export function features(config) {
@@ -27,18 +29,6 @@ export function features(config) {
   }
 }
 
-function literalWords(words) {
-  const conditions = words.map(name => `(($2 is null or $2 = '${name}') and not exists (
-        select from unnest(i.tokens) with ordinality t(term, n)
-        where not exists (
-          select from regexp_split_to_table(lower(p."${name}"), '[^[:alnum:]]+') w(word)
-          where case when t.n = cardinality(i.tokens) then starts_with(w.word, t.term)
-            else w.word = t.term end
-        )))`)
-  return conditions.length ? `($3 = 'match' and array_position(i.tokens, '') is null
-        and (${conditions.join(' or ')}))` : 'false'
-}
-
 function decimalInput(columns, value) {
   if (!columns.length) return value
   const raw = `(${value} #>> '{}')`
@@ -66,20 +56,13 @@ function rangePredicate(names, decimals) {
 
 export function rankedQuery(config, parts, page = false) {
   const { geo, vector, search, key, proximity } = config
-  const { predicate, conditions, fixed, project, positions, relation, words } = parts
-  const strict = search.map((name, i) => words.includes(name) ? literalWords([name]) : conditions[i])
-  const strictMatch = `(${strict.join(' or ')})`
-  const points = config.weights && search.map((name, i) => {
-    const condition = `case when $4->'typo_tolerance' = 'false'::jsonb then ${strict[i]} else ${conditions[i]} end`
-    return `(case when (${condition}) then ${config.weights[name] ?? 1} else 0 end)`
-  }).join(' + ')
-  const rankBy = points ? `case when i.mode = 'browse' then 0 else ${points} end desc, ` : ''
+  const { specs, match, fixed, project, positions, relation, words } = parts
   const lexicalLimit = page || geo
     ? `limit case when $4->>'mode' = 'hybrid' then 100 else null end`
     : 'limit 100'
   const numbers = search.filter(name => ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'].includes(config.types[name]))
   const decimals = numbers.filter(name => config.types[name] === 'numeric')
-  const allowed = ['mode', 'filters', 'ranges', 'typo_tolerance', ...(geo ? ['lat','lng','radius_m','sort','viewport'] : []),
+  const allowed = ['mode', 'filters', 'ranges', ...matchingOptions, ...(geo ? ['lat','lng','radius_m','sort','viewport'] : []),
     ...(vector ? ['embedding'] : []), ...(proximity ? ['max_gap'] : [])]
   const list = names => names.map(n => "'" + n + "'").join(',')
   const point = 'st_setsrid(st_makepoint(i.lng, i.lat), 4326)::geography'
@@ -111,18 +94,19 @@ export function rankedQuery(config, parts, page = false) {
       and vector_norm(${qualified(vector)}) > 0 and ${scope.join(' and ')}
     order by ${qualified(vector)} <=> i.v, ${qualified(key)} limit 100` :
     `select pk, pos from lexical where false`
+  /** The final join checks the fixed conditions again, because a table that inherits from this one later can repeat its primary key. */
   return `  with raw as (
-    select btrim($1) as raw, pgroonga_query_escape(btrim($1)) as term,
+    select btrim($1) as raw, pgroonga_query_escape(btrim($1)) as term, ${highlightWords('btrim($1)')} as keywords,
       regexp_split_to_array(lower(btrim($1)), '[^[:alnum:]]+') as tokens,
       coalesce($4->>'mode','lexical') as mode,
       ($4->>'lat')::float8 as lat, ($4->>'lng')::float8 as lng, ($4->>'radius_m')::float8 as radius_m,
       ($4#>>'{viewport,west}')::float8 as west, ($4#>>'{viewport,east}')::float8 as east,
-      ($4#>>'{viewport,north}')::float8 as north, ($4#>>'{viewport,south}')::float8 as south
+      ($4#>>'{viewport,north}')::float8 as north, ($4#>>'{viewport,south}')::float8 as south,
+      ${optionColumns()}
       ${vector ? ", ($4->>'embedding')::vector as v" : ''}
-    where jsonb_typeof($4) = 'object' and ($4 - array[${list(allowed)}]) = '{}'::jsonb
+    where ${optionChecks()} and ($4 - array[${list(allowed)}]) = '{}'::jsonb
       and jsonb_typeof(coalesce($4->'ranges', '{}')) = 'object'
       and jsonb_typeof(coalesce($4->'filters', '{}')) = 'object'
-      and jsonb_typeof(coalesce($4->'typo_tolerance', 'true')) = 'boolean'
       and char_length(btrim($1)) <= 80
       and not exists (select from jsonb_object_keys(coalesce($4->'filters','{}')) k where k not in (${list(search)}))
   ), input as not materialized (
@@ -130,24 +114,23 @@ export function rankedQuery(config, parts, page = false) {
       ${page ? "or (mode = 'browse' and raw = '' and $2 is null and $3 = 'match' and not ($4 ? 'embedding'))" : ''}
       ${vector ? "or (mode in ('semantic','hybrid') and vector_norm(v) > 0 and (mode = 'semantic' or raw <> '') and $2 is null and $3 = 'match')" : ''})
       and (not ($4 ? 'sort') or $4->>'sort' = 'relevance' or ($4->>'sort' = 'distance' and radius_m is not null))
-  ), lexical as (
-    select ${qualified(key)} as pk, row_number() over (order by ${rankBy}pgroonga_score(p.tableoid, p.ctid) desc, ${qualified(key)}) as pos
-    from ${relation} p cross join input i
-    where i.mode <> 'semantic' and case
-      when i.mode = 'browse' then true
-      when $4->'typo_tolerance' = 'false'::jsonb then ${strictMatch}
-      else (${predicate}) end
-      and ${scope.join(' and ')}
+  ), active as (
+    select * from input where mode in ('lexical', 'hybrid')
+  ), ${tieredCTEs({ specs, relation, key: key, scope, weights: config.weights, fragments: config.fragments, table: config.table, target: page ? 'page_size' : '20', match })}, lexical as (
+    select pk, row_number() over (order by ${tierOrder()}, pk) as pos, seen from tiered
+    union all
+    select ${qualified(key)}, row_number() over (order by ${qualified(key)}), null from ${relation} p cross join input i
+    where i.mode = 'browse' and ${scope.join(' and ')}
     order by pos ${lexicalLimit}
   ), semantic as (
     ${semantic}
   ), ranks as (
-    select pk, sum(1.0::float8 / (60 + pos)) as relevance
-    from (select * from lexical union all select * from semantic) hits group by pk
+    select pk, sum(1.0::float8 / (60 + pos)) as relevance, max(seen) as seen
+    from (select pk, pos, seen from lexical union all select pk, pos, null from semantic) hits group by pk
   )
   select ${qualified(key)}::text, jsonb_build_object(${project}), r.relevance,
-    jsonb_build_object(${positions}), ${distance} as distance_m
-  from ranks r join ${relation} p on ${qualified(key)} = r.pk cross join input i
+    jsonb_build_object(${positions}), ${distance} as distance_m, ${missingWords('coalesce(r.seen, 0)')}
+  from ranks r join ${relation} p on ${qualified(key)} = r.pk cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
   order by case when $4->>'sort' = 'distance' then ${distance} end, r.relevance desc, ${qualified(key)}
   ${page ? '' : 'limit 20'}`
 }

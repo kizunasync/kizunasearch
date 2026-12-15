@@ -127,6 +127,40 @@ test('only an owner-approved host lists a write tool and accepts that one digest
   assert.equal(writes.length, 1)
 })
 
+test('a rebuilt search from an earlier release reads as unchanged after a rollback', async t => {
+  const { path, root, save, table, writes } = fixture(t)
+  await save()
+  const { config } = JSON.parse(readFileSync(path, 'utf8'))
+  const legacy = 'KizunaSearch:v2 ' + JSON.stringify(config)
+  table.installed = legacy
+  const flags = await save('edit', join(root, 'edit.json'))
+  const approved = { ...host, review: await reviewedChange(flags, 'mcp') }
+  const invoke = async name => JSON.parse((await call(approved, name, { sha256: flags.sha256 })).result.content[0].text)
+  assert.equal((await invoke('apply_index')).alreadyApplied, false)
+  assert.equal(table.installed, marker(config))
+  table.installed = legacy
+  assert.equal((await invoke('get_index_status')).observed, 'unchanged')
+  assert.equal((await call(approved, 'apply_index', { sha256: flags.sha256 })).result.isError, true)
+  assert.equal(writes.length, 1)
+})
+
+test('a receipt from an earlier release still verifies the search it installed', async t => {
+  const { path, root, save, table } = fixture(t)
+  const flags = await save()
+  const approved = { ...host, review: await reviewedChange(flags, 'mcp') }
+  const invoke = async name => JSON.parse((await call(approved, name, { sha256: flags.sha256 })).result.content[0].text)
+  assert.equal((await invoke('apply_index')).alreadyApplied, false)
+  const receipt = join(root, 'operations', flags.sha256 + '.jsonl')
+  const [first, ...rest] = readFileSync(receipt, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  assert.equal(first.format, 2)
+  const { config } = JSON.parse(readFileSync(path, 'utf8'))
+  table.installed = 'KizunaSearch:v2 ' + JSON.stringify(config)
+  assert.equal((await invoke('get_index_status')).observed, 'changed')
+  delete first.format
+  writeFileSync(receipt, [first, ...rest].map(row => JSON.stringify(row)).join('\n') + '\n')
+  assert.equal((await invoke('get_index_status')).observed, 'verified')
+})
+
 test('the HTTP host exposes no review routes by default and rejects extra inputs', async t => {
   const request = fetch
   const { save, writes } = fixture(t)

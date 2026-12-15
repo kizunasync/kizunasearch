@@ -69,7 +69,7 @@ Migration options
   --json, --agent=yes  Emit the compact JSON format without prompting
 
 Search reads SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and optional SUPABASE_USER_JWT.
-Use --options JSON for location or ranking and --page JSON for facets and pagination. Use docs read reference/cli for examples.
+Use --options JSON for matching, typos, prefixes, location or ranking and --page JSON for facets and pagination. Use docs read reference/cli for examples.
 Plan is an alias for setup. Only an explicit apply changes a database.`
 const strings = 'catalog config table key search weights where return roles out save-config sha256 project confirm page geo vector agent query options field comparison model text platform client revision eligible limit workdir remote output-format operation plan save-plan'.split(' ')
 const switches = 'json management filters no-filters fragments no-fragments proximity no-proximity apply allow-apply yes version embed interpret no-color dry-run'.split(' ')
@@ -213,7 +213,7 @@ async function main() {
   }
   if (command === 'inspect') {
     const tables = await catalog(flags)
-    return emit({ tables }, tables.map(t => safeText('public.' + t.name + '  ' + t.columns.map(c=>c.name+' ('+c.type+')').join(', '))).join('\n'))
+    return emit({ tables }, tables.map(t => safeText('public.' + t.name + (t.outdated ? ' (search needs a rebuild)' : '') + '  ' + t.columns.map(c=>c.name+' ('+c.type+')').join(', '))).join('\n'))
   }
   if (['search','embed','interpret','backfill'].includes(command)) {
     const {run} = await import('./intelligence.mjs')

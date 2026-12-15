@@ -7,7 +7,10 @@ function isHit(hit) {
     typeof hit?.id === 'string' &&
     object(hit.fields) &&
     object(hit.positions) &&
-    Object.values(hit.positions).every(Array.isArray)
+    Object.values(hit.positions).every(Array.isArray) &&
+    (hit.missing === undefined ||
+      (Array.isArray(hit.missing) &&
+        hit.missing.every(word => typeof word === 'string')))
   )
 }
 

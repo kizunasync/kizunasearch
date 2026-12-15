@@ -49,7 +49,7 @@ export async function verifyBefore(catalog, ref, before, result) {
 
 export async function verifyAfter(catalog, ref, result) {
   const after = (await catalog(ref)).find(t => t.name === result.config.table)
-  if (!after || (result.operation === 'delete' ? after.installed : JSON.stringify(after.installed) !== JSON.stringify(result.config))) {
+  if (!after || (result.operation === 'delete' ? after.installed : after.outdated || JSON.stringify(after.installed) !== JSON.stringify(result.config))) {
     throw Error('Supabase accepted the migration but verification failed. Inspect the project before retrying.')
   }
 }

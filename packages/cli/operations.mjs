@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path'
 import { connection, targetIdentity } from './connections.mjs'
 
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+/** A search an earlier release installed differs from the same settings rebuilt by this release. */
+const searchState = table => table?.outdated ? [true, table.installed] : table?.installed ?? null
 const directory = () => join(resolve(process.env.KIZUNASEARCH_STATE_DIR || join(homedir(), '.kizunasearch')), 'operations')
 function pathFor(id) {
   if (!/^[a-f0-9]{64}$/.test(id ?? '')) throw Error('Use the 64-character operation digest.')
@@ -46,7 +48,8 @@ async function history(id) {
 
 function compare(receipt, table) {
   if (!table || receipt.shape !== fingerprint([table.name, table.rls, table.key, table.columns])) return 'changed'
-  const current = fingerprint(table.installed ?? null)
+  /** Receipts written before 0.1.1-alpha.2 fingerprinted the installed settings alone. */
+  const current = fingerprint(receipt.format === 2 ? searchState(table) : table.installed ?? null)
   if (current === receipt.after) return 'verified'
   if (current === receipt.before) return 'unchanged'
   return 'changed'
@@ -86,10 +89,10 @@ export async function applyWithReceipt(client, ref, before, plan, confirm, { onc
     throw err
   }
   const detail = {
-    operationId: id, state: 'started', target: ref, targetHash: fingerprint(targetIdentity(ref)),
+    operationId: id, format: 2, state: 'started', target: ref, targetHash: fingerprint(targetIdentity(ref)),
     operation: plan.operation, table: before.name,
     shape: fingerprint([before.name, before.rls, before.key, before.columns]),
-    before: fingerprint(before.installed ?? null), after: fingerprint(next),
+    before: fingerprint(searchState(before)), after: fingerprint(next),
   }
   await record(id, detail, !rows.length)
   try {

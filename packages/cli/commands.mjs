@@ -53,7 +53,7 @@ export function prepare(operation, flags, table, config) {
   if (operation === 'info') {
     if (!table && !config) throw Error('Use --catalog, --management or --config to inspect search.')
     return { table: table?.name ?? config.table, rls: table?.rls ?? null, installed: table ? previous ?? null : undefined,
-      config: config ? plan(config).config : previous, columns: table?.columns }
+      ...(table?.outdated ? { outdated: true } : {}), config: config ? plan(config).config : previous, columns: table?.columns }
   }
   if (operation === 'delete') {
     if (table && !previous) throw Error('No managed installation found. Import a fresh SQL Editor catalog.')

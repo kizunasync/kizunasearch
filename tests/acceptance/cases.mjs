@@ -43,7 +43,7 @@ export async function examples(target) {
     assert(Array.isArray(hits), name)
     const hidden = { products: '9', places: '100', typed: '2' }[item.table]
     assert(!ids(hits).includes(hidden), name + ' returned a private row')
-    assert(hits.every(hit => Number.isFinite(hit.score) && hit.fields && hit.positions), name)
+    assert(hits.every(hit => Number.isFinite(hit.score) && hit.fields && hit.positions && Array.isArray(hit.missing)), name)
     try { check(hits, value) } catch (error) {
       error.message = name + ': ' + error.message
       throw error
@@ -76,6 +76,16 @@ export async function examples(target) {
     })
   }
   await add('strict', { q: 'wispeker', options: { typo_tolerance: false } }, none)
+  await add('words across a list', { q: 'wireless headphones', field: 'name' }, hits => {
+    assert.deepEqual([hits[0].id, hits[0].missing], ['1', []])
+    assert(hits.length > 1 && hits.slice(1).every(hit => hit.missing.length === 1))
+  })
+  await add('every word', { q: 'wireless headphones', field: 'name', options: { matching: 'all' } }, one)
+  await add('best group', { q: 'wireless spe', field: 'name', options: { matching: 'best' } }, equalIds(['4']))
+  await add('whole words', { q: 'headph', field: 'name', options: { prefix: false } }, none)
+  await add('whole words with a typo', { q: 'hedphones', field: 'name', options: { prefix: false } },
+    hits => assert.deepEqual(ids(hits).sort(), ['1', '2', '3', '8']))
+  await add('unknown matching', { q: 'headphones', options: { matching: 'any' } }, none)
   await add('wrong field', { q: 'headphones', field: 'missing' }, none)
   await add('bad comparator', { q: 'headphones', field: 'name', comparison: 'gt' }, none)
   await add('unknown option', { q: 'headphones', options: { unknown: true } }, none)

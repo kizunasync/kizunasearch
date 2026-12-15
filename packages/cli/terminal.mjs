@@ -90,7 +90,7 @@ async function configure(table) {
     const fields = []
     for (const name of search) {
       const weight = await ask(ui.text({
-        message:'Weight for ' + name + ' (1–100)', initialValue:String(current?.weights?.[name] ?? 1),
+        message:'Weight for ' + name + ' (1–100)', initialValue:String(Object.hasOwn(current?.weights ?? {}, name) ? current.weights[name] : 1),
         validate:value => /^[1-9][0-9]?$|^100$/.test(value) ? undefined : 'Enter a whole number from 1 to 100.',
       }))
       fields.push(name + ':' + weight)
@@ -174,7 +174,7 @@ export async function terminal(flags, version) {
     const session = await connect(flags)
     while (true) {
       const name = await ask(ui.autocomplete({message:'Choose a public table', options:session.tables.map(t => ({
-        ...option(t.name),hint:t.installed ? 'Search installed' : t.rls === false ? 'RLS off' : t.columns.length + ' columns'
+        ...option(t.name),hint:t.installed ? (t.outdated ? 'Search needs a rebuild' : 'Search installed') : t.rls === false ? 'RLS off' : t.columns.length + ' columns'
       }))}))
       const table = session.tables.find(t => t.name === name)
       const op = await pick('public.' + safeText(name), {

@@ -70,7 +70,7 @@ preparePlaces(root, assets)
 
 const cli = root + 'packages/cli/'
 const version = JSON.parse(readFileSync(cli + 'package.json', 'utf8')).version
-for (const file of ['planner','snippets','client-setup','refresh','advanced','page','fragments','lifecycle','core','wasm']) {
+for (const file of ['planner','snippets','client-setup','refresh','advanced','page','fragments','tiers','lifecycle','core','wasm']) {
   copyFileSync(cli + file + '.mjs', root + 'docs/generated/' + file + '.mjs')
 }
 writeFileSync(root + 'docs/generated/release.mjs', 'export const version = ' + JSON.stringify(version) + '\n')

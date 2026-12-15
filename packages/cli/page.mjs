@@ -40,6 +40,7 @@ declare
   facets text[];
   fingerprint text;
   response jsonb;
+  saved text := current_setting('pgroonga.match_escalation_threshold', true);
 begin
   if $5 is null or jsonb_typeof($5) <> 'object' then
     raise exception 'Invalid page settings';
@@ -61,7 +62,8 @@ begin
   descending := coalesce(($5->>'descending')::boolean,false);
   fingerprint := encode(sha256(convert_to(jsonb_build_array(current_user,current_setting('request.jwt.claims',true),
     '${marker(config)}', $1, $2, $3, ${cursorOptions}, $5 - 'cursor')::text, 'UTF8')), 'hex');
-  with matches(id,fields,score,positions,distance_m) as materialized (
+  perform set_config('pgroonga.match_escalation_threshold', '-1', true);
+  with matches(id,fields,score,positions,distance_m,missing) as materialized (
 ${query}
   ), ordered as (
     select m.*,row_number() over(order by
@@ -99,6 +101,7 @@ ${query}
     'next_cursor',case when (select count(*) from candidates)>start_row+page_size
       then (select ${anchor} from candidates c where c.rn = start_row+page_size) end)
       into response from bounds where start_row is not null;
+  perform set_config('pgroonga.match_escalation_threshold', coalesce(saved, '0'), true);
   if response is null then raise exception 'Start a new page sequence for this request'; end if;
   return response;
 end

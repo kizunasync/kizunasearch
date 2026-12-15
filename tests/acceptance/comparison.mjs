@@ -67,6 +67,12 @@ for (const item of observations) {
   console.log(item.q, basic.length, standard.length, hits.length)
 }
 
+for (const q of ['wire hdpones', 'wireless -headphones', '"wireless headphones"', 'wireless headphones']) {
+  const [first, ...others] = await products.search(q, { field: 'name' })
+  assert.deepEqual([first.id, first.missing], ['1', []], 'Wireless Headphones first for ' + q)
+  assert.ok(others.length && others.every(hit => hit.missing.length === 1), 'one missing word for the others in ' + q)
+}
+
 const prefix = await supabase.from('products').select('id')
   .textSearch('name', 'headph:*', { config: 'english' })
 assert.equal(prefix.error, null)

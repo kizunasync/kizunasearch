@@ -2,15 +2,17 @@ import { snippets } from './snippets.mjs'
 import { fragmentSQL } from './fragments.mjs'
 import { pageSQL } from './page.mjs'
 import { features, rankedQuery } from './advanced.mjs'
-import { marker, prefix, tagged, removal, searchIndex, signature } from './lifecycle.mjs'
+import { legacyPrefix, marker, prefix, tagged, removal, searchIndex, signature } from './lifecycle.mjs'
 import { compile } from './core.mjs'
+import { highlightWords, matchingOptions, missingWords, optionChecks, optionColumns, strictBody, tierOrder, tierScore, tieredCTEs, typoSQL, wordColumn } from './tiers.mjs'
 
 export const catalogSQL = `select coalesce(json_agg(t order by t.name), '[]') as tables
 from (
   select c.relname as name, c.relrowsecurity as rls,
     (select obj_description(p.oid, 'pg_proc') from pg_proc p
       where p.pronamespace = n.oid and p.proname = 'kizunasearch_' || c.relname
-        and p.pronargs in (3,4) and not p.prosecdef and obj_description(p.oid,'pg_proc') like 'KizunaSearch:v2 %' limit 1) as installed,
+        and p.pronargs in (3,4) and not p.prosecdef and obj_description(p.oid,'pg_proc') ~ '^KizunaSearch:v[23] '
+      order by p.pronargs desc limit 1) as installed,
     (select a.attname from pg_index i
      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
      where i.indrelid = c.oid and i.indisprimary and i.indnkeyatts = 1) as key,
@@ -119,11 +121,12 @@ export function fromCatalog(value) {
       name: t.name, key: t.key || '', rls: typeof t.rls === 'boolean' ? t.rls : null,
       columns: t.columns.map(c => ({ name: c.name, type: c.type }))
     }
-    const tagged = typeof t.installed === 'string' && t.installed.startsWith(prefix)
+    const tagged = typeof t.installed === 'string' && [prefix, legacyPrefix].find(start => t.installed.startsWith(start))
     if (tagged || (t.installed && typeof t.installed === 'object')) {
-      const previous = tagged ? JSON.parse(t.installed.slice(prefix.length)) : t.installed
+      const previous = tagged ? JSON.parse(t.installed.slice(tagged.length)) : t.installed
       if (previous.table !== t.name) throw Error('The installed search belongs to another table.')
       table.installed = canonical(previous).config
+      if (tagged ? tagged === legacyPrefix : t.outdated === true) table.outdated = true
     }
     return table
   })
@@ -235,7 +238,7 @@ export function plan(input, operation = 'setup', previous = null) {
   if (old && old.table !== table) throw Error('Choose the same table for both configurations.')
   const {fields, highlights, added, removed, changed} = compile(config, old)
   const extra = features(config)
-  const args = signature(extra.enabled)
+  const args = signature()
   const diff = {
     added, removed, changed: changed || JSON.stringify(config) !== JSON.stringify(old),
     indexed: search.filter(field => !old?.search.includes(field)),
@@ -248,7 +251,8 @@ export function plan(input, operation = 'setup', previous = null) {
   const indexes = specs.map(s => {
     const expression = indexedValue('"' + s.name + '"', s.type)
     const operator = s.opclass ? ' extensions.' + s.opclass : ''
-    return `create index "${s.index}" on ${relation} using ${s.method} (${expression}${operator});\n${tagged(config, s.index)}`
+    const loose = wordColumn(s.type) ? ` with (tokenizer = 'TokenNgram("loose_symbol", true)')` : ''
+    return `create index "${s.index}" on ${relation} using ${s.method} (${expression}${operator})${loose};\n${tagged(config, s.index)}`
   })
   for (const index of extra.indexes) indexes.push(
     `create index "${index.name}" on ${relation} using ${index.method} (${index.expression});\n${tagged(config, index.name)}`)
@@ -259,12 +263,6 @@ export function plan(input, operation = 'setup', previous = null) {
   }
   const fragment = name => `public."ks_fragments_${table}"(${col(name)}::text,i.raw)`
   if (config.fragments && !specs.some(s => scalarText(s.type))) throw Error('Fragment matching requires a text or varchar column.')
-  const conditions = specs.map(spec => {
-    const condition = sqlMatch(spec)
-    if (!config.fragments || !scalarText(spec.type)) return condition
-    return `(${condition} or (($2 is null or $2 = '${spec.name}') and $3='match' and ${fragment(spec.name)} is not null))`
-  })
-  const predicate = conditions.join('\n       or ')
   const decimals = fields.filter(name => config.types[name] === 'numeric')
   const projection = stringify => fields.map(n =>
     `'${n}', ${col(n)}${stringify && decimals.includes(n) ? '::text' : ''}`
@@ -272,14 +270,45 @@ export function plan(input, operation = 'setup', previous = null) {
   const project = projection(true)
   const positions = specs.filter(s => highlights.includes(s.name)).map(({ name }) =>
     `'${name}', case when $2 is null or $2 = '${name}' then
-        ${config.fragments ? 'coalesce(' + fragment(name) + ', ' : ''}pgroonga_match_positions_character(coalesce(${col(name)}::text, ''), string_to_array(i.raw, ' '))${config.fragments ? ')' : ''}
+        ${config.fragments ? 'coalesce(case when (select bare from gate) and i.prefix then ' + fragment(name) + ' end, ' : ''}pgroonga_match_positions_character(coalesce(${col(name)}::text, ''), i.keywords)${config.fragments ? ')' : ''}
         else array[]::integer[] end`
   ).join(',\n      ')
-  const parts = { predicate, conditions, fixed, project, positions, relation, words: extra.words, decimals, pageProject: projection(false) }
-  const score = 'coalesce(pgroonga_score(p.tableoid, p.ctid), 0)'
-  const weightedScore = config.weights ? search.map((name, i) =>
-    `(case when ${conditions[i]} then ${config.weights[name] ?? 1} else 0 end)`
-  ).join(' + ') + ` + ${score}::float8 / (1 + ${score}::float8)` : 'pgroonga_score(p.tableoid, p.ctid)'
+  const parts = { specs, match: sqlMatch, fixed, project, positions, relation, words: extra.words, decimals, pageProject: projection(false) }
+  /** The final join checks the fixed conditions again, because a table that inherits from this one later can repeat its primary key. */
+  const plain = `  with input as (
+    select btrim($1) as raw, pgroonga_query_escape(btrim($1)) as term, ${highlightWords('btrim($1)')} as keywords,
+      ${optionColumns()}
+    where ${optionChecks()}
+      and ($4 - array[${matchingOptions.map(n => "'" + n + "'").join(',')}]) = '{}'::jsonb
+      and char_length(btrim($1)) between 1 and 80
+  ), active as (
+    select * from input
+  ), ${tieredCTEs({ specs, relation, key, scope: fixed, weights: config.weights, fragments: config.fragments, table, target: '20', match: sqlMatch })}, top as (
+    select * from tiered order by ${tierOrder()}, pk limit 20
+  )
+  select ${col(key)}::text, jsonb_build_object(${project}), ${tierScore()},
+    jsonb_build_object(
+      ${positions}
+    ), ${missingWords('r.seen')}
+  from top r join ${relation} p on ${col(key)} = r.pk cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
+  order by ${tierOrder('r.')}, ${col(key)}
+  limit 20`
+  /** PL/pgSQL resolves column names only when the function runs, so the migration checks returned columns up front. */
+  const returned = fields.filter(name => !search.includes(name))
+  const returnedCheck = returned.length ? `
+  if (select count(*) from pg_attribute where attrelid = '${relation}'::regclass
+      and attnum > 0 and not attisdropped and attname in (${returned.map(name => `'${name}'`).join(', ')})) <> ${returned.length}
+  then raise exception 'Check each returned column'; end if;` : ''
+  /** Another function with the search's name would make the API call ambiguous, whatever its arguments. */
+  const names = `do $names$
+declare
+  existing text;
+begin
+  select p.oid::regprocedure::text into existing from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.proname in ('${rpc}', '${rpc}_page') limit 1;
+  if existing is not null then raise exception 'Remove or rename % before installing this search', existing; end if;
+end
+$names$;`
   const sql = `${opening}
 create extension if not exists pgroonga with schema extensions;
 ${extra.setup}
@@ -298,35 +327,27 @@ begin
       and c.relrowsecurity and a.attname = '${key}'
       and a.atttypid in ('int2'::regtype,'int4'::regtype,'int8'::regtype,'uuid'::regtype,'text'::regtype,'varchar'::regtype)
   ) then raise exception 'Check the table, RLS and single primary key'; end if;
+  if exists (select from pg_inherits where inhparent = '${relation}'::regclass)
+  then raise exception 'Choose a table that no other table inherits from'; end if;
   if (select count(*) from pg_attribute where attrelid = '${relation}'::regclass
       and attnum > 0 and not attisdropped and (${checks.join('\n         or ')})) <> ${checks.length}
-  then raise exception 'Check each search column and its expected PostgreSQL type'; end if;
+  then raise exception 'Check each search column and its expected PostgreSQL type'; end if;${returnedCheck}
 ${extra.checks}
 end
 $guard$;
 ${cleanup}
+${names}
 
 ${indexes.join('\n')}
 ${fragmentSQL(config)}
+${typoSQL(config, specs)}
 
-create function public."${rpc}"(q text, search_field text default null, comparison text default 'match'${extra.enabled ? ", options jsonb default '{}'::jsonb" : ''})
-returns table (id text, fields jsonb, score double precision, positions jsonb${extra.enabled ? ', distance_m double precision' : ''})
-language sql stable security invoker
+create function public."${rpc}"(q text, search_field text default null, comparison text default 'match', options jsonb default '{}'::jsonb)
+returns table (id text, fields jsonb, score double precision, positions jsonb${extra.enabled ? ', distance_m double precision' : ''}, missing text[])
+language plpgsql stable security invoker
 set search_path = pg_catalog, extensions
 as $search$
-${extra.enabled ? rankedQuery(config, parts) : `  with input as not materialized (
-    select btrim($1) as raw, pgroonga_query_escape(btrim($1)) as term
-    where char_length(btrim($1)) between 1 and 80
-  )
-  select ${col(key)}::text, jsonb_build_object(${project}),
-    ${weightedScore} as score,
-    jsonb_build_object(
-      ${positions}
-    )
-  from ${relation} p cross join input i
-  where ${fixed.length ? '(' + predicate + ') and ' + fixed.join(' and ') : predicate}
-  order by score desc, ${col(key)}
-  limit 20`}
+${strictBody(extra.enabled ? rankedQuery(config, parts) : plain)}
 $search$;
 comment on function public."${rpc}"(${args}) is '${marker(config)}';
 revoke all on function public."${rpc}"(${args}) from public, anon, authenticated;

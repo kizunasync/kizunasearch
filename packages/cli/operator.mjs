@@ -29,7 +29,7 @@ function differences(previous, current) {
   const changes = []
   if (previous.key !== current.key) changes.push('The primary key changed.')
   if (previous.rls !== current.rls) changes.push('Row security changed.')
-  if (JSON.stringify(previous.installed) !== JSON.stringify(current.installed)) changes.push('Search settings changed.')
+  if (JSON.stringify([previous.installed, previous.outdated]) !== JSON.stringify([current.installed, current.outdated])) changes.push('Search settings changed.')
   const present = new Map(current.columns.map(c => [c.name, c.type]))
   for (const column of previous.columns) {
     if (!present.has(column.name)) changes.push('Removed ' + column.name)

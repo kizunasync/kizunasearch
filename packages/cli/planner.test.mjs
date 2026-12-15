@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fieldType, fromCatalog, fromOpenAPI, inspect, parseSearch, plan, projectURL } from './planner.mjs'
+import { marker } from './lifecycle.mjs'
 
 const sample = { table: 'products', key: 'id', search: ['name'], return: ['brand'] }
 const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('cli.mjs', import.meta.url)), ...args], { encoding: 'utf8', timeout: 10000 })
@@ -49,6 +50,47 @@ test('handles catalog aliases and SQL Editor exports without inventing RLS statu
   assert.deepEqual(plan({ table: 'items', key: 'id', ...parsed }).config.types, {id: 'uuid', tags: 'text[]'})
   assert.throws(() => fromCatalog([{}]))
   assert.throws(() => fromOpenAPI({}))
+})
+
+test('reads either marker, flags an earlier release and removes only owned objects', () => {
+  const { config } = plan(sample)
+  assert.ok(marker(config).startsWith('KizunaSearch:v3 '))
+  const legacy = 'KizunaSearch:v2 ' + JSON.stringify(config)
+  const row = { name: 'products', key: 'id', columns: [{ name: 'id', type: 'int4' }, { name: 'name', type: 'text' }, { name: 'brand', type: 'text' }] }
+  const [outdated] = fromCatalog([{ tables: [{ ...row, installed: legacy }] }])
+  assert.deepEqual([outdated.installed, outdated.outdated], [config, true])
+  assert.equal(fromCatalog([{ tables: [outdated] }])[0].outdated, true)
+  assert.equal(fromCatalog([{ tables: [{ ...row, installed: marker(config) }] }])[0].outdated, undefined)
+  const removal = plan(config, 'delete').sql
+  assert.ok(removal.includes(marker(config)) && removal.includes(legacy))
+  const numeric = plan({ ...sample, search: ['price'], types: { price: 'float4' } }).config
+  assert.doesNotMatch(plan(numeric, 'delete').sql, /ks_typos_/)
+})
+
+test('repeats fixed conditions on the returned rows and refuses inherited tables', () => {
+  const scoped = plan({ ...sample, where: { published: true } }).sql
+  assert.match(scoped, /from top r join public\."products" p on p\."id" = r\.pk cross join input i\n  where p\."published" is true\n/)
+  assert.match(scoped, /from ranks r join public\."products" p on p\."id" = r\.pk cross join input i\n  where p\."published" is true\n/)
+  assert.doesNotMatch(plan(sample).sql, /cross join input i\n  where /)
+  assert.match(scoped, /if exists \(select from pg_inherits where inhparent = 'public\."products"'::regclass\)\n  then raise exception 'Choose a table that no other table inherits from'; end if;/)
+})
+
+test('checks returned columns and other functions with the search name before creating it', () => {
+  const { sql } = plan(sample)
+  assert.match(sql, /attname in \('brand'\)\) <> 1\n  then raise exception 'Check each returned column'; end if;/)
+  assert.doesNotMatch(plan({ ...sample, return: ['name'] }).sql, /Check each returned column/)
+  assert.match(sql, /p\.proname in \('kizunasearch_products', 'kizunasearch_products_page'\) limit 1;\n  if existing is not null then raise exception 'Remove or rename % before installing this search', existing; end if;/)
+  const edit = plan({ ...sample, search: ['name', 'brand'] }, 'edit', sample).sql
+  assert.ok(edit.indexOf('do $names$') > edit.indexOf('$ownership$;'))
+  assert.ok(edit.indexOf('do $names$') < edit.indexOf('create index'))
+})
+
+test('drops typographic punctuation like ASCII punctuation', () => {
+  const { sql } = plan(sample)
+  const marks = '\u00bb\u00bf\u2010-\u2027\u2030-\u205e'
+  assert.ok(sql.includes(`x.word !~ '^[!-/:-@[-\`{-~\u00a1\u00a7\u00ab\u00b6\u00b7${marks}`))
+  assert.ok(sql.includes(`'[0-9]+|[^0-9!-/:-@[-\`{-~\u00a1\u00a7\u00ab\u00b6\u00b7${marks}`))
+  assert.ok(sql.includes("t.word ~ '^([[:alpha:]]+|[0-9]+)$'"))
 })
 
 test('restricts discovery to Supabase hosts and publishable keys', async t => {
@@ -153,4 +195,27 @@ test('uses PostgreSQL decimals without losing precision in search, lifecycle che
   const response = cli('plan', '--table', 'products', '--key', 'id', '--search', 'name,total:decimal(22,2)', '--json')
   assert.equal(response.status, 0, response.stderr)
   assert.equal(JSON.parse(response.stdout).config.types.total, 'numeric')
+})
+
+test('matches words across fields with per-call options, near spellings and loose symbols', () => {
+  const { sql } = plan({ ...sample, search: ['name', 'tags', 'price'], types: { tags: 'text[]', price: 'float4' } })
+  assert.match(sql, /create function public\."kizunasearch_products"\(q text, search_field text default null, comparison text default 'match', options jsonb default '\{\}'::jsonb\)/)
+  assert.match(sql, /returns table \(id text, fields jsonb, score double precision, positions jsonb, missing text\[\]\)/)
+  assert.equal(sql.match(/ with \(tokenizer = 'TokenNgram\("loose_symbol", true\)'\);/g).length, 2)
+  assert.match(sql, /create function public\."ks_typos_products"\(q text, search_field text\)/)
+  assert.match(sql, /set_config\('pgroonga\.match_escalation_threshold', '-1', true\)/)
+  assert.match(sql, /coalesce\(\$4->'matching', '"fill"'\) in \('"fill"', '"best"', '"all"'\)/)
+  assert.match(plan({ ...sample, filters: true }).sql, /positions jsonb, distance_m double precision, missing text\[\]\)/)
+  const removal = plan(plan(sample).config, 'delete').sql
+  for (const signature of ['"kizunasearch_products"(text,text,text)', '"kizunasearch_products"(text,text,text,jsonb)', '"ks_typos_products"(text,text)']) {
+    assert.ok(removal.includes('drop function if exists public.' + signature + ';'), signature)
+  }
+  assert.doesNotMatch(plan({ ...sample, search: ['price'], types: { price: 'float4' } }).sql, /ks_typos_|loose_symbol/)
+  assert.doesNotMatch(sql, / as wt\b/)
+  assert.match(sql, /fterms as \(/)
+  assert.match(sql, /char_length\(t\.word\) between 4 and 16/)
+  assert.match(sql, /distinct on \(lower\(x\.word\)\)/)
+  const inherited = plan({ table: 'items', key: 'id', search: ['constructor', 'title'], weights: { title: 5 } }).sql
+  assert.doesNotMatch(inherited, /native code/)
+  assert.match(plan({ ...sample, return: ['name', 'brand'], fragments: true }).sql, /coalesce\(case when \(select bare from gate\) and i\.prefix then public\."ks_fragments_products"/)
 })

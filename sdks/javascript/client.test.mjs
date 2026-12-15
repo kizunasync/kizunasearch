@@ -109,10 +109,31 @@ test('rejects invalid clients, malformed hits, out-of-order highlights and lossy
     null,
     { id: 5 },
     { id: '5', fields: {}, positions: { name: 1 } },
+    { id: '5', fields: {}, positions: {}, missing: 'sart' },
   ]) {
     const client = withSearch({
       rpc: () => ({ data: { hits: [invalid], next_cursor: null } }),
     })
     await assert.rejects(client.from('products').page('q'), /Unexpected page/)
   }
+})
+
+test('forwards matching options and keeps the words a hit missed', async () => {
+  const options = { matching: 'all', prefix: false, typo_tolerance: false }
+  const hit = {
+    id: '7',
+    fields: { name: 'Livia' },
+    positions: { name: [[0, 5]] },
+    score: 1,
+    missing: ['sart'],
+  }
+  const client = withSearch({
+    rpc(name, args) {
+      assert.equal(name, 'kizunasearch_contacts')
+      assert.deepEqual(args, { q: 'livia sart', options })
+      return { data: [hit] }
+    },
+  })
+  const hits = await client.from('contacts').search('livia sart', { options })
+  assert.deepEqual(hits[0].missing, ['sart'])
 })

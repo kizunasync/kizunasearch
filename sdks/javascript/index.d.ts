@@ -4,6 +4,7 @@ export type Hit<T> = {
   positions: Partial<Record<keyof T, [number, number][]>>
   score: number
   distance_m?: number | null
+  missing?: string[]
 }
 
 export type SearchOptions = {
@@ -17,6 +18,8 @@ export type SearchOptions = {
   filters?: Record<string, unknown>
   max_gap?: number
   typo_tolerance?: boolean
+  prefix?: boolean
+  matching?: 'fill' | 'best' | 'all'
   ranges?: Record<string, { gte?: number | string; lte?: number | string }>
 }
 

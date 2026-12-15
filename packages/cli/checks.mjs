@@ -1,6 +1,7 @@
 import { features } from './advanced.mjs'
 import { marker, searchIndex, signature } from './lifecycle.mjs'
 import { fieldType, plan } from './planner.mjs'
+import { wordColumn } from './tiers.mjs'
 
 const inputColumns = c => [...new Set([c.key, ...c.search, ...c.return, ...Object.keys(c.where ?? {}), c.vector, c.geo].filter(Boolean))]
 const check = (id, ok, hint) => ({ id, status: ok ? 'passed' : 'failed', ...(ok ? {} : { hint }) })
@@ -36,8 +37,9 @@ export function diagnosticSQL(input) {
       where e.extname = '${ext}' and n.nspname = 'extensions')`)
   }
   const functions = [
-    [rpc, signature(extra.enabled)], [rpc + '_page', 'text,text,text,jsonb,jsonb'],
+    [rpc, signature()], [rpc + '_page', 'text,text,text,jsonb,jsonb'],
     ...(config.fragments ? [['ks_fragments_' + config.table, 'text,text']] : []),
+    ...(config.search.some(name => wordColumn(config.types[name])) ? [['ks_typos_' + config.table, 'text,text']] : []),
   ]
   for (const [name, args] of functions) {
     const path = name.startsWith('ks_fragments_') ? 'pg_catalog' : 'pg_catalog, extensions'
@@ -51,14 +53,15 @@ export function diagnosticSQL(input) {
     }
   }
   const indexes = [
-    ...config.search.map((column, i) => searchIndex(config.table, i, config.types[column])),
+    ...config.search.map((column, i) => ({ ...searchIndex(config.table, i, config.types[column]), words: wordColumn(config.types[column]) })),
     ...extra.indexes,
   ]
-  for (const { name, method } of indexes) {
+  for (const { name, method, words } of indexes) {
     condition('index.' + name, `exists (select from pg_index i
       join pg_class c on c.oid = i.indexrelid join pg_am a on a.oid = c.relam
       where i.indrelid = ${relation} and c.relname = '${name}' and a.amname = '${method}'
-        and i.indisready and i.indisvalid and obj_description(c.oid, 'pg_class') = '${match}')`)
+        and i.indisready and i.indisvalid and obj_description(c.oid, 'pg_class') = '${match}'${words ? `
+        and c.reloptions @> array['tokenizer=TokenNgram("loose_symbol", true)']` : ''})`)
   }
   for (const role of config.roles) {
     condition('select.' + role, inputColumns(config).map(col =>
@@ -84,7 +87,10 @@ export async function diagnose(table, expected, client) {
     const live = await client.checks(sql)
     if (!Array.isArray(live) || !live.length) throw Error('Could not read the diagnostic results.')
     for (const item of live) {
-      checks.push(check(item.id, item.ok === true, 'Review this object with the project owner.'))
+      const stale = table.outdated && /^(function|execute|index)\./.test(item.id)
+      checks.push(check(item.id, item.ok === true && !stale, stale
+        ? 'An earlier release installed this search. Rebuild it with an edit that keeps the installed fields.'
+        : 'Review this object with the project owner.'))
     }
   } else {
     checks.push({ id: 'database_objects', status: 'skipped', hint: 'Run the diagnostic SQL after the schema checks pass.' })

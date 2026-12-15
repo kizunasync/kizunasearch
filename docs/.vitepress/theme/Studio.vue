@@ -88,7 +88,7 @@ const fixed = computed(() => Object.fromEntries(
 const conditionLabel = computed(() => Object.entries(fixed.value)
   .map(([name, value]) => name + ' is ' + value).join(' and '))
 const selectedWeights = computed(() => Object.fromEntries(
-  search.value.map(name => [name, weights.value[name] ?? 1])
+  search.value.map(name => [name, Object.hasOwn(weights.value, name) ? weights.value[name] : 1])
 ))
 const fields = ref([])
 const roles = ref(['authenticated'])

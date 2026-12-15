@@ -29,8 +29,8 @@ begin
     select oid, proname, proacl, proowner, prosecdef, proconfig
     from pg_proc
     where pronamespace = 'public'::regnamespace and proname in (
-      'kizunasearch_products', 'kizunasearch_products_page', 'ks_fragments_products',
-      'kizunasearch_places', 'kizunasearch_places_page'
+      'kizunasearch_products', 'kizunasearch_products_page', 'ks_fragments_products', 'ks_typos_products',
+      'kizunasearch_places', 'kizunasearch_places_page', 'ks_typos_places'
     )
   loop
     functions_seen := functions_seen + 1;
@@ -44,7 +44,7 @@ begin
       raise exception 'Unexpected execution policy on %', proc.proname;
     end if;
   end loop;
-  if functions_seen <> 5 then raise exception 'Missing or overloaded demo function'; end if;
+  if functions_seen <> 7 then raise exception 'Missing or overloaded demo function'; end if;
 
   if (select count(*) from public.products where not published) <> 1
      or (select count(*) from public.places where not published) <> 1 then
