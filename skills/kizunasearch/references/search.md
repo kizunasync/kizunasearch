@@ -9,21 +9,23 @@ KizunaSearch 0.1.1-alpha.2
 | `q` | text, required | Pass 1 to 80 characters after trimming surrounding spaces. Null, blank and overlong queries return an empty list. |
 | `search_field` | text, optional | Defaults to all indexed fields. Supply a column name to target it. |
 | `comparison` | text, optional | Defaults to `match`. For a specific numeric or timestamp field, use `lt`, `lte`, `gt` or `gte` for a range. |
+| `options` | jsonb, optional | Defaults to `{}`. Set `matching`, `typo_tolerance` and `prefix` to [choose how words match](https://search.kizunasync.com/search/matching#require-literal-words) for this call. Unknown keys and invalid values return no matches. |
 
 An unknown field, incompatible comparison or value that cannot be parsed for the requested field returns no matches. Check the [type table](https://search.kizunasync.com/reference/types) for array, UUID and JSON inputs.
 
-If you enabled [geosearch](https://search.kizunasync.com/search/geo), [vector search](https://search.kizunasync.com/search/hybrid), [exact filters](https://search.kizunasync.com/search/filters) or [word proximity](https://search.kizunasync.com/search/proximity), pass those settings in `options` as a JSON object. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](https://search.kizunasync.com/search/pages) accepts `options` and `page` even for a basic text search.
+If you enabled [geosearch](https://search.kizunasync.com/search/geo), [vector search](https://search.kizunasync.com/search/hybrid), [exact filters](https://search.kizunasync.com/search/filters) or [word proximity](https://search.kizunasync.com/search/proximity), pass those settings in `options` too. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](https://search.kizunasync.com/search/pages) takes the same `options` plus `page`.
 
 ## Result fields
 
-Each call returns up to 20 matches. Here’s one result for `headphones` when the app displays the name and brand.
+Each call returns up to 20 matches. With the default `matching: 'fill'`, the records that matched every word come first, followed by the closest partial matches. Here’s one result for `headphones` when the app displays the name and brand.
 
 ```json
 {
   "id": "1",
   "fields": { "name": "Wireless Headphones", "brand": "Audio" },
-  "score": 0,
-  "positions": { "name": [[9, 10]] }
+  "score": 5000005.75,
+  "positions": { "name": [[9, 10]] },
+  "missing": []
 }
 ```
 
@@ -31,11 +33,90 @@ Each call returns up to 20 matches. Here’s one result for `headphones` when th
 | --- | --- |
 | `id` | The primary key as text. Use this for navigation and list keys. |
 | `fields` | The fields you chose under **In results** or passed to `--return`. A database null appears as JSON null. |
-| `score` | A basic search uses PGroonga’s score, which can be zero. [Field weights](https://search.kizunasync.com/search/ranking) and [reciprocal ranks](https://search.kizunasync.com/search/hybrid#combine-two-result-lists) change the scale. |
-| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A typo can match without a literal span. [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) can produce several spans in one name. |
-| `distance_m` | Functions that accept `options` also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
+| `score` | A number that follows the [ranked order](https://search.kizunasync.com/search/ranking#how-results-are-ordered). Compare it only within one response. The page function and the functions with location, vector, filter or proximity settings return a [reciprocal rank](https://search.kizunasync.com/search/hybrid#combine-two-result-lists) instead. |
+| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A word matched through a typo or without its punctuation has no literal span. [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) can produce several spans in one name. |
+| `distance_m` | Functions with location, vector, filter or proximity settings also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
+| `missing` | The typed words this hit didn’t match, in the order they were typed. It’s empty when the hit matched every word and in browse mode. See [the words a hit missed](https://search.kizunasync.com/search/matching#read-the-words-a-hit-missed). |
 
-By default, higher scores come first. The primary key breaks ties. For [nearby results](https://search.kizunasync.com/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](https://search.kizunasync.com/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
+Hits arrive in [ranked order](https://search.kizunasync.com/search/ranking#how-results-are-ordered), and the primary key breaks ties. For [nearby results](https://search.kizunasync.com/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](https://search.kizunasync.com/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
+
+## How your function matches
+
+The function splits the query at spaces and looks for each word in every field you selected under **Search**. A record that contains all the words comes first, even when they sit in different fields. In a contacts table that searches `first_name`, `last_name`, `company` and `office`, `ada neri sart` puts Ada Neri of Sartori SpA at the top, because `ada` matches the first name, `neri` the last name and `sart` the start of the company name.
+
+A word can match a `text`, `varchar` or `text[]` field in three ways. The table lists them from the strongest to the weakest.
+
+| How the word matches | Example |
+| --- | --- |
+| As typed. The last word of the query also counts as typed when it’s the start of a longer word, because people are usually still typing it. | `headph` finds Headphones. |
+| As the start of a longer word, for any other word of the query | `liv morandini` finds Livia Morandini through `liv`. |
+| As a near spelling | `mancino` finds Mancini. |
+
+Text fields also match without their punctuation, so `srl` finds Acme S.R.L., Acme S.r.l., Acme SRL and Acme srl. In the same way, `damico` finds D'Amico and `annamaria` finds Anna-Maria. A word that mixes letters and digits, such as `AB12`, also matches a field that holds its letters and its digits as separate words, such as `AB warehouse 12`. Only a field that contains `AB12` itself counts as a [whole-word match](https://search.kizunasync.com/search/ranking#how-results-are-ordered).
+
+The query can have 1 to 80 characters after the function trims the spaces at its edges. The function skips words made only of punctuation and any word typed again, even in a different letter case, then reads the first 10 words that remain. Quotes, a leading minus sign and `OR` have no special meaning, so `wireless -headphones` still finds Wireless Headphones and `OR` counts as one more word to match. [Numbers, IDs, JSON and arrays](https://search.kizunasync.com/reference/types) match the whole query by the rules of their type, and a match in one of those fields counts for every word.
+
+If the right rows show up in the wrong order, check [how results are ordered](https://search.kizunasync.com/search/ranking#how-results-are-ordered) and [give the most important field more weight](https://search.kizunasync.com/search/ranking#give-one-column-more-weight).
+
+## Typos
+
+PGroonga can match a near spelling of a word with 4 or more characters. It allows one typo in a word of 4 to 7 characters and two typos in a longer word.
+
+The function tries near spellings only when fewer records match every word as typed or as a start than the list can hold. The basic function holds 20 rows and the [page function](https://search.kizunasync.com/search/pages) holds its `limit`. Within a field, PGroonga only looks for near spellings of a word that no row contains as typed. That keeps exact names at the top, so `rossi` finds Rossi and Rossini but never adds Rosso.
+
+When no record matches every word, the last word gets one more chance if it’s made of 4 to 16 letters, or of 4 to 16 digits. It can then match the start of a longer word with one typo, which is how `sart` finds the office Santa Lucia Vecchia.
+
+The migration adds a helper function, `ks_typos_products` for the `products` table, that passes each word’s distance ratio and the index name to [pgroonga_condition](https://pgroonga.github.io/reference/functions/pgroonga-condition.html). Token length, script and tokenizer affect the outcome, so test the misspellings your users actually type. A word matched through a typo or without its punctuation has no literal [highlight position](https://search.kizunasync.com/search/highlights).
+
+## Choose how many words must match
+
+By default, `matching` is `fill`. The function first returns the records that matched every word. If there are fewer of them than the list can hold, it adds the records that matched fewer words, or matched them less closely, one group at a time while the list has room. Someone who misremembers one word still finds the right person near the top.
+
+| `matching` | What the function returns |
+| --- | --- |
+| `fill` | The records that matched every word, then the closest partial matches until the list is full. This is the default. |
+| `best` | Only the records tied with the best match. |
+| `all` | Only the records that matched every word, in any field and at any level. |
+
+In a [hybrid search](https://search.kizunasync.com/search/hybrid), `matching` decides only which keyword matches count. The search by meaning can still add records that share no typed word with the query.
+
+Pass the setting in `options`. The [JavaScript SDK](https://search.kizunasync.com/sdk/javascript) and the other clients send the same object, so each screen of your app can choose its own setting.
+
+**Initialize Supabase in supabase.js**
+
+In a Vite app, set both variables in .env.local using your project’s Connect dialog. Create this client once in a module.
+
+```js
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+
+if (!url || !key) {
+  throw new Error('Set the Supabase URL and publishable key.')
+}
+
+export const supabase = createClient(url, key)
+```
+
+```js
+const { data, error } = await supabase.rpc('kizunasearch_contacts', {
+  q: 'livia moran sart',
+  options: { matching: 'all' },
+})
+
+if (error) throw error
+```
+
+## Read the words a hit missed
+
+Every hit includes `missing`, the list of typed words it didn’t match, in the order they were typed. The list is empty when the hit matched every word. For `livia moran sart`, Livia Morandini comes first with an empty list, and Livia Fiore follows with `["moran", "sart"]`. Show the list next to a partial match so people can tell why it appeared.
+
+In browse and semantic mode the list is empty. In a [hybrid search](https://search.kizunasync.com/search/hybrid), a hit found only by meaning lists every typed word.
+
+## Choose the fields to search
+
+Search the fields people expect a query to match, and no others. When you replace another search engine, copy the fields it queries, such as the `query_by` list of a Typesense search, from the app’s source code. Leave out helper columns that join several fields into one string, such as a `search_text` column built for the old engine. The function already matches each word in any searched field, and a joined column can add hits through a field the old search never queried, like a note or an internal code.
 
 ## Match partial words
 
@@ -49,13 +130,38 @@ If people shorten names or add spaces in the middle of a word, open **Partial wo
 | `wir phones` | <mark>Wir</mark>eless Head<mark>phones</mark> |
 | `wispeker` | <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark> |
 
-Use this option for short labels. The extra check looks at the first 256 characters and skips labels that split into more than 32 parts in that span. It handles queries of 4 to 80 characters with letters, digits and spaces, up to four terms.
+Use this option for short labels. The function tries partial words only when no record matches every word as typed or as a start, and only while typo tolerance and prefixes are on. The extra check looks at the first 256 characters and skips labels that split into more than 32 parts in that span. It handles queries of 4 to 80 characters with letters, digits and spaces, up to four terms.
 
-This check can scan rows. Measure response times on a staging copy of your catalog before you enable it. For long articles, start with PGroonga alone. Select **In results** for the field if you want [highlight positions](https://search.kizunasync.com/search/highlights).
+When nothing else matches, this check can scan rows. Measure response times on a staging copy of your catalog before you enable it. For long articles, start with PGroonga alone. Select **In results** for the field if you want [highlight positions](https://search.kizunasync.com/search/highlights).
+
+## Require literal words
+
+Pass `typo_tolerance: false` in `options` to turn off near spellings and partial words for one call. Words still match as typed or as the start of a longer word, so `wireless spe` finds <mark>Wireless</mark> <mark>Spe</mark>aker. Add `prefix: false` to require whole words, and `matching: 'all'` to drop the records that miss a word. Every generated function accepts these options, the basic function included.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `matching` | `fill` | Use `fill`, `best` or `all`, as described in [Choose how many words must match](#choose-how-many-words-must-match). |
+| `typo_tolerance` | `true` | With `false`, a word matches only as typed or as the start of a longer word. |
+| `prefix` | `true` | With `false`, every word must match a whole word, as typed or through a typo. |
+
+Any other value, or a key the function doesn’t know, returns no rows. A search installed with a release before 0.1.1-alpha.2 rejects `matching` and `prefix` until you [rebuild it](https://search.kizunasync.com/setup/lifecycle#upgrade-an-earlier-installation).
 
 ## Handle corrected spellings
 
-[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions. Show the original label in that case. For short names, [partial words](https://search.kizunasync.com/search/matching#match-partial-words) can recover the letters the user typed.
+[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions, and so can a word matched without its inner punctuation, such as `srl` in `S.R.L.`. Show the original label in that case. Quotes and other punctuation around a typed word don’t affect its positions, so `"wireless headphones"` still marks both words. For short names, [partial words](https://search.kizunasync.com/search/matching#match-partial-words) can recover the letters the user typed.
+
+## How results are ordered
+
+The function sorts the matching records by these criteria, in order.
+
+1. The number of typed words the record matched, in any field. More words come first.
+2. How closely the words matched. A record whose words all matched as typed ranks first, and the last word may be the start of a longer word. Next comes a record that needed the start of an earlier word, then one that needed a [near spelling](https://search.kizunasync.com/search/matching#typos).
+3. The [weights](#give-one-column-more-weight) of the fields that matched, when at least one field has a weight other than 1.
+4. The number of words that matched a whole word rather than only its start.
+5. PGroonga’s score.
+6. The primary key.
+
+The basic function reports this order in `score`. A higher score means an earlier position, and the number only compares hits within one response. The page function and the functions with location, vector, filter or proximity settings return a reciprocal rank instead, as [hybrid ranking](https://search.kizunasync.com/search/hybrid#combine-two-result-lists) explains. To keep only the records that matched every word, pass `matching: 'all'` in [the options](https://search.kizunasync.com/search/matching#choose-how-many-words-must-match).
 
 ## Give one column more weight
 
@@ -77,11 +183,11 @@ Here’s how that changes the order for `winter`.
 | <mark>Winter</mark> | Notes from the trail | 5 |
 | An Essay | How foxes survive <mark>winter</mark> | 1 |
 
-Each matching field contributes its weight once. PGroonga’s score breaks ties, followed by the primary key. The table shows the points from the fields. Your final score also accounts for the PGroonga match.
+When every field has weight 1, the order doesn’t depend on which fields matched. Once any field has another weight, each matching field adds its weight once, and every field without a weight adds 1. Weights reorder records that matched the same number of words equally closely, so a record that matched more words still comes first. Words matched whole, PGroonga’s score and the primary key break the remaining ties.
 
 In hybrid search, the weights affect the keyword order before the two lists combine. They have no effect on a vector-only query.
 
-Use whole numbers from 1 through 100. Unlisted fields have weight 1. Leave every field at 1 for the default PGroonga ranking. To go back to that ranking on an existing table, select **Reset weights** or [edit the search](https://search.kizunasync.com/setup/lifecycle) with `--weights off`. Review and apply the migration before comparing the results.
+Use whole numbers from 1 through 100. Unlisted fields have weight 1. Leave every field at 1 for the default ranking. To go back to that ranking on an existing table, select **Reset weights** or [edit the search](https://search.kizunasync.com/setup/lifecycle) with `--weights off`. Review and apply the migration before comparing the results.
 
 ## Keep a page sequence consistent
 
@@ -98,3 +204,5 @@ The cursor marks a place in a changing catalog. If someone adds a cheaper produc
 | `cursor` | Use the previous `next_cursor`. A null value in the response means you reached the end. |
 
 For a keyword search, `count_scope` is `matches` and `total` counts all visible matches. For [semantic or hybrid search](https://search.kizunasync.com/search/hybrid), `count_scope` is `candidates`, so the count covers only the rows considered for ranking. Use `groups` to show the count after grouping.
+
+The [`matching` option](https://search.kizunasync.com/search/matching#choose-how-many-words-must-match) decides which records count. With the default `fill`, the function adds groups of partial matches only while the first page has room, and keeps every record of the groups it added. `total` counts all of them. Pass `matching: 'all'` to count only the records that matched every word, and read each hit’s `missing` list to see which words a partial match lacks. The room on the first page is counted in records before `group_by` keeps one hit per value, so a grouped first page can show fewer hits than `limit` when several of the closest records share a value.

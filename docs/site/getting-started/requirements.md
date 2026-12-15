@@ -9,7 +9,7 @@ To set up search in [Studio](/studio), you need a browser and access to your Sup
 
 ## Check the table
 
-Choose a table in `public` with a single-column primary key and at least one [searchable column](/reference/types). The primary key can be an integer, UUID, `text` or `varchar`.
+Choose a table in `public` with a single-column primary key and at least one [searchable column](/reference/types). The primary key can be an integer, UUID, `text` or `varchar`. No other table can [inherit](https://www.postgresql.org/docs/current/ddl-inherit.html) from it, because PostgreSQL keeps a primary key unique only within each table.
 
 Use lowercase names that start with a letter. The remaining characters can be letters, digits or underscores. Table names can have up to 38 characters and column names up to 48.
 

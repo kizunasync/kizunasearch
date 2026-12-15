@@ -7,7 +7,7 @@ description: "Compare Supabase textSearch and KizunaSearch on 128 products. Try 
 
 Suppose you want shoppers to find a product by name or description, with name matches ranked first. In [Studio](/studio), select both fields, give the name a higher weight and review the SQL. KizunaSearch generates the indexes and search functions. Your app can keep using its Supabase client.
 
-A typo shows what changes for the shopper. For `headpones`, KizunaSearch found **4 products** in our catalog. [Supabase full-text search](https://supabase.com/docs/guides/database/full-text-search) in English web search mode found **none**. For `wireless -headphones`, Supabase understood the exclusion and found two products. KizunaSearch returned none.
+A typo shows what changes for the shopper. For `headpones`, KizunaSearch found **4 products** in our catalog. [Supabase full-text search](https://supabase.com/docs/guides/database/full-text-search) in English web search mode found **none**. For `wireless -headphones`, Supabase understood the exclusion and found two products. KizunaSearch has no exclusion syntax, so it ranked Wireless Headphones first and listed five more products that match one of the words.
 
 If you only need to filter one column, Supabase’s `textSearch()` has less setup. It also handles language-specific word stems, quotes and exclusions.
 
@@ -116,6 +116,6 @@ console.log(data.length)
 
 ## What we measured
 
-The examples use the [public product list](/examples/cmdk), KizunaSearch 0.1.1-alpha.1, Supabase JS 2.120.0 and PostgREST 14.18. We recorded matching product IDs and the highlight ranges that KizunaSearch returned. We ran each query with and without partial words on two copies of the same catalog. Both had the same visibility policy. The checks also cover uppercase `OR`, the native prefix operator and an unpublished row. The test also checks that the SDK and the direct RPC return identical data. Query latency, index size and relevance on your data will depend on the catalog, language, indexes and workload.
+The examples use the [public product list](/examples/cmdk), KizunaSearch 0.1.1-alpha.2, Supabase JS 2.120.0 and PostgREST 14.18. We recorded matching product IDs and the highlight ranges that KizunaSearch returned. We ran each query with and without partial words on two copies of the same catalog. Both had the same visibility policy. The checks also cover uppercase `OR`, the native prefix operator and an unpublished row. The test also checks that the SDK and the direct RPC return identical data. Query latency, index size and relevance on your data will depend on the catalog, language, indexes and workload.
 
 The Supabase column follows the [full-text search guide](https://supabase.com/docs/guides/database/full-text-search) and [JavaScript textSearch reference](https://supabase.com/docs/reference/javascript/textsearch). Supabase also supports [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) and [hybrid search](https://supabase.com/docs/guides/ai/hybrid-search). KizunaSearch can generate the SQL that combines these features. A vector search still needs compatible embeddings.

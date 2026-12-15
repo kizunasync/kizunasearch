@@ -5,14 +5,16 @@ const selections = {
     'getting-started/requirements': ['Check the table', 'Check the database'],
     'setup/schema': ['Map the columns', 'Decide what can leave the database'],
     'setup/permissions': ['Check three layers of access', 'Keep drafts out of search'],
+    'agents/start': ['Map Typesense parameters'],
     'agents/approved-change': ['1. Save a preview', '2. Review the change', '3. Choose one deployment path', '4. Check what users can find'],
-    'setup/lifecycle': ['Change what matches'],
+    'setup/lifecycle': ['Change what matches', 'Upgrade an earlier installation'],
   }],
   search: ['Query and rank results', {
     'reference/rpc': ['Arguments', 'Result fields'],
-    'search/matching': ['Match partial words'],
+    'search/matching': ['How your function matches', 'Typos', 'Choose how many words must match', 'Read the words a hit missed',
+      'Choose the fields to search', 'Match partial words', 'Require literal words'],
     'search/highlights': ['Handle corrected spellings'],
-    'search/ranking': ['Give one column more weight'],
+    'search/ranking': ['How results are ordered', 'Give one column more weight'],
     'search/pages': ['Keep a page sequence consistent'],
   }],
   'geo-and-ai': ['Location, embeddings and natural language', {
@@ -25,6 +27,7 @@ const selections = {
     'reference/diagnostics': ['Check a configuration before deployment', 'Inspect a running project'],
     'reference/troubleshooting': ['My table is missing', 'The migration stopped', 'The app cannot find the function',
       'Search returns an empty list', 'My app loses a result or a highlight', 'A private row appeared'],
+    'reference/cli': ['Search from a terminal'],
   }],
 }
 

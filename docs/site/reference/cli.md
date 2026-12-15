@@ -181,6 +181,8 @@ npx kizunasearch edit --table products --catalog latest.json \
   --search name,brand --return name,brand --out edit.sql
 ```
 
+The `info` and `inspect` commands return `"outdated": true` for a search that an earlier release installed, and the text output of `inspect` adds `(search needs a rebuild)` after the table name. To rebuild it, run `edit` without `--search` and `--return`. [Upgrade an earlier installation](/setup/lifecycle#upgrade-an-earlier-installation) explains what the migration replaces.
+
 For removal, generate a separate migration against the current installation.
 
 ::: code-group
@@ -208,6 +210,36 @@ The edit and removal scripts check the installed configuration and index ownersh
 ## Maintain vectors
 
 If your app maintains the embeddings, use [`embed` and `backfill`](/search/embeddings). For a [separate column and refresh queue](/search/refresh), `embeddings setup` prepares a trigger. The `status`, `backfill` and `retry` subcommands generate read queries. Use `embeddings work` to process an exported batch and review the SQL as the table owner. Use `embeddings detach` if another system takes over.
+
+## Search from a terminal
+
+`search` calls the installed function through the Data API with your app’s permissions. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and add `SUPABASE_USER_JWT` to search as a signed-in user. Add `--field` to search one field. Pass `--options` as a JSON object to test [how words match](/search/matching#require-literal-words) for one call, and `--page` as a JSON object to call the [page function](/search/pages).
+
+::: code-group
+
+```sh [npm]
+npx kizunasearch search --table products --query 'wireless headphones' \
+  --options '{"matching":"all"}'
+```
+
+```sh [pnpm]
+pnpm dlx kizunasearch search --table products --query 'wireless headphones' \
+  --options '{"matching":"all"}'
+```
+
+```sh [yarn]
+yarn dlx kizunasearch search --table products --query 'wireless headphones' \
+  --options '{"matching":"all"}'
+```
+
+```sh [bun]
+bunx kizunasearch search --table products --query 'wireless headphones' \
+  --options '{"matching":"all"}'
+```
+
+:::
+
+The command prints the hits as JSON under `hits`, or the page under `page` when you pass `--page`. Each hit’s `missing` list shows the typed words it didn’t match.
 
 ## Check search and save the installed settings
 

@@ -11,12 +11,13 @@ Studio or the CLI writes a SQL migration for your table. Once you apply it, your
 
 ## What the migration adds
 
-If you choose `name` on `public.products`, the migration creates a PGroonga index on that column and two functions.
+If you choose `name` on `public.products`, the migration creates a PGroonga index on that column and three functions.
 
 | Object | When to use it |
 | --- | --- |
 | `kizunasearch_products` | Return up to 20 ranked hits for a search box or command palette. |
 | `kizunasearch_products_page` | Return hits, a continuation cursor and optional groups or facet counts for a results page. |
+| `ks_typos_products` | Your app doesn’t call it. The two search functions use it to find [near spellings](/search/matching#typos). |
 
 Studio and the CLI check your settings and show what will change. Your app only needs access to the [Supabase Data API](https://supabase.com/docs/guides/api).
 

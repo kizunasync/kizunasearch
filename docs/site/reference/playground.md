@@ -5,7 +5,7 @@ description: "Query the public audio catalog over HTTPS without an API key and c
 
 # Playground API
 
-Send a JSON request to `POST /api/search` to try the same matcher as the homepage. It reads 128 public products in memory and has no access to your Supabase project. Use sample terms and leave customer data and credentials out of the request.
+Send a JSON request to `POST /api/search` to try the same matcher as the homepage. It reads 128 public products in memory and has no access to your Supabase project. This matcher keeps only products whose name matches every typed word, so its response has no `missing` list, while a generated search function also [lists partial matches](/search/matching#choose-how-many-words-must-match) when it has room. Use sample terms and leave customer data and credentials out of the request.
 
 ## Request
 

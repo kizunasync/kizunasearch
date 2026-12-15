@@ -11,7 +11,7 @@ description: "Find rows near a point or inside the visible area of a map."
 
 ## Filter by distance
 
-Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index and an `options` argument to your search function. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
+Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index, and your search function reads the location from its `options` argument. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
 
 ::: code-group
 

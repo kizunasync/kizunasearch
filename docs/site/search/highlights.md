@@ -29,7 +29,7 @@ Call `renderMatches(label, hit.fields.name, hit.positions.name)` with a DOM elem
 
 ## Handle corrected spellings
 
-[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions. Show the original label in that case. For short names, [partial words](/search/matching#match-partial-words) can recover the letters the user typed.
+[PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions, and so can a word matched without its inner punctuation, such as `srl` in `S.R.L.`. Show the original label in that case. Quotes and other punctuation around a typed word don’t affect its positions, so `"wireless headphones"` still marks both words. For short names, [partial words](/search/matching#match-partial-words) can recover the letters the user typed.
 
 ## Follow a match across words
 

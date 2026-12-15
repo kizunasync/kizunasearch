@@ -57,6 +57,19 @@ for (const hit of hits) {
 
 Keep the ID as a string. Use [character positions](/search/highlights) to mark the matching letters. If the array is empty, show the label as it is. See the [result reference](/reference/rpc#result-fields) for the other fields.
 
+## Choose how words match
+
+Each call can set its own matching rules in `options`. A command palette can keep the default, which fills the list with the closest partial matches, while a form that looks up one record can require every word.
+
+```js
+const exact = await products.search('wireless headphones', {
+  field: 'name',
+  options: { matching: 'all', typo_tolerance: false },
+})
+```
+
+Each hit’s `missing` array lists the typed words it didn’t match. The [matching guide](/search/matching#require-literal-words) describes `matching`, `typo_tolerance` and `prefix`.
+
 ## Handle session changes
 
 Clear existing rows when the active user or organization changes. Cancel outstanding requests and ignore late responses from the previous session. Never retry a permission failure with a service key. Check [access](/setup/permissions) from the affected account.

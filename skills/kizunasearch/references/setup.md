@@ -4,7 +4,7 @@ KizunaSearch 0.1.1-alpha.2
 
 ## Check the table
 
-Choose a table in `public` with a single-column primary key and at least one [searchable column](https://search.kizunasync.com/reference/types). The primary key can be an integer, UUID, `text` or `varchar`.
+Choose a table in `public` with a single-column primary key and at least one [searchable column](https://search.kizunasync.com/reference/types). The primary key can be an integer, UUID, `text` or `varchar`. No other table can [inherit](https://www.postgresql.org/docs/current/ddl-inherit.html) from it, because PostgreSQL keeps a primary key unique only within each table.
 
 Use lowercase names that start with a letter. The remaining characters can be letters, digits or underscores. Table names can have up to 38 characters and column names up to 48.
 
@@ -60,6 +60,32 @@ Rows with `published = false` or `null` also stay out of counts, facets, browsin
 The app can narrow the results further with [filters](https://search.kizunasync.com/search/filters). To remove a fixed condition, edit the installation, choose **Clear conditions** or pass `--where off`, then review and apply the new migration.
 
 This rule governs only the generated functions. Use RLS to restrict access throughout the application, including direct reads of the table.
+
+## Map Typesense parameters
+
+Use this table to map each parameter of a Typesense search to KizunaSearch. Put the per-call settings in the `options` or `page` argument of the call site that sent the parameter, so each screen keeps its own behavior. For another engine, look up what each parameter does in that engine’s documentation and use the row with the same effect.
+
+| Typesense parameter | KizunaSearch setting |
+| --- | --- |
+| `q` | The `q` argument. For `*`, call the [page function](https://search.kizunasync.com/search/pages#browse-without-a-query) with an empty query, `mode: 'browse'` in `options` and no `search_field`. |
+| `query_by` | The **Search** fields, the same list and no others. Select the columns behind a helper field that joins several columns, never the helper field. A call that searches one field passes `search_field`. |
+| `query_by_weights` | [Field weights](https://search.kizunasync.com/search/ranking#give-one-column-more-weight) with `--weights`. |
+| `drop_tokens_threshold` | `matching` in `options`. The Typesense default of 1 is closest to `best`, a threshold as large as the page to `fill`, the KizunaSearch default, and 0 to `all`. |
+| `drop_tokens_mode` | No setting. Records that matched fewer words come after those that matched more, whichever words they missed. |
+| `num_typos`, `typo_tokens_threshold` | `typo_tolerance` in `options`. Pass `false` where either one is 0. Otherwise keep the default: one typo in a word of 4 to 7 characters and two in a longer word, tried when fewer records match every word than the list holds. With `num_typos` 1, note in the report that longer words still allow two typos. |
+| `prefix` | `prefix` in `options`. Pass `false` where the call sends `false`. With the default `true`, the last word can be the start of a longer word, as in Typesense, and an earlier word can too, one step lower in the order. |
+| `infix` | [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) with `--fragments`, for short labels. They are tried only when no record matches every word, like `infix` set to `fallback`. |
+| `filter_by` | [Filters](https://search.kizunasync.com/search/filters) with `--filters`. Each filter column joins **Search**, where typed words also match it in a call without `search_field`, so report a filter column that `query_by` doesn’t list. Location filters use [`--geo`](https://search.kizunasync.com/search/geo). Write an exclusion for an expression the filters guide doesn’t cover. |
+| `sort_by`, `facet_by`, `group_by` | `sort_by` (one field), `facets` (up to eight, 50 values each) and `group_by` (one hit per group) in `page`, on **In results** fields. |
+| `per_page`, `page` | `limit`, up to 100, and `cursor` in `page`. There is no page number. |
+| `highlight_fields` | `positions` in each hit, for scalar text fields in **In results**. |
+| `include_fields`, `exclude_fields` | The **In results** fields. |
+| `vector_query` | [Vector search](https://search.kizunasync.com/search/hybrid) with `--vector`. |
+| Ranking switches such as `prioritize_exact_match` | No setting. The function orders records as [How results are ordered](https://search.kizunasync.com/search/ranking#how-results-are-ordered) describes, so note any difference in the report. |
+| Cache and time limits such as `use_cache` and `search_cutoff_ms` | No setting. Note them in the report. |
+| Synonyms, overrides, `pinned_hits` and `hidden_hits` | No equivalent. Stop and report each call site that relies on them. |
+
+A parameter that lists one value per field, such as `num_typos=0,1,1` or `prefix=true,false`, has an equivalent only when every value is the same.
 
 ## 1. Save a preview
 
@@ -147,4 +173,14 @@ npx kizunasearch edit --catalog latest.json --table products \
   --search name,brand --return name,brand --out edit.sql
 ```
 
-The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you stopped returning. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you dropped from both lists. A field you still search but no longer return appears in neither, so compare the `return` list in the plan’s `config` with the one `info` shows. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+
+## Upgrade an earlier installation
+
+Updating the CLI doesn’t change a search that is already installed. A search installed with a release before 0.1.1-alpha.2 doesn’t match the words of one query across several fields, doesn’t return `missing` and rejects the `matching` and `prefix` [options](https://search.kizunasync.com/search/matching#require-literal-words). Its indexes also don’t match `srl` to `S.R.L.`. The `info` and `inspect` commands mark such a search with `"outdated": true`. To rebuild the search, export the schema again and run `edit` without `--search` or `--return`, which keeps the installed fields.
+
+```sh
+npx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
+```
+
+The migration replaces every generated function and index, even when the field lists stay the same. Because it rebuilds every search index, check [how long the build blocks writes](https://search.kizunasync.com/setup/deployment) on a large table. Until you apply it, [`doctor`](https://search.kizunasync.com/reference/diagnostics#inspect-a-running-project) reports the outdated functions and indexes as failed checks, with a hint to rebuild the search. After you apply it, repeat a few searches from your app and check that each hit includes `missing`.

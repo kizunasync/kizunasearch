@@ -27,7 +27,7 @@ Check **Matching** in Studio. If a field says **Display only**, focus or hover o
 
 ## The migration stopped
 
-Review the first database error. Check the primary key, RLS, column types, [extension schema](/setup/pgroonga) and existing index names. A lock timeout means another operation may have held the table. Check [deployment and recovery](/setup/deployment) before trying again.
+Review the first database error. Check the primary key, RLS, column types, [extension schema](/setup/pgroonga) and existing index names. The error `Choose a table that no other table inherits from` means another table inherits from the one you chose. A lock timeout means another operation may have held the table. Check [deployment and recovery](/setup/deployment) before trying again.
 
 ## The app cannot find the function
 
@@ -39,7 +39,7 @@ Search for a word you can see when signed in as the same user. Check the field n
 
 ## My app loses a result or a highlight
 
-Check the response before the UI renders it. With cmdk, disable local filtering to [keep the database order](/examples/cmdk#keep-the-database-order). A typo can match a row without returning a literal span. When the response includes [position pairs](/search/highlights), the second number tells you how many characters to mark.
+Check the response before the UI renders it. With cmdk, disable local filtering to [keep the database order](/examples/cmdk#keep-the-database-order). A typo, or a word matched without its inner punctuation such as `srl` in `S.R.L.`, can match a row without returning a literal span. When the response includes [position pairs](/search/highlights), the second number tells you how many characters to mark.
 
 ## A private row appeared
 

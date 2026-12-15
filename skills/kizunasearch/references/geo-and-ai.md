@@ -4,7 +4,7 @@ KizunaSearch 0.1.1-alpha.2
 
 ## Filter by distance
 
-Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index and an `options` argument to your search function. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
+Choose a `geography(Point,4326)` column under **Partial words, location, vectors and filters** in Studio. For a column named `location`, the CLI flag is `--geo location`. The migration adds a GiST index, and your search function reads the location from its `options` argument. Check that [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) is available in the `extensions` schema.
 
 ```sh
 npx kizunasearch setup --table places --key id --search title,kind --geo location --filters --out places.sql
@@ -126,7 +126,7 @@ const { data: hits, error } = await supabase.rpc('kizunasearch_products', {
 if (error) throw error
 ```
 
-Use `semantic` for cosine similarity alone. Omit the options for a keyword search. In `hybrid` mode, the function considers up to 100 matches from each list after applying row policies and filters.
+Use `semantic` for cosine similarity alone. Omit the options for a keyword search. In `hybrid` mode, the function considers up to 100 matches from each list after applying row policies and filters. The [`matching` option](https://search.kizunasync.com/search/matching#choose-how-many-words-must-match) shapes only the keyword list, so the semantic list can still add records that share no typed word. Each of those hits lists every typed word in `missing`.
 
 KizunaSearch combines the lists using reciprocal rank fusion. Each result gets `1 / (60 + rank)` for each list it appears in. For example, a product ranked first by keyword and third by meaning scores `1 / 61 + 1 / 63`.
 

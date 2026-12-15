@@ -63,7 +63,33 @@ bunx kizunasearch edit --catalog latest.json --table products \
 
 :::
 
-The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you stopped returning. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you dropped from both lists. A field you still search but no longer return appears in neither, so compare the `return` list in the plan’s `config` with the one `info` shows. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+
+## Upgrade an earlier installation
+
+Updating the CLI doesn’t change a search that is already installed. A search installed with a release before 0.1.1-alpha.2 doesn’t match the words of one query across several fields, doesn’t return `missing` and rejects the `matching` and `prefix` [options](/search/matching#require-literal-words). Its indexes also don’t match `srl` to `S.R.L.`. The `info` and `inspect` commands mark such a search with `"outdated": true`. To rebuild the search, export the schema again and run `edit` without `--search` or `--return`, which keeps the installed fields.
+
+::: code-group
+
+```sh [npm]
+npx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
+```
+
+```sh [pnpm]
+pnpm dlx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
+```
+
+```sh [yarn]
+yarn dlx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
+```
+
+```sh [bun]
+bunx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
+```
+
+:::
+
+The migration replaces every generated function and index, even when the field lists stay the same. Because it rebuilds every search index, check [how long the build blocks writes](/setup/deployment) on a large table. Until you apply it, [`doctor`](/reference/diagnostics#inspect-a-running-project) reports the outdated functions and indexes as failed checks, with a hint to rebuild the search. After you apply it, repeat a few searches from your app and check that each hit includes `missing`.
 
 ## Remove a search
 

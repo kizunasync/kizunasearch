@@ -25,21 +25,23 @@ if (error) throw error
 | `q` | text, required | Pass 1 to 80 characters after trimming surrounding spaces. Null, blank and overlong queries return an empty list. |
 | `search_field` | text, optional | Defaults to all indexed fields. Supply a column name to target it. |
 | `comparison` | text, optional | Defaults to `match`. For a specific numeric or timestamp field, use `lt`, `lte`, `gt` or `gte` for a range. |
+| `options` | jsonb, optional | Defaults to `{}`. Set `matching`, `typo_tolerance` and `prefix` to [choose how words match](/search/matching#require-literal-words) for this call. Unknown keys and invalid values return no matches. |
 
 An unknown field, incompatible comparison or value that cannot be parsed for the requested field returns no matches. Check the [type table](/reference/types) for array, UUID and JSON inputs.
 
-If you enabled [geosearch](/search/geo), [vector search](/search/hybrid), [exact filters](/search/filters) or [word proximity](/search/proximity), pass those settings in `options` as a JSON object. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](/search/pages) accepts `options` and `page` even for a basic text search.
+If you enabled [geosearch](/search/geo), [vector search](/search/hybrid), [exact filters](/search/filters) or [word proximity](/search/proximity), pass those settings in `options` too. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](/search/pages) takes the same `options` plus `page`.
 
 ## Result fields
 
-Each call returns up to 20 matches. Here’s one result for `headphones` when the app displays the name and brand.
+Each call returns up to 20 matches. With the default `matching: 'fill'`, the records that matched every word come first, followed by the closest partial matches. Here’s one result for `headphones` when the app displays the name and brand.
 
 ```json
 {
   "id": "1",
   "fields": { "name": "Wireless Headphones", "brand": "Audio" },
-  "score": 0,
-  "positions": { "name": [[9, 10]] }
+  "score": 5000005.75,
+  "positions": { "name": [[9, 10]] },
+  "missing": []
 }
 ```
 
@@ -47,18 +49,19 @@ Each call returns up to 20 matches. Here’s one result for `headphones` when th
 | --- | --- |
 | `id` | The primary key as text. Use this for navigation and list keys. |
 | `fields` | The fields you chose under **In results** or passed to `--return`. A database null appears as JSON null. |
-| `score` | A basic search uses PGroonga’s score, which can be zero. [Field weights](/search/ranking) and [reciprocal ranks](/search/hybrid#combine-two-result-lists) change the scale. |
-| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A typo can match without a literal span. [Partial words](/search/matching#match-partial-words) can produce several spans in one name. |
-| `distance_m` | Functions that accept `options` also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
+| `score` | A number that follows the [ranked order](/search/ranking#how-results-are-ordered). Compare it only within one response. The page function and the functions with location, vector, filter or proximity settings return a [reciprocal rank](/search/hybrid#combine-two-result-lists) instead. |
+| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A word matched through a typo or without its punctuation has no literal span. [Partial words](/search/matching#match-partial-words) can produce several spans in one name. |
+| `distance_m` | Functions with location, vector, filter or proximity settings also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
+| `missing` | The typed words this hit didn’t match, in the order they were typed. It’s empty when the hit matched every word and in browse mode. See [the words a hit missed](/search/matching#read-the-words-a-hit-missed). |
 
-By default, higher scores come first. The primary key breaks ties. For [nearby results](/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
+Hits arrive in [ranked order](/search/ranking#how-results-are-ordered), and the primary key breaks ties. For [nearby results](/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
 
 ## Check the database directly
 
 After applying the reviewed SQL, you can check that the function resolves in SQL Editor.
 
 ```sql
-select id, fields, score, positions
+select id, fields, score, positions, missing
 from public.kizunasearch_products('headphones', 'name');
 ```
 

@@ -65,7 +65,7 @@ Use `match` for the default behavior in the table. Numbers and timestamps also a
 
 ## Search several fields
 
-Leave out `search_field` to search all indexed columns. If a column can’t interpret the input, the other columns can still match. For example, `blue` can match a name even if the table also indexes a price. Only scalar `text` and `varchar` fields return [character positions](/search/highlights).
+Leave out `search_field` to search all indexed columns. Each typed word can then match a different column of the same row, so `audio headphones` finds Wireless Headphones by Audio when the function indexes `name` and `brand`. [Choose the fields to search](/search/matching#choose-the-fields-to-search) explains which columns to include. If a column can’t interpret the input, the other columns can still match. For example, `blue` can match a name even if the table also indexes a price. Only scalar `text` and `varchar` fields return [character positions](/search/highlights).
 
 ## Keep decimals exact
 

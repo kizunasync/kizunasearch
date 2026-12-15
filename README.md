@@ -100,7 +100,7 @@ export function findProducts(query) {
 }
 ```
 
-After sign-in, call `await findProducts('headpones')` or use a word from your test row. Read `hit.fields.name` and `hit.fields.brand` from each result. Use `hit.positions.name` to [highlight the letters that matched](https://search.kizunasync.com/search/highlights).
+After sign-in, call `await findProducts('headpones')` or use a word from your test row. Read `hit.fields.name` and `hit.fields.brand` from each result. Use `hit.positions.name` to [highlight the letters that matched](https://search.kizunasync.com/search/highlights). If you also search `brand` with `--search name,brand`, each typed word can match either field, so `audio headphones` puts the two headphones made by Audio first. A hit that matched only some of the words lists the others in `hit.missing`. To keep only the products that match every word, pass `{ options: { matching: 'all' } }` as the second argument of `products.search`.
 
 <details>
 <summary>Use Supabase RPC directly</summary>

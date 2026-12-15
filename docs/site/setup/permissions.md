@@ -56,7 +56,7 @@ Adapt these names to your project after applying the migration.
 ```sql
 select
   has_function_privilege('authenticated',
-    'public.kizunasearch_products(text,text,text)', 'execute') as may_search,
+    'public.kizunasearch_products(text,text,text,jsonb)', 'execute') as may_search,
   has_column_privilege('authenticated',
     'public.products', 'name', 'select') as may_read_name;
 

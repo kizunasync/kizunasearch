@@ -32,7 +32,7 @@ const supabase = createClient(
 )
 ```
 
-The SDK in `0.1.1-alpha.1` and direct Supabase calls use the same search function. If you have the CLI-only `0.1.0-alpha-1` release, call the function with Supabase directly.
+The SDK, included since `0.1.1-alpha.1`, and direct Supabase calls use the same search function. If you have the CLI-only `0.1.0-alpha-1` release, call the function with Supabase directly.
 
 ```js
 const { data, error } = await supabase.rpc('kizunasearch_products', {
@@ -51,6 +51,8 @@ import { withSearch } from 'kizunasearch'
 const products = withSearch(supabase).from('products')
 const hits = await products.search('headphones')
 ```
+
+Each hit lists the typed words it didn’t match in `missing`. Pass `{ options: { matching: 'all' } }` as the second argument of `search` to keep only the rows that match every word. [How words match](https://search.kizunasync.com/search/matching) describes the other options.
 
 To print a client example for a particular platform, add `--platform expo` to the plan command with `--out` or `--json`. Run `npx kizunasearch docs read examples/platforms` for the complete examples.
 

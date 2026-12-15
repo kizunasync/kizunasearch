@@ -67,7 +67,7 @@ When the host starts with `--remote=REF`, save the text returned by `plan`, `pla
 | `check_project` | Supply `table` to [diagnose an installation](/reference/diagnostics). For a new table, `installed` is null and `ok` is false. Use `plan` to prepare setup. A catalog alone skips checks that need live database access. |
 | `export_config` | Supply `table` to retrieve the installed settings. |
 | `plan_edit` | Supply `table` and the settings that change. The host needs the installed configuration. |
-| `search` | Send `table` and `query`. Optional `field` and `comparison` narrow the match. Encode `options` and `page` as JSON strings. |
+| `search` | Send `table` and `query`. Optional `field` and `comparison` narrow the match. Encode `options` and `page` as JSON strings, such as `{"matching":"all"}` to keep only the rows that match every word. Each hit lists the typed words it didn’t match in `missing`. |
 | `docs_search` | Send a phrase such as `Swift Supabase RPC` in `query`. |
 | `docs_read` | Pass the `slug` from a search result, for example `clients/swift`. This works in clients that only support tools. |
 

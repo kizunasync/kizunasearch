@@ -5,9 +5,22 @@ description: "Give a title more weight than a description, break ties and choose
 
 # Ranking and limits
 
-The basic search function returns up to 20 results, highest PGroonga score first. If two rows tie, the primary key decides their order. Keep the ID of each hit so users can choose between products with identical names.
+The basic search function returns up to 20 results. Records that matched more of the typed words come first, then the closer matches, in the order described below. Keep the ID of each hit so users can choose between products with identical names.
 
 For counts, custom sorting or a longer list, use [the page function](/search/pages). Advanced search uses each match’s position in the ranked list to compute a score. See [how hybrid ranking works](/search/hybrid#combine-two-result-lists).
+
+## How results are ordered
+
+The function sorts the matching records by these criteria, in order.
+
+1. The number of typed words the record matched, in any field. More words come first.
+2. How closely the words matched. A record whose words all matched as typed ranks first, and the last word may be the start of a longer word. Next comes a record that needed the start of an earlier word, then one that needed a [near spelling](/search/matching#typos).
+3. The [weights](#give-one-column-more-weight) of the fields that matched, when at least one field has a weight other than 1.
+4. The number of words that matched a whole word rather than only its start.
+5. PGroonga’s score.
+6. The primary key.
+
+The basic function reports this order in `score`. A higher score means an earlier position, and the number only compares hits within one response. The page function and the functions with location, vector, filter or proximity settings return a reciprocal rank instead, as [hybrid ranking](/search/hybrid#combine-two-result-lists) explains. To keep only the records that matched every word, pass `matching: 'all'` in [the options](/search/matching#choose-how-many-words-must-match).
 
 ## Give one column more weight
 
@@ -47,11 +60,11 @@ Here’s how that changes the order for `winter`.
 | <mark>Winter</mark> | Notes from the trail | 5 |
 | An Essay | How foxes survive <mark>winter</mark> | 1 |
 
-Each matching field contributes its weight once. PGroonga’s score breaks ties, followed by the primary key. The table shows the points from the fields. Your final score also accounts for the PGroonga match.
+When every field has weight 1, the order doesn’t depend on which fields matched. Once any field has another weight, each matching field adds its weight once, and every field without a weight adds 1. Weights reorder records that matched the same number of words equally closely, so a record that matched more words still comes first. Words matched whole, PGroonga’s score and the primary key break the remaining ties.
 
 In hybrid search, the weights affect the keyword order before the two lists combine. They have no effect on a vector-only query.
 
-Use whole numbers from 1 through 100. Unlisted fields have weight 1. Leave every field at 1 for the default PGroonga ranking. To go back to that ranking on an existing table, select **Reset weights** or [edit the search](/setup/lifecycle) with `--weights off`. Review and apply the migration before comparing the results.
+Use whole numbers from 1 through 100. Unlisted fields have weight 1. Leave every field at 1 for the default ranking. To go back to that ranking on an existing table, select **Reset weights** or [edit the search](/setup/lifecycle) with `--weights off`. Review and apply the migration before comparing the results.
 
 ## Preserve ordering
 
@@ -73,6 +86,6 @@ The function breaks ties using the original primary key type before it limits th
 
 ## Evaluate a change
 
-Compare the first few results with the products you expect people to find. A score that works as a cutoff for one query may hide good matches for another.
+Compare the first few results with the products you expect people to find. A score that works as a cutoff for one query may hide good matches for another. To drop partial matches, use `matching: 'all'` instead of a score cutoff.
 
 The basic function returns up to 20 results. For a longer list, [request a page](/search/pages) with a limit of up to 100. Apply [filters](/search/filters) before counting or sorting.

@@ -11,7 +11,7 @@ Open **Request** to compare the SDK with a direct Supabase call on your platform
 
 <ProductDemo />
 
-The timer measures how long your browser waited for a response. Check the label next to it. **Supabase Postgres** runs the generated search function in a database. **Sample API** runs the JavaScript matcher on the server. **Offline sample** runs it in your browser. The sample results can differ from a database query.
+The timer measures how long your browser waited for a response. Check the label next to it. **Supabase Postgres** runs the generated search function in a database. **Sample API** runs the JavaScript matcher on the server. **Offline sample** runs it in your browser. The sample results can differ from a database query. The sample matcher shows only products whose name matches every typed word, while the generated function also [lists partial matches](/search/matching#choose-how-many-words-must-match) when it has room.
 
 ## Try these queries
 

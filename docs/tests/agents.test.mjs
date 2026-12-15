@@ -80,3 +80,28 @@ test('the skill and its references name the CLI version they describe', () => {
   }
   assert.ok(read('../../skills/kizunasearch/references/setup.md').includes('`--return` works the same way'))
 })
+
+test('replacement guidance mirrors the old query fields and maps its matching settings', () => {
+  const start = read('../site/agents/start.md')
+  const skill = read('../../skills/kizunasearch/SKILL.md')
+  for (const [name, text] of Object.entries({ start, skill, setupPrompt, reviewPrompt })) {
+    assert.match(text, /helper (?:column|field) that joins several columns/, name)
+  }
+  for (const [name, text] of Object.entries({ start, skill, setupPrompt })) {
+    assert.match(text, /query_by/, name)
+  }
+  assert.match(start, /^## Map Typesense parameters$/m)
+  for (const key of ['drop_tokens_threshold', 'num_typos', 'prefix', 'infix', 'filter_by', 'sort_by', 'per_page', 'pinned_hits']) {
+    assert.ok(start.includes('`' + key + '`'), key)
+  }
+  const setup = read('../../skills/kizunasearch/references/setup.md')
+  const search = read('../../skills/kizunasearch/references/search.md')
+  assert.ok(setup.includes('\n## Map Typesense parameters\n'))
+  assert.ok(setup.includes('\n## Upgrade an earlier installation\n'))
+  for (const heading of ['How your function matches', 'Choose how many words must match', 'Read the words a hit missed',
+    'Choose the fields to search', 'Require literal words', 'How results are ordered']) {
+    assert.ok(search.includes('\n## ' + heading + '\n'), heading)
+  }
+  assert.match(read('../../skills/kizunasearch/references/diagnostics.md'), /^## Search from a terminal$/m)
+  assert.match(read('../site/agents/verification.md'), /lists the others in `missing`/)
+})

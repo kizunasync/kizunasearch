@@ -27,7 +27,7 @@ Rust builds the WebAssembly module that Studio uses. The preparation step copies
 
 ## Test the database paths
 
-With Docker running, use `node packages/cli/test-postgres.mjs` to exercise a generated migration in a temporary database. The test checks 15 PGroonga types and exact decimals, mixed queries, grants, row policies, spelling tolerance and literal match positions. Run `node --test packages/cli/*.test.mjs` for the CLI tests. The [command palette fixture](/contributing/catalog) has its own SQL and tests.
+With Docker running, use `node packages/cli/test-postgres.mjs` to exercise a generated migration in a temporary database. The test checks 15 PGroonga types and exact decimals, mixed queries, grants, row policies, spelling tolerance, words matched across fields, the matching options, the upgrade of an earlier installation and literal match positions. Run `node --test packages/cli/*.test.mjs` for the CLI tests. The [command palette fixture](/contributing/catalog) has its own SQL and tests.
 
 ## Check the release
 

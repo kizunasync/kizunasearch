@@ -63,14 +63,15 @@ A search for `headphones` in the example catalog can return this product.
     "name": "Wireless Headphones",
     "brand": "Audio"
   },
-  "score": 0,
+  "score": 5000005.75,
   "positions": {
     "name": [[9, 10]]
-  }
+  },
+  "missing": []
 }
 ```
 
-Read the primary key from `hit.id` and the name from `hit.fields.name`. In `[9, 10]`, the match starts nine Unicode code points into the name and covers the next ten. That’s enough to [highlight the match](/search/highlights) in Wireless <mark>Headphones</mark>.
+Read the primary key from `hit.id` and the name from `hit.fields.name`. In `[9, 10]`, the match starts nine Unicode code points into the name and covers the next ten. That’s enough to [highlight the match](/search/highlights) in Wireless <mark>Headphones</mark>. The empty `missing` list means the product matched every word you typed.
 
 Repeat the search with an account that can’t read that product. If both accounts find it, [check the read policy](/setup/permissions). If neither finds it, [check the request and session](/reference/troubleshooting). Run this test in your app because a database administrator in SQL Editor can see rows that your users can’t.
 
