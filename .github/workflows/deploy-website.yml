@@ -40,6 +40,11 @@ on:
       - 'LICENSE'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      mode:
+        description: Run the release verification or deploy a verified release.
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -50,8 +55,11 @@ concurrency:
 
 jobs:
   verify:
+    if: inputs.mode != 'deploy'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -85,8 +93,11 @@ jobs:
           node packages/cli/test-postgres.mjs
       - name: Exercise the packaged client and browser examples
         run: |
-          export KS_WORK="$(mktemp -d)"
-          export CHROMIUM="$(command -v google-chrome)"
+          KS_WORK=$(mktemp -d)
+          export KS_WORK
+          echo "KS_WORK=$KS_WORK" >> "$GITHUB_ENV"
+          CHROMIUM=$(command -v google-chrome)
+          export CHROMIUM
           test -x "$CHROMIUM"
           npm --prefix tests/browser ci --ignore-scripts --no-fund --no-audit
           node tests/browser/sections.mjs "$RUNNER_TEMP/site/.vitepress/dist"
@@ -101,12 +112,25 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           NODE_ENV=production npm run build
           npm run verify:demo
+      - name: Save the tested npm tarball
+        if: inputs.mode == 'verify'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: npm-release
+          path: ${{ env.KS_WORK }}/node/kizunasearch-*.tgz
+          if-no-files-found: error
+          retention-days: 7
 
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      !cancelled() && ((inputs.mode == 'deploy' && needs.verify.result == 'skipped') ||
+      (inputs.mode != 'verify' && needs.verify.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    concurrency:
+      group: kizunasearch-website-production
     permissions:
       contents: read
       id-token: write
@@ -121,6 +145,10 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Check that the CLI version is available on npm
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          test "$(npm view "kizunasearch@$version" version --prefer-online --fetch-retries=0)" = "$version"
       - name: Prepare the production build
         run: |
           rustup target add wasm32-unknown-unknown

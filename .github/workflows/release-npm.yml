@@ -1,0 +1,153 @@
+name: release-npm
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in the CLI manifest, without the leading v.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: kizunasearch-npm-release
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the release revision and version
+        id: version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+            version=${GITHUB_REF_NAME#v}
+          else
+            test "$GITHUB_REF" = refs/heads/main
+            version=$VERSION_INPUT
+          fi
+          test "$version" = "$(node -p "require('./packages/cli/package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z][0-9A-Za-z.-]*)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: guard
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-website.yml
+    with:
+      mode: verify
+
+  publish:
+    needs: [guard, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      integrity: ${{ steps.publish.outputs.integrity }}
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: npm-release
+      - name: Pin npm for trusted publishing
+        run: npm install --global npm@11.20.0 --ignore-scripts --no-audit --no-fund
+      - name: Publish the tested tarball with OpenID Connect
+        id: publish
+        env:
+          RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          versions=$(npm view kizunasearch versions --json --prefer-online --fetch-retries=0)
+          jq -e 'type == "array"' <<< "$versions" >/dev/null
+          if jq -e --arg version "$RELEASE_VERSION" 'index($version) != null' <<< "$versions" >/dev/null; then
+            echo "kizunasearch@$RELEASE_VERSION is already published."
+            exit 0
+          fi
+          tag=latest
+          if [[ "$RELEASE_VERSION" == *-* ]] && jq -e 'any(.[]; contains("-") | not)' <<< "$versions" >/dev/null; then
+            prerelease=${RELEASE_VERSION#*-}
+            tag=${prerelease%%.*}
+          fi
+          archive=kizunasearch-$RELEASE_VERSION.tgz
+          test -f "$archive"
+          npm publish "./$archive" --access public --tag "$tag" --ignore-scripts --fetch-retries=0
+          echo "integrity=sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" >> "$GITHUB_OUTPUT"
+
+  registry:
+    needs: [guard, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Wait for npm and verify the uploaded bytes
+        env:
+          RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+          RELEASE_INTEGRITY: ${{ needs.publish.outputs.integrity }}
+        run: |
+          for attempt in {1..30}; do
+            if integrity=$(npm view "kizunasearch@$RELEASE_VERSION" dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=10000) && [[ -n "$integrity" ]]; then
+              if [[ -n "$RELEASE_INTEGRITY" && "$integrity" != "$RELEASE_INTEGRITY" ]]; then
+                echo "::error::The published tarball differs from the tested tarball."
+                exit 1
+              fi
+              exit 0
+            fi
+            echo "Waiting for npm to serve $RELEASE_VERSION ($attempt/30)."
+            sleep 10
+          done
+          echo "::error::kizunasearch@$RELEASE_VERSION is not yet available on npm."
+          exit 1
+      - name: Test the JavaScript and TypeScript clients from npm
+        env:
+          npm_config_min_release_age_exclude: kizunasearch
+        run: |
+          KS_WORK=$(mktemp -d)
+          export KS_WORK
+          node tests/acceptance/setup.mjs --registry javascript
+          node tests/acceptance/run.mjs --registry javascript typescript
+
+  deploy:
+    needs: registry
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-website.yml
+    with:
+      mode: deploy
+    secrets: inherit
