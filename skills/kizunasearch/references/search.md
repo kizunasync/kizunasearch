@@ -1,6 +1,6 @@
 # Query and rank results
 
-KizunaSearch 0.1.1-alpha.3
+KizunaSearch 0.1.1-alpha.4
 
 ## Arguments
 

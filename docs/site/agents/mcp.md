@@ -30,7 +30,7 @@ Add this entry to your editor’s MCP configuration. Replace `/path/to/tables.js
 
 The server exchanges JSON-RPC messages over standard input and output. The host chooses which catalog or managed project to make available. The default tools can inspect and plan. They cannot change the target, read arbitrary files or apply a migration.
 
-To keep the CLI version fixed, replace `kizunasearch` in the arguments with `kizunasearch@0.1.1-alpha.3`. Start with a catalog containing only the metadata that the agent needs. Keep your database password and service role key out of the config.
+To keep the CLI version fixed, replace `kizunasearch` in the arguments with `kizunasearch@0.1.1-alpha.4`. Start with a catalog containing only the metadata that the agent needs. Keep your database password and service role key out of the config.
 
 ## Ask for the smallest useful plan
 

@@ -77,7 +77,7 @@ Use `--output-format=json` for a single response. A version check produces this 
 
 ```json
 {
-  "version": "0.1.1-alpha.3",
+  "version": "0.1.1-alpha.4",
   "target": null,
   "command": "version",
   "status": "ok",

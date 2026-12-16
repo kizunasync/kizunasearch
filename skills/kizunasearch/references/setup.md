@@ -1,6 +1,6 @@
 # Set up a table
 
-KizunaSearch 0.1.1-alpha.3
+KizunaSearch 0.1.1-alpha.4
 
 ## Check the table
 
@@ -185,7 +185,7 @@ The list after `--search` replaces the previous selection, and the list after `-
 
 Updating the CLI doesn’t change a search that is already installed. A search installed with a release before 0.1.1-alpha.2 doesn’t match the words of one query across several fields, doesn’t return `missing` and rejects the `matching` and `prefix` [options](https://search.kizunasync.com/search/matching#require-literal-words). Its indexes also don’t match `srl` to `S.R.L.`. The `info` and `inspect` commands mark such a search with `"outdated": true`. To rebuild the search, export the schema again and run `edit` without `--search` or `--return`, which keeps the installed fields.
 
-Version 0.1.1-alpha.3 also marks fragment searches from alpha.2 as outdated. Use the same edit to get the faster [partial-word matching](https://search.kizunasync.com/search/matching#match-partial-words). Review and apply the migration before testing the updated function.
+Version 0.1.1-alpha.4 also marks fragment searches from alpha.2 as outdated. Use the same edit to get the faster [partial-word matching](https://search.kizunasync.com/search/matching#match-partial-words). Review and apply the migration before testing the updated function.
 
 ```sh
 npx kizunasearch edit --catalog latest.json --table products --out upgrade.sql
