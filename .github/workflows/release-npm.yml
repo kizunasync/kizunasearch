@@ -133,6 +133,12 @@ jobs:
           done
           echo "::error::kizunasearch@$RELEASE_VERSION is not yet available on npm."
           exit 1
+      - name: Build the acceptance fixtures
+        run: |
+          rustup target add wasm32-unknown-unknown
+          node scripts/build-core.mjs
+          npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
+          npm --prefix docs run prepare:example
       - name: Test the JavaScript and TypeScript clients from npm
         env:
           npm_config_min_release_age_exclude: kizunasearch
