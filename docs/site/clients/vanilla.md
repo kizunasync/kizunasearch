@@ -13,64 +13,13 @@ The [setup guide](/guide) lets you search `products` by `name` and show the name
 
 Use the client that signs users in. If you’re [connecting to Supabase](https://supabase.com/docs/reference/javascript/initializing) for the first time, install the JavaScript client in your app.
 
-::: code-group
-
-```sh [npm]
-npm install @supabase/supabase-js
-```
-
-```sh [pnpm]
-pnpm add @supabase/supabase-js
-```
-
-```sh [yarn]
-yarn add @supabase/supabase-js
-```
-
-```sh [bun]
-bun add @supabase/supabase-js
-```
-
-:::
-
-For a browser app built with Vite, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the project’s Connect dialog. Create the client once in a module.
-
-```dotenv
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-```
+<!--@include: ../../shared/supabase-install.md-->
 
 <ClientSetup platform="vanilla" />
 
 Sign in with an account that can read the row. A publishable key by itself uses anonymous access.
 
-## 2. Choose how to call search
-
-The **KizunaSearch SDK** lets you write `withSearch(supabase).from('products')`. To call `kizunasearch_products` directly, skip the installation step and choose [Supabase RPC](https://supabase.com/docs/reference/javascript/rpc) in the examples. Both options use the same session.
-
-### Install the optional SDK
-
-Install [kizunasearch](https://www.npmjs.com/package/kizunasearch) in your app. It exports `withSearch` and includes TypeScript declarations.
-
-::: code-group
-
-```sh [npm]
-npm install kizunasearch
-```
-
-```sh [pnpm]
-pnpm add kizunasearch
-```
-
-```sh [yarn]
-yarn add kizunasearch
-```
-
-```sh [bun]
-bun add kizunasearch
-```
-
-:::
+<!--@include: ../../shared/client-search.md-->
 
 ### Run your first query
 

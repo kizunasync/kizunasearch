@@ -31,7 +31,7 @@ bun add kizunasearch
 
 :::
 
-Check your installed version with `npx kizunasearch --version`. This guide covers `0.1.1-alpha.2`. For a repeatable run, specify the version, for example `npx kizunasearch@0.1.1-alpha.2 --version`.
+Check your installed version with `npx kizunasearch --version`. This guide covers `0.1.1-alpha.3`. For a repeatable run, specify the version, for example `npx kizunasearch@0.1.1-alpha.3 --version`.
 
 ## Choose a package runner
 

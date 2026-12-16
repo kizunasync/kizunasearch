@@ -1,10 +1,19 @@
-export const prefix = 'KizunaSearch:v3 '
-/** Marker prefix of releases before 0.1.1-alpha.2, accepted when reading and removing their objects. */
-export const legacyPrefix = 'KizunaSearch:v2 '
+const fragmentPrefix = 'KizunaSearch:v4 '
+const currentPrefix = 'KizunaSearch:v3 '
+const legacyPrefixes = [currentPrefix, 'KizunaSearch:v2 ']
+export const markerPrefixes = [fragmentPrefix, ...legacyPrefixes]
+export const catalogMarkerPattern = '^(' + markerPrefixes.join('|') + ')'
+export const markerPrefix = config => config.fragments ? fragmentPrefix : currentPrefix
 export const signature = () => 'text,text,text,jsonb'
-export const marker = config => prefix + JSON.stringify(config)
+export const marker = config => markerPrefix(config) + JSON.stringify(config)
 export const tagged = (config, index) => `comment on index public."${index}" is '${marker(config)}';`
 export const wordColumn = type => type === 'text' || type === 'varchar' || type === 'text[]'
+
+export function searchFunctionAccess(config, declaration) {
+  return `comment on function ${declaration} is '${marker(config)}';
+revoke all on function ${declaration} from public, anon, authenticated;
+grant execute on function ${declaration} to ${config.roles.join(', ')};`
+}
 
 export function searchIndex(table, position, type) {
   return { name: 'ss_' + table + '_' + (position + 1), method: type === 'numeric' ? 'btree' : 'pgroonga' }
@@ -21,7 +30,8 @@ export function removal(previous, advanced) {
     ...search.map((column, i) => searchIndex(table, i, previous.types[column])),
     ...advanced.indexes
   ]
-  const owned = `('${marker(previous)}', '${legacyPrefix + JSON.stringify(previous)}')`
+  const compatible = previous.fragments ? markerPrefixes : legacyPrefixes
+  const owned = '(' + compatible.map(prefix => `'${prefix + JSON.stringify(previous)}'`).join(', ') + ')'
   return `lock table public."${table}" in share row exclusive mode;
 do $ownership$
 begin

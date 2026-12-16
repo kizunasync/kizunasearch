@@ -2,7 +2,7 @@ import { snippets } from './snippets.mjs'
 import { fragmentSQL } from './fragments.mjs'
 import { pageSQL } from './page.mjs'
 import { features, rankedQuery } from './advanced.mjs'
-import { legacyPrefix, marker, prefix, tagged, removal, searchIndex, signature } from './lifecycle.mjs'
+import { catalogMarkerPattern, markerPrefix, markerPrefixes, removal, searchFunctionAccess, searchIndex, signature, tagged } from './lifecycle.mjs'
 import { compile } from './core.mjs'
 import { highlightWords, matchingOptions, missingWords, optionChecks, optionColumns, strictBody, tierOrder, tierScore, tieredCTEs, typoSQL, wordColumn } from './tiers.mjs'
 
@@ -11,7 +11,7 @@ from (
   select c.relname as name, c.relrowsecurity as rls,
     (select obj_description(p.oid, 'pg_proc') from pg_proc p
       where p.pronamespace = n.oid and p.proname = 'kizunasearch_' || c.relname
-        and p.pronargs in (3,4) and not p.prosecdef and obj_description(p.oid,'pg_proc') ~ '^KizunaSearch:v[23] '
+        and p.pronargs in (3,4) and not p.prosecdef and obj_description(p.oid,'pg_proc') ~ '${catalogMarkerPattern}'
       order by p.pronargs desc limit 1) as installed,
     (select a.attname from pg_index i
      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
@@ -121,12 +121,12 @@ export function fromCatalog(value) {
       name: t.name, key: t.key || '', rls: typeof t.rls === 'boolean' ? t.rls : null,
       columns: t.columns.map(c => ({ name: c.name, type: c.type }))
     }
-    const tagged = typeof t.installed === 'string' && [prefix, legacyPrefix].find(start => t.installed.startsWith(start))
+    const tagged = typeof t.installed === 'string' && markerPrefixes.find(start => t.installed.startsWith(start))
     if (tagged || (t.installed && typeof t.installed === 'object')) {
       const previous = tagged ? JSON.parse(t.installed.slice(tagged.length)) : t.installed
       if (previous.table !== t.name) throw Error('The installed search belongs to another table.')
       table.installed = canonical(previous).config
-      if (tagged ? tagged === legacyPrefix : t.outdated === true) table.outdated = true
+      if (tagged ? tagged !== markerPrefix(table.installed) : t.outdated === true) table.outdated = true
     }
     return table
   })
@@ -233,7 +233,7 @@ function canonical(input) {
 export function plan(input, operation = 'setup', previous = null) {
   if (!['setup', 'edit', 'delete'].includes(operation)) throw Error('Unknown migration operation.')
   const {config, specs, rpc, relation, col} = canonical(input)
-  const {table, key, search, roles: audience} = config
+  const {table, key, search} = config
   const old = operation === 'setup' ? null : canonical(previous ?? (operation === 'delete' ? input : {})).config
   if (old && old.table !== table) throw Error('Choose the same table for both configurations.')
   const {fields, highlights, added, removed, changed} = compile(config, old)
@@ -349,9 +349,7 @@ set search_path = pg_catalog, extensions
 as $search$
 ${strictBody(extra.enabled ? rankedQuery(config, parts) : plain)}
 $search$;
-comment on function public."${rpc}"(${args}) is '${marker(config)}';
-revoke all on function public."${rpc}"(${args}) from public, anon, authenticated;
-grant execute on function public."${rpc}"(${args}) to ${audience.join(', ')};
+${searchFunctionAccess(config, `public."${rpc}"(${args})`)}
 
 ${pageSQL(config, parts)}
 commit;

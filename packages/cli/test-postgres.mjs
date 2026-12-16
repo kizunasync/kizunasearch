@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { diagnose, diagnosticSQL } from './checks.mjs'
+import { fragmentInputSQL } from './fragments.mjs'
 import { catalogSQL, fromCatalog, fieldType, plan } from './planner.mjs'
 
 const docker = (args, input) => execFileSync('docker', args, {
@@ -170,7 +171,36 @@ try {
   const installed = () => fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'products').installed
   assert.deepEqual(installed(),result.config)
   const fragments = plan({...result.config,fragments:true},'edit',installed())
-  sql(fragments.sql)
+  sql(fragments.sql.replaceAll('KizunaSearch:v4 ', 'KizunaSearch:v3 '))
+  const olderFragments = () => fromCatalog(JSON.parse(sql(catalogSQL))).find(t => t.name === 'products')
+  assert.equal(olderFragments().outdated, true)
+  sql(plan(fragments.config, 'edit', olderFragments().installed).sql)
+  assert.equal(olderFragments().outdated, undefined)
+
+  const [matches, missed] = sql(`set role authenticated;
+with recursive labels(label, size) as (
+  values (''::text, 0)
+  union all select label || c, size + 1 from labels cross join unnest(array['a','b','1','-']) t(c) where size < 6
+), active(raw, prefix) as (
+  select a.c || b.c || c.c || d.c, true
+    from unnest(array['a','b','1']) a(c), unnest(array['a','b','1']) b(c),
+         unnest(array['a','b','1']) c(c), unnest(array['a','b','1']) d(c)
+  union all select raw, true from unnest(array['ab','a ab','aa aa aa aa aa','aa 11','ababa','aaabba',
+    'baabba','ababa aa','Éclat','ec la','ec la!', 'a😀aa']) q(raw)
+), gate as (select true as bare), fragment_input as materialized (
+    ${fragmentInputSQL}
+), samples as (
+  select label from labels where size = 6
+  union all select 'Éclat' union all select 'İncir' union all select 'aaaba-ba'
+), expected as materialized (
+  select active.raw, label from samples cross join active
+  where public.ks_fragments_products(label, active.raw) is not null
+)
+select count(*), count(*) filter (where fragment_input.raw is null or
+  (candidate is not null and lower(left(label,256)) !~ candidate))
+from expected left join fragment_input using (raw);`).split('|').map(Number)
+  assert.ok(matches > 2500)
+  assert.equal(missed, 0, 'a successful fragment match must survive the candidate filter')
   sql("insert into public.products values (30,'Wireless Speaker','Test',true)")
   const examples = [
     ['headpones','1',['Headp','ones']], ['head phones','1',['Head','phones']], ['headpphones','1',['Headphones']],
@@ -445,14 +475,20 @@ try {
   assert.equal(registryPage('anna ross').total, 2)
   assert.equal(registryPage('anna ross', {matching:'all'}).total, 3)
   assert.equal(registryPage('livia', {matching:'some'}).total, 0)
-  const threshold = call => asTeam('north', `begin;
-    set local pgroonga.match_escalation_threshold = 5;
-    ${call};
-    select current_setting('pgroonga.match_escalation_threshold');
-    commit;`).split('\n').at(-1)
-  assert.equal(threshold(`select count(*) from public.kizunasearch_registry('ada')`), '5')
-  assert.equal(threshold(`select public.kizunasearch_registry_page('ada', page => '{"limit":2}') is not null`), '5')
-  assert.equal(threshold(`select count(*) from public.ks_typos_registry('mancino', null)`), '5')
+  for (const threshold of [-1, 0, 1, 5, 100]) {
+    for (const call of [
+      "select count(*) from public.kizunasearch_registry('ada')",
+      "select public.kizunasearch_registry_page('ada', page => '{\"limit\":2}') is not null",
+      "select count(*) from public.ks_typos_registry('mancino', null)",
+    ]) {
+      const observed = asTeam('north', `begin;
+        set local pgroonga.match_escalation_threshold = ${threshold};
+        ${call};
+        select current_setting('pgroonga.match_escalation_threshold');
+        commit;`).split('\n').at(-1)
+      assert.equal(observed, String(threshold), call)
+    }
+  }
   const registryChecks = () => Object.fromEntries(JSON.parse(sql(diagnosticSQL(registry.config))).map(item => [item.id, item.ok]))
   assert.ok(Object.values(registryChecks()).every(Boolean))
   const stamp = sql(`select obj_description('public.kizunasearch_registry_page(text,text,text,jsonb,jsonb)'::regprocedure, 'pg_proc')`)

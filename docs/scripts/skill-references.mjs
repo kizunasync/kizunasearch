@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 const selections = {
   setup: ['Set up a table', {
@@ -64,4 +66,19 @@ export function prepareSkill(manual, version, update = false) {
     writeFileSync(new URL(filename, cli), content)
   }
   return files
+}
+
+export function skillArchive(files, source, stage) {
+  // Skill discovery caches the ZIP digest. Normalize checkout times and file modes.
+  const zipEpoch = Date.UTC(1980, 0, 1) / 1000
+  for (const name of files) {
+    const file = join(stage, name)
+    mkdirSync(dirname(file), { recursive: true })
+    copyFileSync(join(source, name), file)
+    chmodSync(file, 0o644)
+    utimesSync(file, zipEpoch, zipEpoch)
+  }
+  return execFileSync('zip', ['-X', '-0', '-q', '-', ...files], {
+    cwd: stage, env: { ...process.env, TZ: 'UTC' },
+  })
 }

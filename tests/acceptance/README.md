@@ -18,6 +18,18 @@ The installer packs the CLI and its client export using npm. The TypeScript runn
 
 The comparison test checks 16 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks matching IDs and the highlight ranges for the example shown on the site. It also checks the direct RPC response, PostgreSQL’s prefix operator and a private row that must stay hidden.
 
+## Replay a Typesense migration
+
+The Typesense suite runs against Typesense 30.2 and generated KizunaSearch functions through PostgREST. After building the CLI, run it from the repository root. Docker starts both engines on loopback using synthetic records. The website verification and npm release workflows also run this suite.
+
+```sh
+node --test tests/conformance/typesense.mjs
+```
+
+The fixture checks when the company list, palette and picker can match a PEC address, how the invoice store and palette search `fatture`, and which company identifiers the monitoring picker uses. It compares the accountant’s three-collection key with database row policies, including records assigned to another user. It also checks sorting, pagination, groups, facets, exact and range filters, typo settings and highlights. The name and company cases replay searches such as `acme s.r.l.`, `ada bianchi sart`, `livia moran sart` and `rossi`.
+
+Each comparison asserts explicit expected results for both engines. The fixture uses separate company projections for caller-specific field lists and equality predicates for its closed set of invoice statuses. Cases with different results record the differences in field selection, overdue exclusions, query operators, earlier-word prefixes and tied ordering. The fixture also checks the 16-column limit. The test uses the [search parameter definitions](https://typesense.org/docs/30.2/api/search.html) and [scoped key behavior](https://typesense.org/docs/30.2/api/api-keys.html) from the pinned Typesense version.
+
 ## Add more languages
 
 The setup and test commands take one or more runner names. Omitting them selects every language. Python and its asynchronous client share one installation. JavaScript and TypeScript share another.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { AxeBuilder } from '@axe-core/playwright'
 import { writeFile } from 'node:fs/promises'
+import { observations } from '../../docs/shared/comparison.mjs'
 
 const origin = 'https://search.kizunasync.com'
 const local = 'http://127.0.0.1:64420'
@@ -168,8 +169,14 @@ try {
   assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 16)
   await selectQuery('wir less')
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wir', 'less'])
-  await selectQuery('"wireless headphones"')
-  assert.deepEqual(await totals(), ['1 match', '0 matches'])
+  const matchCount = hits => hits.length + (hits.length === 1 ? ' match' : ' matches')
+  for (const enabled of [true, false]) {
+    if (await fragmentToggle.isChecked() !== enabled) await fragmentToggle.click()
+    for (const item of observations) {
+      await selectQuery(item.q)
+      assert.deepEqual(await totals(), [matchCount(item.basic), matchCount(enabled ? item.sdk : item.standard)], item.q)
+    }
+  }
   await click('.more-queries')
   assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 6)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -193,7 +200,7 @@ try {
   assert.equal(await rows.count(), 24)
   assert.deepEqual(await firstFeatures(), ['columns', 'index', 'weights'])
   await selectQuery('wireless -headphones')
-  assert.deepEqual(await page.locator('.sample-head span').allTextContents(), ['2 matches', '0 matches'])
+  assert.deepEqual(await totals(), ['2 matches', '6 matches'])
   await selectQuery('headph')
   assert((await page.locator('.ks-compare .explanation').textContent()).includes('headph:*'))
   await capture('.ks-compare .experiment', 'compare-dark')
@@ -307,14 +314,17 @@ try {
   await fullCatalog()
   const guideLink = page.getByRole('dialog').getByRole('link', { name: 'React guide' })
   assert.equal(await guideLink.getAttribute('href'), '/examples/cmdk')
-  await page.locator('.try').press('Enter')
-  assert.equal(await input.inputValue(), 'headpones')
-  await page.locator('.response-time').waitFor()
-  await page.locator('.input-bar button').press('Enter')
-  await input.waitFor({ state: 'hidden' })
-  assert.equal(await page.locator('h1').textContent(), 'Audio catalog')
-  await page.keyboard.press('Control+k')
-  await fullCatalog()
+  for (const term of ['headpones', 'vinyl', 'guitar']) {
+    await input.press('ArrowDown')
+    await page.getByRole('button', { name: 'Try “' + term + '”' }).press('Enter')
+    assert.equal(await input.inputValue(), term)
+    await page.locator('.response-time').waitFor()
+    await page.locator('.input-bar button').press('Enter')
+    await input.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('h1').textContent(), 'Audio catalog')
+    await page.keyboard.press('Control+k')
+    await fullCatalog()
+  }
   await page.route('**/api/catalog', route => route.fulfill({ status: 403, body: '' }), { times: 1 })
   await input.fill('wispeker')
   await page.getByRole('button', { name: 'Retry' }).press('Enter')

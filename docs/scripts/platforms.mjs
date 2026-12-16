@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { homeFaqMarkdown } from '../shared/home-faq.mjs'
 import { productDescription } from '../navigation.mjs'
 import { sdkNotice } from '../shared/availability.mjs'
@@ -50,7 +51,9 @@ export function expandPlatforms(text, { quick, full, catalog }) {
 }
 
 export function manualPage(raw, examples, slug) {
-  const body = expandPlatforms(raw, examples)
+  const source = raw.replace(/<!--@include: \.\.\/\.\.\/shared\/(client-search|supabase-install)\.md-->/g,
+    (_, name) => readFileSync(new URL('../shared/' + name + '.md', import.meta.url), 'utf8').trimEnd())
+  const body = expandPlatforms(source, examples)
     .replace(/^---\n[\s\S]*?\n---\n+/, '')
     .replace(/^::: code-group\s*$/gm, '')
     .replace(/^```(\w+) \[([^\]]+)\]$/gm, '**$2**\n\n```$1')

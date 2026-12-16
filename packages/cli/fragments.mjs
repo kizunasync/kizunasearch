@@ -1,4 +1,15 @@
-import { marker } from './lifecycle.mjs'
+import { searchFunctionAccess } from './lifecycle.mjs'
+
+/** A split uses adjacent words. Its first term starts a word and both terms keep their first and last letters. */
+export const fragmentInputSQL = `select raw, case
+      when raw collate "C" ~ '^[a-z0-9]{4}$' then '(^|[^[:alnum:]])' || left(raw,2)
+      when raw collate "C" ~ '^[a-z0-9]+$' then
+        '(^|[^[:alnum:]])' || left(raw,1) || '[[:alnum:]]*([^[:alnum:]]+[[:alnum:]]*)?' || right(raw,1)
+      end as candidate
+    from active where (select bare from gate) and prefix
+      and (raw collate "C" !~ '^[a-z0-9 ]+$' or
+        (char_length(raw) >= 4 and raw collate "C" !~ '(^| )[a-z0-9]( |$)'
+          and cardinality(regexp_split_to_array(raw,' +')) <= 4))`
 
 export function fragmentSQL(config) {
   if (!config.fragments) return ''
@@ -97,7 +108,5 @@ begin
   return null;
 end
 $fragments$;
-comment on function ${name}(text,text) is '${marker(config)}';
-revoke all on function ${name}(text,text) from public, anon, authenticated;
-grant execute on function ${name}(text,text) to ${config.roles.join(', ')};`
+${searchFunctionAccess(config, name + '(text,text)')}`
 }

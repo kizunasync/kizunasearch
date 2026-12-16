@@ -127,21 +127,26 @@ test('only an owner-approved host lists a write tool and accepts that one digest
   assert.equal(writes.length, 1)
 })
 
-test('a rebuilt search from an earlier release reads as unchanged after a rollback', async t => {
-  const { path, root, save, table, writes } = fixture(t)
-  await save()
-  const { config } = JSON.parse(readFileSync(path, 'utf8'))
-  const legacy = 'KizunaSearch:v2 ' + JSON.stringify(config)
-  table.installed = legacy
-  const flags = await save('edit', join(root, 'edit.json'))
-  const approved = { ...host, review: await reviewedChange(flags, 'mcp') }
-  const invoke = async name => JSON.parse((await call(approved, name, { sha256: flags.sha256 })).result.content[0].text)
-  assert.equal((await invoke('apply_index')).alreadyApplied, false)
-  assert.equal(table.installed, marker(config))
-  table.installed = legacy
-  assert.equal((await invoke('get_index_status')).observed, 'unchanged')
-  assert.equal((await call(approved, 'apply_index', { sha256: flags.sha256 })).result.isError, true)
-  assert.equal(writes.length, 1)
+test('rolling back a rebuild restores the earlier search state for each legacy marker', async t => {
+  for (const [fragments, version] of [[false, 2], [true, 2], [true, 3]]) {
+    await t.test(`v${version} with fragments ${fragments}`, async t => {
+      const { path, root, save, table, writes } = fixture(t)
+      await save('setup', path, { fragments })
+      const { config } = JSON.parse(readFileSync(path, 'utf8'))
+      const legacy = `KizunaSearch:v${version} ` + JSON.stringify(config)
+      table.installed = legacy
+      const flags = await save('edit', join(root, 'edit.json'))
+      const approved = { ...host, review: await reviewedChange(flags, 'mcp') }
+      const invoke = async name => JSON.parse((await call(approved, name, { sha256: flags.sha256 })).result.content[0].text)
+      assert.equal((await invoke('apply_index')).alreadyApplied, false)
+      assert.equal(table.installed, marker(config))
+      assert.equal((await invoke('get_index_status')).observed, 'verified')
+      table.installed = legacy
+      assert.equal((await invoke('get_index_status')).observed, 'unchanged')
+      assert.equal((await call(approved, 'apply_index', { sha256: flags.sha256 })).result.isError, true)
+      assert.equal(writes.length, 1)
+    })
+  }
 })
 
 test('a receipt from an earlier release still verifies the search it installed', async t => {

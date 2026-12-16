@@ -21,7 +21,7 @@ test('standalone Studio serves the manual, examples and the same agent Markdown'
     assert.equal(guide.status, 200)
     const text = await guide.text()
     assert.equal(createHash('sha256').update(text).digest('hex'), entry.sha256)
-    assert.doesNotMatch(text, /<PlatformExamples|<AgentPrompt|<CommandPreview|<PlacesDemo|<ClientSetup/)
+    assert.doesNotMatch(text, /<PlatformExamples|<AgentPrompt|<CommandPreview|<PlacesDemo|<ClientSetup|<!--\s*@include:/, entry.id)
     assert.doesNotMatch(text, /\bvendor\/|\.tgz\b|file:\.{1,2}\//, entry.id)
     const rendered = await request(entry.url)
     assert.equal(rendered.status, 200)
@@ -31,10 +31,24 @@ test('standalone Studio serves the manual, examples and the same agent Markdown'
     assert(html.get(path)?.includes('<h1'))
   }
   assert.match(html.get('search/matching'), /<mark>Wi<\/mark>reless <mark>Spe<\/mark>a<mark>ker<\/mark>/)
-  assert.match(html.get('clients/react'), /pnpm add kizunasearch/)
+  for (const client of ['expo', 'react', 'svelte', 'typescript', 'vanilla', 'vue']) {
+    for (const install of ['npm install', 'pnpm add', 'yarn add', 'bun add']) {
+      assert(html.get('clients/' + client).includes(install + ' kizunasearch'), client + ' ' + install)
+    }
+  }
   assert.match(html.get('clients/react'), /src="\/assets\/reader\.js"/)
   assert.match((await request('/assets/reader.js')).headers.get('content-type'), /javascript/)
   assert.match(html.get('clients/vue'), /createClient\(url, key\)/)
+  const development = html.get('contributing/development')
+  for (const image of ['og.png', 'og-animated.gif', 'github.png']) {
+    assert(development.includes('href="https://search.kizunasync.com/images/' + image + '"'), image)
+  }
+  const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  const repository = 'https://github.com/kizunasync/kizunasearch'
+  assert.equal(manifest.repository.url, 'git+' + repository + '.git')
+  for (const suffix of ['', '/blob/main/tests/acceptance/README.md']) {
+    assert(development.includes('href="' + repository + suffix + '"'), suffix)
+  }
   const resources = new Set()
   for (const doc of html.values()) {
     for (const [, file] of doc.matchAll(/(?:href|src)="(\/[^"#]+)"/g)) resources.add(file)

@@ -1,8 +1,8 @@
 import { rankedQuery } from './advanced.mjs'
-import { marker } from './lifecycle.mjs'
+import { marker, searchFunctionAccess } from './lifecycle.mjs'
 
 export function pageSQL(config, parts) {
-  const { table, roles, return: fields } = config
+  const { table, return: fields } = config
   const names = 'array[' + fields.map(name => "'" + name + "'").join(',') + ']::text[]'
   const id = 'public."kizunasearch_' + table + '_page"'
   const signature = id + '(text,text,text,jsonb,jsonb)'
@@ -106,7 +106,5 @@ ${query}
   return response;
 end
 $page$;
-comment on function ${signature} is '${marker(config)}';
-revoke all on function ${signature} from public, anon, authenticated;
-grant execute on function ${signature} to ${roles.join(', ')};`
+${searchFunctionAccess(config, signature)}`
 }

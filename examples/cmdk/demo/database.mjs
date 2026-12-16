@@ -24,9 +24,9 @@ async function waitFor(name, ready) {
   throw new Error(name + ' did not start in time.')
 }
 
-function anonToken() {
+function signToken(claims) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
-  const body = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ role: 'anon' })
+  const body = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode(claims)
   return body + '.' + createHmac('sha256', secret).update(body).digest('base64url')
 }
 
@@ -40,7 +40,7 @@ process.once('exit', () => {
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => process.exit())
 
 
-export async function startFixture(...scripts) {
+async function startDatabase(scripts, roles) {
   if (containers.length) throw Error('A disposable fixture is already running in this process.')
   const db = start(
     '--tmpfs', '/var/lib/postgresql/data', '--publish', '127.0.0.1::3000',
@@ -52,7 +52,8 @@ export async function startFixture(...scripts) {
     catch { return false }
   })
   docker(['exec', '-i', db, 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'],
-    scripts.join('\n') + "\ncreate role cmdk_api login noinherit password '" + password + "'; grant anon to cmdk_api;")
+    scripts.join('\n') + "\ncreate role cmdk_api login noinherit password '" + password +
+    "'; grant " + roles.join(', ') + " to cmdk_api;")
   start('--network', 'container:' + db,
     '-e', 'PGRST_DB_URI=postgres://cmdk_api:' + password + '@127.0.0.1:5432/postgres',
     '-e', 'PGRST_DB_ANON_ROLE=anon', '-e', 'PGRST_JWT_SECRET=' + secret, 'postgrest/postgrest:v14.18')
@@ -62,5 +63,17 @@ export async function startFixture(...scripts) {
     try { return (await fetch(target + '/')).ok }
     catch { return false }
   })
-  return { target, anonToken }
+  return { target, anonToken: () => signToken({ role: 'anon' }) }
+}
+
+export function startFixture(...scripts) {
+  return startDatabase(scripts, ['anon'])
+}
+
+export async function startAuthenticatedFixture(...scripts) {
+  const fixture = await startDatabase(scripts, ['anon', 'authenticated'])
+  return {
+    ...fixture,
+    token: claims => signToken({ ...claims, role: 'authenticated' }),
+  }
 }

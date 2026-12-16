@@ -5,7 +5,7 @@ description: Configure KizunaSearch on an existing Supabase table, replace a sea
 
 # KizunaSearch
 
-Check the installed version with `npx kizunasearch --version`. The references below describe 0.1.1-alpha.2. Use the CLI help to check which options the installed version supports.
+Check the installed version with `npx kizunasearch --version`. The references below describe 0.1.1-alpha.3. Use the CLI help to check which options the installed version supports.
 
 - For a new installation or a reviewed change, read [setup](references/setup.md).
 - For search parameters, how typed words match, the words a hit missed, field weights, highlights or cursors, read [search](references/search.md).

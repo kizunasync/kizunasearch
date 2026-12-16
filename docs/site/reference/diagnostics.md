@@ -67,7 +67,7 @@ Use an [authorized connection](/setup/connected-changes). Add `--config products
 | `select` | Check column grants, including the key, returned values and fields used for ranking. |
 | `read_policy` | Check for a permissive read policy for the role or public. Inspect inherited roles separately. |
 
-If a release before 0.1.1-alpha.2 installed the search, every `function`, `execute` and `index` check fails after you update the CLI. The current release records its settings on each function and index in a new format, gives every search function an `options` argument, adds a function for near spellings and indexes text so that `srl` also matches `S.R.L.`. Each of those failed checks has a hint to [rebuild the search](/setup/lifecycle#upgrade-an-earlier-installation) with an edit that keeps the installed fields.
+The `function`, `execute` and `index` checks flag searches installed before 0.1.1-alpha.2 and alpha.2 searches with partial-word matching enabled. The hints link to the [instructions for rebuilding a search](/setup/lifecycle#upgrade-an-earlier-installation) with an edit that keeps the installed fields.
 
 When you only have `tables.json`, replace `--remote="$PROJECT_REF"` with `--catalog tables.json`. The report marks the database checks as skipped and exits with code 1. Run the supplied SQL in the project's SQL Editor to see the live results.
 

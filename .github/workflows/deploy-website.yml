@@ -17,6 +17,7 @@ on:
       - 'examples/**'
       - 'tests/acceptance/**'
       - 'tests/browser/**'
+      - 'tests/conformance/**'
       - 'sdks/javascript/**'
       - 'packages/cli/**'
       - 'skills/kizunasearch/**'
@@ -31,6 +32,7 @@ on:
       - 'examples/**'
       - 'tests/acceptance/**'
       - 'tests/browser/**'
+      - 'tests/conformance/**'
       - 'sdks/javascript/**'
       - 'packages/cli/**'
       - 'skills/kizunasearch/**'
@@ -94,6 +96,8 @@ jobs:
           node --test packages/cli/*.test.mjs sdks/javascript/*.test.mjs tests/conformance/*.test.mjs
           python3 -B -m unittest discover -s sdks/python
           node packages/cli/test-postgres.mjs
+      - name: Replay Typesense search and access cases
+        run: node --test tests/conformance/typesense.mjs
       - name: Exercise the packaged client and browser examples
         run: |
           KS_WORK=$(mktemp -d)

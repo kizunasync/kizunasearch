@@ -1,4 +1,5 @@
-import { marker, wordColumn } from './lifecycle.mjs'
+import { fragmentInputSQL } from './fragments.mjs'
+import { searchFunctionAccess, wordColumn } from './lifecycle.mjs'
 
 export { wordColumn }
 
@@ -95,9 +96,13 @@ export function tieredCTEs({ specs, relation, key, scope, weights, fragments, ta
     from active i cross join fterms f
     join ${relation} p on ${col(spec.name)} &@~ pgroonga_condition(query => f.fterm, index_name => 'public.${spec.index}')
     where ${field(spec.name)}${where}`)].join('\n    union all\n    ') : 'select * from found where false'
-  const pieces = fragments && texts.length ? texts.map(spec => `select ${col(key)} as pk, ${spec.c} as col
-    from active i cross join ${relation} p
-    where (select bare from gate) and i.prefix and ${field(spec.name)}
+  const fragmentMatching = fragments && texts.length > 0
+  const fragmentInput = fragmentMatching ? `
+  ), fragment_input as materialized (
+    ${fragmentInputSQL}` : ''
+  const pieces = fragmentMatching ? texts.map(spec => `select ${col(key)} as pk, ${spec.c} as col
+    from fragment_input i cross join ${relation} p
+    where ${field(spec.name)} and (i.candidate is null or lower(left(${col(spec.name)}::text,256)) ~ i.candidate)
       and public."ks_fragments_${table}"(${col(spec.name)}::text, i.raw) is not null${where}`).join('\n    union all\n    ') : 'select pk, col from whole where false'
   const count = '(select count(*)::int from terms)'
   return `typed as (
@@ -124,7 +129,7 @@ export function tieredCTEs({ specs, relation, key, scope, weights, fragments, ta
     where (select bare from gate) and i.prefix and t.ord = (select max(ord) from typed)
       and char_length(t.word) between 4 and 16 and t.word ~ '^([[:alpha:]]+|[0-9]+)$'
   ), near as (
-    ${near}
+    ${near}${fragmentInput}
   ), pieces as (
     ${pieces}
   ), hits as (
@@ -218,7 +223,5 @@ begin
   perform set_config('pgroonga.match_escalation_threshold', coalesce(saved, '0'), true);
 end
 $typos$;
-comment on function ${name}(text,text) is '${marker(config)}';
-revoke all on function ${name}(text,text) from public, anon, authenticated;
-grant execute on function ${name}(text,text) to ${config.roles.join(', ')};`
+${searchFunctionAccess(config, name + '(text,text)')}`
 }

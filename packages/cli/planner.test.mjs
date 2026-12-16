@@ -219,3 +219,48 @@ test('matches words across fields with per-call options, near spellings and loos
   assert.doesNotMatch(inherited, /native code/)
   assert.match(plan({ ...sample, return: ['name', 'brand'], fragments: true }).sql, /coalesce\(case when \(select bare from gate\) and i\.prefix then public\."ks_fragments_products"/)
 })
+
+test('accepts exactly 16 columns when search and return lists overlap', () => {
+  const names = Array.from({ length: 17 }, (_, index) => 'f' + (index + 1))
+  for (let count = 1; count <= 16; count++) {
+    const search = names.slice(0, count)
+    const returned = [names[0], ...names.slice(count, 16)]
+    assert.equal(new Set([...search, ...returned]).size, 16)
+    const { config } = plan({ ...sample, search, return: returned })
+    assert.deepEqual(config.search, search)
+    assert.deepEqual(config.return, returned)
+
+    const extra = count === 1 ? names.slice(1) : [...returned, names[16]]
+    assert.ok(extra.length <= 16)
+    assert.equal(new Set([...search, ...extra]).size, 17)
+    assert.throws(() => plan({ ...sample, search, return: extra }), /Select up to 16 columns\./)
+  }
+})
+
+test('keeps config and SQL stable across weight, condition and role order', () => {
+  const fields = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
+  const weights = [1, 2, 100]
+  const conditions = [['is_open', true], ['is_shut', false]]
+  const roles = ['anon', 'authenticated']
+  for (let width = 2; width <= fields.length; width++) {
+    const search = fields.slice(0, width)
+    const entries = search.map((name, index) => [name, weights[index % weights.length]])
+    const weightOrders = [entries, entries.slice().reverse()]
+    if (width > 2) weightOrders.push([...entries.slice(1), entries[0]])
+    const input = { ...sample, search, return: search, types: { bravo: 'decimal(22,2)' } }
+    const baseline = plan({ ...input, weights: Object.fromEntries(entries), where: Object.fromEntries(conditions), roles })
+    assert.equal(baseline.config.types.bravo, 'numeric')
+    assert.deepEqual(Object.entries(baseline.config.weights), entries.filter(([, weight]) => weight !== 1))
+    assert.deepEqual(baseline.config.roles, roles)
+    for (const weightOrder of weightOrders) {
+      for (const conditionOrder of [conditions, conditions.slice().reverse()]) {
+        for (const roleOrder of [roles, roles.slice().reverse()]) {
+          const result = plan({ ...input, weights: Object.fromEntries(weightOrder),
+            where: Object.fromEntries(conditionOrder), roles: roleOrder })
+          assert.deepEqual(result, baseline)
+          assert.deepEqual(plan(result.config), baseline)
+        }
+      }
+    }
+  }
+})
