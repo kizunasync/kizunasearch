@@ -59,7 +59,7 @@ jobs:
       id-token: write
     uses: ./.github/workflows/deploy-website.yml
     with:
-      mode: verify
+      save_npm_tarball: true
 
   publish:
     needs: [guard, verify]
@@ -147,13 +147,3 @@ jobs:
           export KS_WORK
           node tests/acceptance/setup.mjs --registry javascript
           node tests/acceptance/run.mjs --registry javascript typescript
-
-  deploy:
-    needs: registry
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy-website.yml
-    with:
-      mode: deploy
-    secrets: inherit

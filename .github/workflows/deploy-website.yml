@@ -39,23 +39,26 @@ on:
       - 'scripts/build-core.mjs'
       - 'LICENSE'
   workflow_dispatch:
+  workflow_run:
+    workflows: [release-npm]
+    types: [completed]
   workflow_call:
     inputs:
-      mode:
-        description: Run the release verification or deploy a verified release.
-        type: string
-        default: all
+      save_npm_tarball:
+        description: Verify the release and save the tested npm tarball.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: kizunasearch-website-${{ github.ref }}
+  group: kizunasearch-website-${{ github.ref }}-${{ inputs.save_npm_tarball && 'npm' || 'site' }}
   cancel-in-progress: false
 
 jobs:
   verify:
-    if: inputs.mode != 'deploy'
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -113,7 +116,7 @@ jobs:
           NODE_ENV=production npm run build
           npm run verify:demo
       - name: Save the tested npm tarball
-        if: inputs.mode == 'verify'
+        if: inputs.save_npm_tarball
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: npm-release
@@ -124,9 +127,12 @@ jobs:
   deploy:
     needs: verify
     if: >-
-      !cancelled() && ((inputs.mode == 'deploy' && needs.verify.result == 'skipped') ||
-      (inputs.mode != 'verify' && needs.verify.result == 'success' &&
-      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'))
+      !cancelled() && !inputs.save_npm_tarball && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' && (needs.verify.result == 'success' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/release-npm.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
