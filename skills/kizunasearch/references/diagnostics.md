@@ -1,6 +1,6 @@
 # Diagnose a search
 
-KizunaSearch 0.1.1-alpha.4
+KizunaSearch 0.1.1-alpha.5
 
 ## Check a configuration before deployment
 
