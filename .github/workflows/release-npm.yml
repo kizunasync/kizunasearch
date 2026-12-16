@@ -119,16 +119,22 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.guard.outputs.version }}
           RELEASE_INTEGRITY: ${{ needs.publish.outputs.integrity }}
+          npm_config_min_release_age_exclude: kizunasearch
         run: |
-          for attempt in {1..30}; do
-            if integrity=$(npm view "kizunasearch@$RELEASE_VERSION" dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=10000) && [[ -n "$integrity" ]]; then
+          # Registry metadata can appear while the tarball URL still serves a cached 404.
+          archive="$RUNNER_TEMP/kizunasearch-$RELEASE_VERSION.tgz"
+          deadline=$((SECONDS + 480))
+          while (( SECONDS < deadline )); do
+            if npm pack "kizunasearch@$RELEASE_VERSION" --ignore-scripts --pack-destination "$RUNNER_TEMP" \
+                --prefer-online --fetch-retries=0 --fetch-timeout=10000; then
+              integrity=sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)
               if [[ -n "$RELEASE_INTEGRITY" && "$integrity" != "$RELEASE_INTEGRITY" ]]; then
                 echo "::error::The published tarball differs from the tested tarball."
                 exit 1
               fi
               exit 0
             fi
-            echo "Waiting for npm to serve $RELEASE_VERSION ($attempt/30)."
+            echo "Waiting for npm to serve the $RELEASE_VERSION tarball."
             sleep 10
           done
           echo "::error::kizunasearch@$RELEASE_VERSION is not yet available on npm."
