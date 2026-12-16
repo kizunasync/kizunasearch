@@ -1,0 +1,36 @@
+name: swift
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/swift.yml'
+      - 'sdks/swift/**'
+      - 'tests/acceptance/clients/LiveTests.swift'
+      - 'examples/platforms/Products.swift'
+      - 'packages/cli/*.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/swift.yml'
+      - 'sdks/swift/**'
+      - 'tests/acceptance/clients/LiveTests.swift'
+      - 'examples/platforms/Products.swift'
+      - 'packages/cli/*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test Swift and build the SwiftUI and README examples
+        run: KS_WORK="$(mktemp -d)" node tests/acceptance/setup.mjs swift

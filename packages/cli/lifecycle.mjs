@@ -1,9 +1,11 @@
-const tuningPrefix = 'KizunaSearch:v5 '
+const tuningPrefix = 'KizunaSearch:v6 '
+const previousTuningPrefix = 'KizunaSearch:v5 '
+export const tuningAliases = { min_len_1typo: 'min_len_one_typo', min_len_2typo: 'min_len_two_typos' }
 const fragmentPrefix = 'KizunaSearch:v4 '
 const currentPrefix = 'KizunaSearch:v3 '
 const legacyPrefixes = [currentPrefix, 'KizunaSearch:v2 ']
 const fragmentPrefixes = [fragmentPrefix, ...legacyPrefixes]
-export const markerPrefixes = [tuningPrefix, ...fragmentPrefixes]
+export const markerPrefixes = [tuningPrefix, previousTuningPrefix, ...fragmentPrefixes]
 export const catalogMarkerPattern = '^(' + markerPrefixes.join('|') + ')'
 export const markerPrefix = config => config.tuning ? tuningPrefix : config.fragments ? fragmentPrefix : currentPrefix
 export const signature = () => 'text,text,text,jsonb'
@@ -32,8 +34,17 @@ export function removal(previous, advanced) {
     ...search.map((column, i) => searchIndex(table, i, previous.types[column])),
     ...advanced.indexes
   ]
-  const compatible = previous.tuning ? [tuningPrefix] : previous.fragments ? fragmentPrefixes : legacyPrefixes
-  const owned = '(' + compatible.map(prefix => `'${prefix + JSON.stringify(previous)}'`).join(', ') + ')'
+  const compatible = previous.tuning ? [marker(previous)] :
+    (previous.fragments ? fragmentPrefixes : legacyPrefixes).map(prefix => prefix + JSON.stringify(previous))
+  if (previous.tuning && ![previous.tuning, ...Object.values(previous.tuning.fields ?? {})]
+    .some(settings => Object.hasOwn(settings, 'full_tolerance'))) {
+    // A v5 marker stores the original keys in canonical order, including any same-named columns.
+    const names = Object.entries(tuningAliases)
+    const tuning = Object.fromEntries(Object.entries(previous.tuning).map(([key, value]) =>
+      [names.find(([, current]) => current === key)?.[0] ?? key, value]))
+    compatible.push(previousTuningPrefix + JSON.stringify({ ...previous, tuning }))
+  }
+  const owned = '(' + compatible.map(value => `'${value}'`).join(', ') + ')'
   return `lock table public."${table}" in share row exclusive mode;
 do $ownership$
 begin

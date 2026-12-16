@@ -29,6 +29,8 @@ Rust builds the WebAssembly module that Studio uses. The preparation step copies
 
 With Docker running, use `node packages/cli/test-postgres.mjs` to exercise a generated migration in a temporary database. The test checks 15 PGroonga types and exact decimals, mixed queries, grants, row policies, spelling tolerance, words matched across fields, the matching options, the upgrade of an earlier installation and literal match positions. Run `node --test packages/cli/*.test.mjs` for the CLI tests. The [command palette fixture](/contributing/catalog) has its own SQL and tests.
 
+Run `npm --prefix docs run preview:local -- --database` to try the playground against the disposable catalog with custom matching. On a hosted demo, set `KIZUNASEARCH_DEMO_FULL_TOLERANCE=true` only after installing `products-tuned.sql` in the sample database. Without that setting, Full tolerance uses the public in-memory catalog.
+
 ## Check the release
 
 Run `NODE_ENV=production npm --prefix docs run build`, then `npm --prefix docs run check:site`. Add new guides to the sidebar and open their raw Markdown links. For a change to the migration generator, test a successful request as an app user and a request that should fail.

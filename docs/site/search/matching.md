@@ -1,23 +1,25 @@
 ---
 title: "Typos and prefixes"
-description: "Choose typo limits, prefixes, punctuation and fallback rules for a table. Override them in one search and compare the resulting hits."
+description: "Find letters inside words with Full tolerance. Choose typo lengths, prefixes and fallback rules for a table or one request."
 ---
 
 # Typos and prefixes
 
 Search for `headphones`, then try `headpones` with the same account. If the correct spelling finds Wireless Headphones, you know the row is visible. Now you can test how the search handles the missing h.
 
-Use the indexed defaults below if they suit your project. To change how Postgres reads a query, [customize a table](#customize-a-table). The [comparison](/compare#compare-features) shows how the same products move in or out of the results.
+To find `es` inside Wireless, see [Full tolerance](#full-tolerance). Use the indexed defaults below if they suit your project. To change how Postgres reads a query, [customize a table](#customize-a-table). The [comparison](/compare#compare-search-results) shows how the same products move in or out of the results.
 
 ## Customize a table
 
-In [Studio](/studio), open **Search settings** and select **Customize matching**. You can also pass `--tuning` to the CLI. For an existing installation, [edit its saved configuration](/setup/lifecycle#change-what-matches) and review the migration. An SDK update alone leaves the installed function unchanged.
+In [Studio](/studio), open **Matching mode** and select **Enable custom matching**. Review and apply the migration. Your app can then pass any of the settings below in [`options.tuning`](#override-one-request) for a single search or page. On a new table, the Studio switch is equivalent to `--tuning '{}'`.
+
+To change the defaults for every caller, use the CLI or a saved configuration. Studio keeps installed defaults for the columns you leave in Search. For an existing installation, [edit its saved configuration](/setup/lifecycle#change-what-matches) and review the migration.
 
 This example lets shoppers finish typing the last word. It allows two edits in a word of seven letters, disables prefixes and typos on the SKU and drops a trailing word only when the full query finds nothing.
 
 ```sh
 npx kizunasearch plan --table products --key id --search name,sku --return name,sku \
-  --tuning '{"prefix":"last","min_len_2typo":7,"matching":"drop","fields":{"sku":{"prefix":false,"max_typos":0}}}' \
+  --tuning '{"prefix":"last","min_len_two_typos":7,"matching":"drop","fields":{"sku":{"prefix":false,"max_typos":0}}}' \
   --out search.sql
 ```
 
@@ -27,7 +29,8 @@ Use the same object for `tuning` in a saved configuration. Pass `{}` to select t
 | --- | --- | --- |
 | `matching` | `"drop"` | Try a shorter query when too few rows match. Choose `"all"` for every word, `"best"` for the strongest group or `"fill"` to add partial groups while the first page has room. |
 | `prefix` | `"last"` | Accept the start of the last positive word. Use `true` for every word or `false` for whole words. |
-| `min_len_1typo`, `min_len_2typo` | `4`, `7` | Minimum normalized lengths for one and two edits. Both accept integers from 1 to 80. The first cannot exceed the second. |
+| `full_tolerance` | `false` | [Match inside words](#full-tolerance) and try individual letters or digits if no row matches. |
+| `min_len_one_typo`, `min_len_two_typos` | `4`, `7` | Minimum normalized lengths for one and two edits. Both accept integers from 1 to 80. The first cannot exceed the second. |
 | `max_typos` | `2` | Cap the number of insertions, deletions or substitutions at 0, 1 or 2 per word. An adjacent swap costs two edits. |
 | `numeric_typos` | `true` | Set to `false` for exact digits in text. A separate prefix rule still applies. Typed numeric columns keep their [comparison rules](/reference/types). |
 | `typo_tokens_threshold` | `1` | If fewer rows cover the query, allow one edit, then two if still needed. Use 0 to disable correction. |
@@ -37,12 +40,14 @@ Use the same object for `tuning` in a saved configuration. Pass `{}` to select t
 | `punctuation` | `"join"` | Remove punctuation inside each word. `"split"` treats it as a boundary and `"keep"` keeps it in the token. |
 | `accents` | `"fold"` | Ignore combining accents in the U+0300–U+036F range after decomposition. Use `"preserve"` to distinguish them. Both modes ignore case. |
 | `operators` | `true` | Require a quoted word or adjacent phrase and exclude an exact word or phrase after `-`. Set to `false` to process these characters as ordinary punctuation. |
-| `highlights` | `"token"` | Mark whole matching tokens in the original value. `"literal"` looks for the typed spelling. `"off"` returns empty ranges. |
+| `highlights` | `"token"` | Mark whole matching tokens, or the matched letters for Full tolerance. `"literal"` looks for the typed spelling. `"off"` returns empty ranges. |
 | `tie_break` | `"asc"` | Use `"desc"` to reverse the primary key order among equally ranked lexical hits. |
 | `max_candidates` | `0` | Limit the distinct prefix and corrected spellings per term. Zero keeps them all. Exact spellings remain eligible. |
-| `fields` | `{}` | Override `prefix` and `max_typos` by searched `text`, `varchar` or `text[]` column name. |
+| `fields` | `{}` | Override `prefix`, `full_tolerance` and `max_typos` by searched `text`, `varchar` or `text[]` column name. |
 
 Both thresholds and `max_candidates` accept integers from 0 to 100. They count visible matches or spellings before pagination. Candidate selection favors fewer edits, then spellings found in more rows and finally the spelling itself. If no shorter query reaches the drop threshold, the largest nonempty result wins, with the longer query winning ties.
+
+New configurations use `min_len_one_typo` and `min_len_two_typos`. The CLI and updated functions also accept `min_len_1typo` and `min_len_2typo` from older callers. Use only one spelling per cutoff in each object, even when both values would agree. The engine supports up to two edits.
 
 ### Choose settings for a project
 
@@ -50,20 +55,63 @@ Start with the words users actually type. Keep a few examples where the correct 
 
 | Project | Starting settings | What to verify |
 | --- | --- | --- |
-| Company directory | `{"punctuation":"join","accents":"fold","min_len_2typo":7,"matching":"drop"}` | `sas` finds `S.A.S.` and an unknown last word does not remove a good company match. |
+| Company directory | `{"punctuation":"join","accents":"fold","min_len_two_typos":7,"matching":"drop"}` | `sas` finds `S.A.S.` and an unknown last word does not remove a good company match. |
 | Email lookup | `{"punctuation":"split","max_typos":0,"split_join":"off"}` | A domain can match by itself. If that exposes information your users should not discover, exclude the email column. |
 | Product picker | `{"matching":"all","prefix":"last","fields":{"sku":{"prefix":false,"max_typos":0}}}` | A name can be unfinished while the SKU must match a whole token. Use a typed equality filter for exact column equality. |
+| Name search | `{"fields":{"name":{"full_tolerance":true}}}` | `reless` finds Wireless in `name`. Other fields keep their usual rules. |
 | Command palette | `{"matching":"fill","prefix":true,"highlights":"token"}` | A partial hit lists the missing terms and marks the matched word. Check how the total changes with the page size. |
 
 Callers can change these search preferences. Keep access restrictions in [row policies and grants](/setup/permissions).
 
+## Full tolerance
+
+Type `reless` in the [product example](/examples/playground?q=reless). You’ll see Wireless Headphones, Wireless Speaker and Wireless Earbuds. Full tolerance finds the six letters inside Wireless even with spelling correction off.
+
+The public product demos start with Full tolerance on. **Your tables start with it off.** The function needs custom matching with a `KizunaSearch:v6` marker. For an older function, [regenerate and review the migration](/setup/lifecycle#change-what-matches) before sending the new settings.
+
+### Enable it for a table
+
+If you used [Studio](/studio) to install custom matching, you can [turn on Full tolerance in the app](#enable-it-for-one-query) without another migration. To make it the default for every caller on a new table, use the CLI.
+
+```sh
+npx kizunasearch plan --table products --key id --search name --return name \
+  --tuning '{"full_tolerance":true}' --out search.sql
+```
+
+[Review and apply the migration](/setup/deployment) before testing. If only one screen needs Full tolerance, install with `--tuning '{}'` and enable it in that request. An existing table can keep its other custom settings.
+
+### Enable it for one query
+
+```js
+const options = { tuning: { full_tolerance: true } }
+const hits = await products.search('reless', { field: 'name', options })
+const results = await products.page('es', { field: 'name', options, page: { limit: 5 } })
+```
+
+For a direct Supabase call, pass the same `options` to `kizunasearch_products` or `kizunasearch_products_page`. Set `full_tolerance` to `false` to turn it off for this request. A field override takes priority over the table setting. If the table already enables it for `name`, send `{ tuning: { fields: { name: { full_tolerance: false } } } }` as the options to disable it there.
+
+### What counts as a match
+
+| Query | What you see in the sample catalog |
+| --- | --- |
+| `s` | 64 product names match. The first is Wirele<mark>s</mark><mark>s</mark> Headphone<mark>s</mark>. |
+| `es` | 10 match, including Wirel<mark>es</mark>s Headphon<mark>es</mark>. |
+| `reless` | 3 match. The first name starts with Wi<mark>reless</mark>. |
+| `qqsqq` | No word matches. The function tries the individual letters and finds names containing s. |
+
+Full tolerance searches inside each normalized word. The punctuation and accent settings still apply. It works independently of `prefix`, `max_typos` and `typo_tolerance`. A matching substring counts as a direct match. The spelling limit `max_candidates` does not cap these matches.
+
+After the configured spelling, split, fragment and word dropping rules run, the function tries shared letters or digits **only if no eligible row matched**. Filters and row policies apply before this decision. The fallback uses only fields with Full tolerance enabled. A row must share a character with each term for `matching: 'all'` or `matching: 'drop'` with a zero drop threshold. Other modes allow a shared character from any positive term. The fallback skips queries with a required quoted phrase. Excluded words still rule out rows. No shared letters or digits means the list can still be empty.
+
+Use this for discovery on short names. For an exact identifier, use an [equality filter](/search/filters). Matching on a single letter can return most of a table. Measure a common letter, a miss and a filtered search with each role. Use [pages](/search/pages) to see the total and restart at page one after changing a setting.
+
 ## Override one request
 
-Send only the settings this screen changes. The function merges `options.tuning` into the installed defaults, including individual properties inside `fields`. An explicit top-level `options.prefix` applies across all fields. Top-level `options.matching` overrides the nested mode, and `options.typo_tolerance: false` disables spelling correction and the optional fragment pass.
+After installing custom matching, pass only the settings this screen changes to `search` or `page`. See [SDK examples for each setting](/sdk/javascript#matching-examples). The function merges `options.tuning` into the installed defaults, including individual properties inside `fields`. An explicit top-level `options.prefix` applies across all fields. Top-level `options.matching` overrides the nested mode, and `options.typo_tolerance: false` disables spelling correction and the optional fragment pass.
 
 ```js
 const options = {
-  tuning: { matching: 'all', prefix: false, max_typos: 0, split_join: 'off' },
+  tuning: { matching: 'all', prefix: false, full_tolerance: false, max_typos: 0, split_join: 'off' },
 }
 const result = await products.page('wireless headphones', {
   field: 'name', options, page: { limit: 5 },
@@ -170,7 +218,7 @@ When nothing else matches, this check can scan rows. Measure response times on a
 
 Try `head phones`, `headpphones` or `heapones` on the [homepage](/). Each finds four products with typo tolerance on. Try `wispeker` to see <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>.
 
-The homepage searches a [sample catalog](/reference/playground) with a small model of the generated function. The model requires every word in the product name, so it leaves out the partial matches that `fill` adds. The [product example](/examples/playground) labels the source of each response. For results from your own database, [test the installed function](/recipes/testing) with your data and permissions.
+The homepage and [product example](/examples/playground) start with **Full tolerance** on. This [option](#full-tolerance) finds `reless` inside Wireless. If no product matches, it looks for shared letters or digits. Turn it off to try the regular matcher. The sample then requires every query word, while the database can add partial matches with `fill`. For results from your own database, [test the installed function](/recipes/testing) with your data and permissions.
 
 ## Require literal words
 

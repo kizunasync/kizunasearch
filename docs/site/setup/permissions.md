@@ -17,11 +17,15 @@ For visitors who aren’t signed in, open **Advanced · Function access** in Stu
 
 The function uses `SECURITY INVOKER`, so two people can run the same query and see different results. Test with your app’s regular accounts. A table owner or a service role can see rows that a customer can’t.
 
-## Keep drafts out of search
+## Apply a fixed filter
 
-An editor might have permission to read drafts while the app’s search box should only show published products. In [Studio](/studio), open **Fixed row conditions** and set `published` to **True**. You can leave both **Search** and **In results** unchecked for this column. The caller still needs permission to read it.
+A fixed filter limits which rows the search function can return on every request. Choose a boolean column and the value it must have. The app can narrow the results further, but it can’t turn off the fixed filter.
 
-<DocImage src="/images/studio-conditions.jpg" alt="The fixed condition requires published to be true. The query searches the name and returns the brand." />
+For example, an editor can read draft products, but the store should only show published products. In [Studio](/studio), open **Fixed filters** and set `published` to **True**. You can leave **Search** and **In results** unchecked for this column. The caller still needs permission to read it.
+
+<DocImage src="/images/studio-conditions.jpg" alt="In Studio, the Fixed filters panel shows published set to True." />
+
+To set the same filter in the CLI, add `--where published:true` to the plan. Review and apply the migration to make the filter take effect.
 
 ::: code-group
 
@@ -43,11 +47,13 @@ bunx kizunasearch plan --table products --key id --search name --where published
 
 :::
 
-Rows with `published = false` or `null` also stay out of counts, facets, browsing and vector searches. To exclude archived products too, use `--where published:true,archived:false`. You can set up to 16 boolean conditions. A row must satisfy all of them.
+Rows where `published` is false or null stay out of the results, including counts, facets, browsing and vector searches. To exclude archived products too, use `--where published:true,archived:false`. You can set up to 16 fixed filters. Each row must satisfy all of them.
 
-The app can narrow the results further with [filters](/search/filters). To remove a fixed condition, edit the installation, choose **Clear conditions** or pass `--where off`, then review and apply the new migration.
+Use [request filters](/search/filters#filter-the-whole-catalog) for choices a shopper can change, such as a brand or price range. Clearing the brand still leaves the store showing only published products.
 
-This rule governs only the generated functions. Use RLS to restrict access throughout the application, including direct reads of the table.
+To remove all fixed filters, edit the search, choose **Clear fixed filters** or pass `--where off`, then review and apply the new migration.
+
+Fixed filters apply only to the generated functions. Use RLS to restrict access throughout the application, including direct reads of the table.
 
 ## Inspect existing permissions
 

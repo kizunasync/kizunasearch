@@ -9,11 +9,11 @@ KizunaSearch 0.1.1-alpha.4
 | `q` | text, required | Pass 1 to 80 characters after trimming surrounding spaces. Null, blank and overlong queries return an empty list. |
 | `search_field` | text, optional | Defaults to all indexed fields. Supply a column name to target it. |
 | `comparison` | text, optional | Defaults to `match`. For a specific numeric or timestamp field, use `lt`, `lte`, `gt` or `gte` for a range. |
-| `options` | jsonb, optional | Defaults to `{}`. Set `matching`, `typo_tolerance` and `prefix` to [choose how words match](https://search.kizunasync.com/search/matching#require-literal-words) for this call. On a [customized installation](https://search.kizunasync.com/search/matching#customize-a-table), `options.tuning` overrides the table settings. Unknown top-level keys return no matches. Invalid tuning keys or values on that installation raise SQLSTATE `22023`. |
+| `options` | jsonb, optional | Defaults to `{}`. Set `matching`, `typo_tolerance` and `prefix` to [choose how words match](https://search.kizunasync.com/search/matching#require-literal-words) for this call. On a [customized installation](https://search.kizunasync.com/search/matching#customize-a-table), `options.tuning` overrides the table settings. For [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance), send `{"tuning":{"full_tolerance":true}}` as `options` to a v6 function. Unknown top-level keys return no matches. Invalid tuning keys or values on that installation raise SQLSTATE `22023`. |
 
 An unknown field, incompatible comparison or value that cannot be parsed for the requested field returns no matches. Check the [type table](https://search.kizunasync.com/reference/types) for array, UUID and JSON inputs.
 
-If you enabled [geosearch](https://search.kizunasync.com/search/geo), [vector search](https://search.kizunasync.com/search/hybrid), [exact filters](https://search.kizunasync.com/search/filters) or [word proximity](https://search.kizunasync.com/search/proximity), pass those settings in `options` too. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](https://search.kizunasync.com/search/pages) takes the same `options` plus `page`.
+If you enabled [geosearch](https://search.kizunasync.com/search/geo), [vector search](https://search.kizunasync.com/search/hybrid), [request filters](https://search.kizunasync.com/search/filters) or [word proximity](https://search.kizunasync.com/search/proximity), pass those settings in `options` too. Semantic search also accepts an empty `q` if you supply a nonzero query vector. The separate [page function](https://search.kizunasync.com/search/pages) takes the same `options` plus `page`.
 
 ## Result fields
 
@@ -34,7 +34,7 @@ Each call returns up to 20 matches. With the indexed default `matching: 'fill'`,
 | `id` | The primary key as text. Use this for navigation and list keys. |
 | `fields` | The fields you chose under **In results** or passed to `--return`. A database null appears as JSON null. |
 | `score` | A number that follows the [ranked order](https://search.kizunasync.com/search/ranking#how-results-are-ordered). Compare it only within one response. The page function and the functions with location, vector, filter or proximity settings return a [reciprocal rank](https://search.kizunasync.com/search/hybrid#combine-two-result-lists) instead. |
-| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A correction can lack a literal span. With `tuning.highlights` set to `token`, the function marks the matching token in the original text. [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) can produce several spans in one name. |
+| `positions` | Each pair gives a zero-based character offset and a length for a displayed `text` or `varchar` field. A correction can lack a literal span. With `tuning.highlights` set to `token`, the function marks the matching token in the original text. Full tolerance marks each matching substring or fallback character. [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) can produce several spans in one name. |
 | `distance_m` | Functions with location, vector, filter or proximity settings also return this field. It’s the distance in meters when the request uses a location, or `null` when there’s no distance to report. |
 | `missing` | The typed words this hit didn’t match, in the order they were typed. It’s empty when the hit matched every word and in browse mode. See [the words a hit missed](https://search.kizunasync.com/search/matching#read-the-words-a-hit-missed). |
 
@@ -42,13 +42,15 @@ Hits arrive in [ranked order](https://search.kizunasync.com/search/ranking#how-r
 
 ## Customize a table
 
-In [Studio](https://search.kizunasync.com/studio), open **Search settings** and select **Customize matching**. You can also pass `--tuning` to the CLI. For an existing installation, [edit its saved configuration](https://search.kizunasync.com/setup/lifecycle#change-what-matches) and review the migration. An SDK update alone leaves the installed function unchanged.
+In [Studio](https://search.kizunasync.com/studio), open **Matching mode** and select **Enable custom matching**. Review and apply the migration. Your app can then pass any of the settings below in [`options.tuning`](#override-one-request) for a single search or page. On a new table, the Studio switch is equivalent to `--tuning '{}'`.
+
+To change the defaults for every caller, use the CLI or a saved configuration. Studio keeps installed defaults for the columns you leave in Search. For an existing installation, [edit its saved configuration](https://search.kizunasync.com/setup/lifecycle#change-what-matches) and review the migration.
 
 This example lets shoppers finish typing the last word. It allows two edits in a word of seven letters, disables prefixes and typos on the SKU and drops a trailing word only when the full query finds nothing.
 
 ```sh
 npx kizunasearch plan --table products --key id --search name,sku --return name,sku \
-  --tuning '{"prefix":"last","min_len_2typo":7,"matching":"drop","fields":{"sku":{"prefix":false,"max_typos":0}}}' \
+  --tuning '{"prefix":"last","min_len_two_typos":7,"matching":"drop","fields":{"sku":{"prefix":false,"max_typos":0}}}' \
   --out search.sql
 ```
 
@@ -58,7 +60,8 @@ Use the same object for `tuning` in a saved configuration. Pass `{}` to select t
 | --- | --- | --- |
 | `matching` | `"drop"` | Try a shorter query when too few rows match. Choose `"all"` for every word, `"best"` for the strongest group or `"fill"` to add partial groups while the first page has room. |
 | `prefix` | `"last"` | Accept the start of the last positive word. Use `true` for every word or `false` for whole words. |
-| `min_len_1typo`, `min_len_2typo` | `4`, `7` | Minimum normalized lengths for one and two edits. Both accept integers from 1 to 80. The first cannot exceed the second. |
+| `full_tolerance` | `false` | [Match inside words](#full-tolerance) and try individual letters or digits if no row matches. |
+| `min_len_one_typo`, `min_len_two_typos` | `4`, `7` | Minimum normalized lengths for one and two edits. Both accept integers from 1 to 80. The first cannot exceed the second. |
 | `max_typos` | `2` | Cap the number of insertions, deletions or substitutions at 0, 1 or 2 per word. An adjacent swap costs two edits. |
 | `numeric_typos` | `true` | Set to `false` for exact digits in text. A separate prefix rule still applies. Typed numeric columns keep their [comparison rules](https://search.kizunasync.com/reference/types). |
 | `typo_tokens_threshold` | `1` | If fewer rows cover the query, allow one edit, then two if still needed. Use 0 to disable correction. |
@@ -68,12 +71,14 @@ Use the same object for `tuning` in a saved configuration. Pass `{}` to select t
 | `punctuation` | `"join"` | Remove punctuation inside each word. `"split"` treats it as a boundary and `"keep"` keeps it in the token. |
 | `accents` | `"fold"` | Ignore combining accents in the U+0300–U+036F range after decomposition. Use `"preserve"` to distinguish them. Both modes ignore case. |
 | `operators` | `true` | Require a quoted word or adjacent phrase and exclude an exact word or phrase after `-`. Set to `false` to process these characters as ordinary punctuation. |
-| `highlights` | `"token"` | Mark whole matching tokens in the original value. `"literal"` looks for the typed spelling. `"off"` returns empty ranges. |
+| `highlights` | `"token"` | Mark whole matching tokens, or the matched letters for Full tolerance. `"literal"` looks for the typed spelling. `"off"` returns empty ranges. |
 | `tie_break` | `"asc"` | Use `"desc"` to reverse the primary key order among equally ranked lexical hits. |
 | `max_candidates` | `0` | Limit the distinct prefix and corrected spellings per term. Zero keeps them all. Exact spellings remain eligible. |
-| `fields` | `{}` | Override `prefix` and `max_typos` by searched `text`, `varchar` or `text[]` column name. |
+| `fields` | `{}` | Override `prefix`, `full_tolerance` and `max_typos` by searched `text`, `varchar` or `text[]` column name. |
 
 Both thresholds and `max_candidates` accept integers from 0 to 100. They count visible matches or spellings before pagination. Candidate selection favors fewer edits, then spellings found in more rows and finally the spelling itself. If no shorter query reaches the drop threshold, the largest nonempty result wins, with the longer query winning ties.
+
+New configurations use `min_len_one_typo` and `min_len_two_typos`. The CLI and updated functions also accept `min_len_1typo` and `min_len_2typo` from older callers. Use only one spelling per cutoff in each object, even when both values would agree. The engine supports up to two edits.
 
 ### Choose settings for a project
 
@@ -81,20 +86,63 @@ Start with the words users actually type. Keep a few examples where the correct 
 
 | Project | Starting settings | What to verify |
 | --- | --- | --- |
-| Company directory | `{"punctuation":"join","accents":"fold","min_len_2typo":7,"matching":"drop"}` | `sas` finds `S.A.S.` and an unknown last word does not remove a good company match. |
+| Company directory | `{"punctuation":"join","accents":"fold","min_len_two_typos":7,"matching":"drop"}` | `sas` finds `S.A.S.` and an unknown last word does not remove a good company match. |
 | Email lookup | `{"punctuation":"split","max_typos":0,"split_join":"off"}` | A domain can match by itself. If that exposes information your users should not discover, exclude the email column. |
 | Product picker | `{"matching":"all","prefix":"last","fields":{"sku":{"prefix":false,"max_typos":0}}}` | A name can be unfinished while the SKU must match a whole token. Use a typed equality filter for exact column equality. |
+| Name search | `{"fields":{"name":{"full_tolerance":true}}}` | `reless` finds Wireless in `name`. Other fields keep their usual rules. |
 | Command palette | `{"matching":"fill","prefix":true,"highlights":"token"}` | A partial hit lists the missing terms and marks the matched word. Check how the total changes with the page size. |
 
 Callers can change these search preferences. Keep access restrictions in [row policies and grants](https://search.kizunasync.com/setup/permissions).
 
+## Full tolerance
+
+Type `reless` in the [product example](https://search.kizunasync.com/examples/playground?q=reless). You’ll see Wireless Headphones, Wireless Speaker and Wireless Earbuds. Full tolerance finds the six letters inside Wireless even with spelling correction off.
+
+The public product demos start with Full tolerance on. **Your tables start with it off.** The function needs custom matching with a `KizunaSearch:v6` marker. For an older function, [regenerate and review the migration](https://search.kizunasync.com/setup/lifecycle#change-what-matches) before sending the new settings.
+
+### Enable it for a table
+
+If you used [Studio](https://search.kizunasync.com/studio) to install custom matching, you can [turn on Full tolerance in the app](#enable-it-for-one-query) without another migration. To make it the default for every caller on a new table, use the CLI.
+
+```sh
+npx kizunasearch plan --table products --key id --search name --return name \
+  --tuning '{"full_tolerance":true}' --out search.sql
+```
+
+[Review and apply the migration](https://search.kizunasync.com/setup/deployment) before testing. If only one screen needs Full tolerance, install with `--tuning '{}'` and enable it in that request. An existing table can keep its other custom settings.
+
+### Enable it for one query
+
+```js
+const options = { tuning: { full_tolerance: true } }
+const hits = await products.search('reless', { field: 'name', options })
+const results = await products.page('es', { field: 'name', options, page: { limit: 5 } })
+```
+
+For a direct Supabase call, pass the same `options` to `kizunasearch_products` or `kizunasearch_products_page`. Set `full_tolerance` to `false` to turn it off for this request. A field override takes priority over the table setting. If the table already enables it for `name`, send `{ tuning: { fields: { name: { full_tolerance: false } } } }` as the options to disable it there.
+
+### What counts as a match
+
+| Query | What you see in the sample catalog |
+| --- | --- |
+| `s` | 64 product names match. The first is Wirele<mark>s</mark><mark>s</mark> Headphone<mark>s</mark>. |
+| `es` | 10 match, including Wirel<mark>es</mark>s Headphon<mark>es</mark>. |
+| `reless` | 3 match. The first name starts with Wi<mark>reless</mark>. |
+| `qqsqq` | No word matches. The function tries the individual letters and finds names containing s. |
+
+Full tolerance searches inside each normalized word. The punctuation and accent settings still apply. It works independently of `prefix`, `max_typos` and `typo_tolerance`. A matching substring counts as a direct match. The spelling limit `max_candidates` does not cap these matches.
+
+After the configured spelling, split, fragment and word dropping rules run, the function tries shared letters or digits **only if no eligible row matched**. Filters and row policies apply before this decision. The fallback uses only fields with Full tolerance enabled. A row must share a character with each term for `matching: 'all'` or `matching: 'drop'` with a zero drop threshold. Other modes allow a shared character from any positive term. The fallback skips queries with a required quoted phrase. Excluded words still rule out rows. No shared letters or digits means the list can still be empty.
+
+Use this for discovery on short names. For an exact identifier, use an [equality filter](https://search.kizunasync.com/search/filters). Matching on a single letter can return most of a table. Measure a common letter, a miss and a filtered search with each role. Use [pages](https://search.kizunasync.com/search/pages) to see the total and restart at page one after changing a setting.
+
 ## Override one request
 
-Send only the settings this screen changes. The function merges `options.tuning` into the installed defaults, including individual properties inside `fields`. An explicit top-level `options.prefix` applies across all fields. Top-level `options.matching` overrides the nested mode, and `options.typo_tolerance: false` disables spelling correction and the optional fragment pass.
+After installing custom matching, pass only the settings this screen changes to `search` or `page`. See [SDK examples for each setting](https://search.kizunasync.com/sdk/javascript#matching-examples). The function merges `options.tuning` into the installed defaults, including individual properties inside `fields`. An explicit top-level `options.prefix` applies across all fields. Top-level `options.matching` overrides the nested mode, and `options.typo_tolerance: false` disables spelling correction and the optional fragment pass.
 
 ```js
 const options = {
-  tuning: { matching: 'all', prefix: false, max_typos: 0, split_join: 'off' },
+  tuning: { matching: 'all', prefix: false, full_tolerance: false, max_typos: 0, split_join: 'off' },
 }
 const result = await products.page('wireless headphones', {
   field: 'name', options, page: { limit: 5 },
@@ -226,6 +274,8 @@ Any other value, or a key the function doesn’t know, returns no rows. A search
 
 With [search settings enabled](https://search.kizunasync.com/search/matching#customize-a-table), `highlights: 'token'` marks the entire source token, including a matched prefix or a corrected spelling. For `headpones` in Wireless Headphones, the range is `[9, 10]`. A joined match for `wirelessheadphones` spans both words and the space. Choose `'literal'` for typed spelling only or `'off'` for empty ranges. The function only returns positions for searchable scalar text fields you also return.
 
+With [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance) and `highlights: 'token'`, a match inside a word marks just the matching letters. For `s` in Wireless Headphones, keep the adjacent spans in `[[6, 1], [7, 1], [18, 1]]`. For `es`, use `[[5, 2], [17, 2]]`. A fallback can mark single letters even when the typed word is absent. Literal highlighting can leave that fallback unmarked.
+
 ## How results are ordered
 
 The default indexed function sorts the matching records by these criteria, in order.
@@ -241,11 +291,13 @@ The basic function reports this order in `score`. A higher score means an earlie
 
 On a [customized table](https://search.kizunasync.com/search/matching#customize-a-table), the lexical order starts with coverage, then the edits required, field weights and the number of exact words. The primary key breaks ties directly. Choose `tie_break: 'desc'` to put higher keys first. For example, three equally ranked Wireless products switch from Headphones first to Earbuds first in the [comparison](https://search.kizunasync.com/compare). A page sort by a returned field still takes priority.
 
+[Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance) counts a substring as a direct match. A whole word wins an otherwise equal tie. If only shared letters or digits match, results favor more covered terms, then field weights, then more distinct shared characters and finally the primary key.
+
 ## Give one column more weight
 
 Suppose you want an article titled “Winter” to appear above one that mentions winter only in the body.
 
-In [Studio](https://search.kizunasync.com/studio), check **Search** for `title` and `body`. Open **Field weights** and set `title` to `5`. Leave `body` at `1`.
+In [Studio](https://search.kizunasync.com/studio), check **Search** for `title` and `body`. Open **Field weights** and select **Show Weight column**. In the table above, set the weight for `title` to `5` and leave `body` at `1`. Hiding the column keeps your weights. **Reset weights** sets them all back to `1`.
 
 In the CLI, you can make the same choice at the prompts or include `--weights` in the plan.
 

@@ -27,11 +27,13 @@ Sign out and repeat both searches. By default, visitors can’t call the functio
 
 ## Compare search settings
 
-Start with an unchanged query and session. Record the ordered IDs, total, `positions` and `missing`. Change one [setting](/search/matching#customize-a-table) at a time. The [catalog comparison](/compare#compare-features) gives you examples to repeat with your own labels.
+Start with an unchanged query and session. Record the ordered IDs, total, `positions` and `missing`. Change one [setting](/search/matching#customize-a-table) at a time. The [catalog comparison](/compare#compare-search-results) gives you examples to repeat with your own labels.
 
 | Try this | What to check |
 | --- | --- |
-| Two substitutions in a seven-letter word | Moving `min_len_2typo` from eight to seven admits the correction when the first pass misses. |
+| `s`, `es` and `reless` in Wireless | Enable [Full tolerance](/search/matching#full-tolerance). Check the two adjacent s highlights, the pair and the six-letter suffix. Disable it and repeat. |
+| A miss with one shared letter | Try `qqsqq` and a query with no shared characters. A hidden or filtered exact match must never suppress fallback for a visible row. Check totals with two page sizes. |
+| Two substitutions in a seven-letter word | Moving `min_len_two_typos` from eight to seven admits the correction when the first pass misses. |
 | A dotted abbreviation and a domain inside an email address | Compare `join`, `keep` and `split` with typo correction disabled. |
 | One full match plus many partial matches | Check totals at page sizes 5 and 20. With `drop` and threshold 1, only the full match should remain. |
 | A hidden exact result and a visible typo | The hidden row must never suppress the correction for a caller who cannot see it. |

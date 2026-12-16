@@ -37,7 +37,11 @@ Look at `installed`, `rls` and `columns`. If the installed selection is missing,
 
 ## Change what matches
 
-To enable [custom matching](/search/matching#customize-a-table) on an existing installation, run `npx kizunasearch edit --catalog latest.json --table products --tuning '{"prefix":"last","matching":"drop"}' --out tune.sql`. Review the migration, including the `fuzzystrmatch` extension, and test the same queries with each role. Refresh the export after applying it.
+In Studio, open **Matching mode** and select **Enable custom matching**. Editing other settings keeps the installed defaults for columns that remain in Search. Clearing the checkbox switches back to indexed search when you apply the migration. Update any callers that send `options.tuning` before you switch back.
+
+To enable [custom matching](/search/matching#customize-a-table) with the CLI, run `npx kizunasearch edit --catalog latest.json --table products --tuning '{"prefix":"last","matching":"drop"}' --out tune.sql`. Review the migration, including the `fuzzystrmatch` extension, and test the same queries with each role. Refresh the export after applying it.
+
+For [Full tolerance](/search/matching#full-tolerance), use a CLI build that generates `KizunaSearch:v6` for custom matching. A v5 installation needs an edit even if you only want request overrides. Regenerate it with the same settings, review the new SQL and apply it before updating callers. Older numeric cutoff names work with the new functions. Send the spelled-out names only after the migration.
 
 Leaving out `--tuning` preserves the installed settings. When you supply the flag, include every setting you want to keep. The object replaces the saved one. Use `--tuning off` in a new edit to restore the indexed function and remove any `options.tuning` overrides in the app. Restart pagination after deploying either change.
 

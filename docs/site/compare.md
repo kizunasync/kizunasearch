@@ -1,35 +1,49 @@
 ---
 title: "Supabase full-text search vs. KizunaSearch"
-description: "Compare Supabase textSearch and KizunaSearch on 128 products. Try misspellings, prefixes and exclusions, inspect the calls and review 24 features."
+description: "Compare Supabase full-text search with indexed and custom KizunaSearch. Try 27 queries on 128 products and see which settings change the results."
 ---
 
 # Supabase full-text search vs. KizunaSearch
 
 Suppose you want shoppers to find a product by name or description, with name matches ranked first. In [Studio](/studio), select both fields, give the name a higher weight and review the SQL. KizunaSearch generates the indexes and search functions. Your app can keep using its Supabase client.
 
-A typo shows what changes for the shopper. For `headpones`, KizunaSearch found **4 products** in our catalog. [Supabase full-text search](https://supabase.com/docs/guides/database/full-text-search) in English web search mode found **none**. For `wireless -headphones`, Supabase understood the exclusion and found two products. The standard KizunaSearch function ranked Wireless Headphones first and added five partial matches. After we enabled custom matching on the table, the same query excluded headphones and returned Wireless Speaker and Wireless Earbuds.
+Try `headpones`. KizunaSearch finds **four products** despite the missing letter. [Supabase full-text search](https://supabase.com/docs/guides/database/full-text-search) in English web search mode finds **none**. For `wireless -headphones`, custom matching understands the exclusion and returns Wireless Speaker and Wireless Earbuds.
 
-If you only need to filter one column, Supabase’s `textSearch()` has less setup. It also handles language-specific word stems, quotes and exclusions.
+Supabase’s `textSearch()` handles word stems, quotes and exclusions in one call. KizunaSearch adds control over which spelling variations count, what to try when a search comes up empty and how to rank the results.
 
-## Compare features
+## Compare search results
 
-Choose one of 24 recorded queries. Try `wispeker` and switch partial words off to see when that setting helps. Under **How settings change the results**, try 12 pairs of settings. Start with `speekir` to see how one letter in the typo cutoff changes the result. Select a feature in the table for setup details and links to the docs.
+Choose one of 27 recorded queries. Try `reless` with [Full tolerance](/search/matching#full-tolerance) on and off. The Supabase results use English web search. Both KizunaSearch installations use custom matching. The partial words switch chooses the installation and Full tolerance changes the request. [Compare more KizunaSearch settings](#kizunasearch-settings).
 
 <SearchComparison />
 
+## Compare features
+
+New tables start with **indexed search**. The demo uses [custom matching](/search/matching#customize-a-table) with Full tolerance turned on. Select **Custom matching** and open a feature to compare its defaults with an [`options.tuning` example](/sdk/javascript#matching-examples).
+
+<SearchComparison features-only />
+
 ## What the SDK adds
 
-**Studio and the CLI** generate SQL. You review the indexes, function and access grants before installing them. PGroonga and Postgres do the matching.
+**Studio and the CLI** generate the indexes, functions and access grants you review before installation. The indexed function uses PGroonga for text matching. The custom function compares normalized words in SQL and can scan visible rows. Use the CLI to set custom defaults for the whole table.
 
-**The KizunaSearch SDK** lets your application search by table name. It passes options to the function through your Supabase client. If you already call RPCs, you can skip the SDK. The two calls return the same ranked rows for the same arguments and session.
+**The KizunaSearch SDK** lets your application search by table name. It passes options to the function through your Supabase client. With custom matching installed, you can override any of the 17 settings for one request and give individual text fields their own prefix, Full tolerance and typo rules. If you already call RPCs, you can skip the SDK. The two calls return the same ranked rows for the same arguments and session.
 
 **Supabase alone** gives you full control of the text search configuration, query operators and SQL. You can build custom ranking, highlights with [ts_headline](https://www.postgresql.org/docs/current/textsearch-controls.html), or spelling suggestions with [pg_trgm](https://www.postgresql.org/docs/current/pgtrgm.html). Those features take additional work beyond a basic `textSearch()` call.
+
+## KizunaSearch settings
+
+Both columns below use **KizunaSearch** on the same 128 products. Choose one of 14 recorded examples. Try **Either word** to see how `headphones speaker` can return both categories, or **Two typos** to see why `speekir` finds eight speakers when the cutoff moves from eight letters to seven. These examples are independent of the switches above.
+
+<SearchComparison settings-only />
 
 ## Repeat the test
 
 The comparison uses `public.products` with an `id` primary key and a text `name`. We searched only `name`, using the same anonymous role on a disposable database. Both paths could see the 128 published products and neither returned the private prototype.
 
-### 1. Prepare the function
+### 1. Prepare the indexed function
+
+Start with the standard indexed function to check the baseline. To reproduce the interactive comparison above, follow [step 4](#_4-reproduce-full-tolerance) before installing any SQL.
 
 For a project of your own, select the table and field in [Studio](/studio) or generate the migration in your terminal. This command grants function access to signed-in users by default. Keep your row policies in place. Sign in with the same account for both calls.
 
@@ -114,9 +128,25 @@ if (error) throw error
 console.log(data.length)
 ```
 
-### 4. Compare two settings
+### 4. Reproduce Full tolerance
 
-Use a separate copy of the catalog. In step 1, replace `--fragments` with `--tuning '{}'`, then review and install that migration on the copy. This requires a build that supports Search settings. Sending an option to the original function cannot switch the matcher.
+On a fresh copy of the sample, add `--tuning '{"full_tolerance":true}'` to the command in step 1. Keep `--fragments` to reproduce the initial view, or omit it for the other recording. Review and apply the migration. Then count matches with the page function.
+
+```js
+import { withSearch } from 'kizunasearch'
+
+const products = withSearch(supabase).from('products')
+for (const q of ['s', 'es', 'reless', 'wire hdpones']) {
+  const result = await products.page(q, { field: 'name', page: { limit: 1 } })
+  console.log(q, result.total, result.hits[0]?.positions.name, result.hits[0]?.missing)
+}
+```
+
+The first three queries return 64, 10 and 3 matches. These totals count the visible products even though the page holds one hit. With Full tolerance on, `wire hdpones` finds one product with partial words enabled. Without partial words it finds three and lists `hdpones` in `missing`. For a direct comparison on this installation, repeat with `options: { tuning: { full_tolerance: false } }`.
+
+### 5. Compare two settings
+
+Use a separate copy of the catalog. In step 1, replace `--fragments` with `--tuning '{}'`, then review and install that migration on the copy. In Studio, the equivalent setting is **Enable custom matching** under **Matching mode**. The app can send `options.tuning` once you install this function.
 
 Run the following request twice. Set `operators` to `false` first and then to `true`. The second search excludes headphones. You can try the other examples by copying either settings object into `options.tuning` and changing the query.
 
@@ -133,8 +163,8 @@ console.log(data.map(hit => hit.fields.name))
 
 ## What we measured
 
-We used the [public product list](/examples/cmdk), the local KizunaSearch build, Supabase JS 2.120.0 and PostgREST 14.18. Two copies of the catalog have standard matching, one with partial words enabled. A third has custom matching enabled with its defaults. All three use the same visibility policy.
+We used the [public product list](/examples/cmdk), the local KizunaSearch build, Supabase JS 2.120.0 and PostgREST 14.18. Two copies of the catalog have standard matching, one with partial words enabled. Two more use custom matching, with and without partial words. The interactive comparison shows these last two copies. We ran all 27 queries on each with Full tolerance on and off. All four use the same visibility policy.
 
 The tests check product IDs, highlight ranges, uppercase `OR`, a native prefix query and an unpublished row. They also compare the SDK response with the direct RPC. Query latency, index size and relevance on your data will depend on the catalog, language, indexes and workload.
 
-The Supabase column follows the [full-text search guide](https://supabase.com/docs/guides/database/full-text-search) and [JavaScript textSearch reference](https://supabase.com/docs/reference/javascript/textsearch). Supabase also supports [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) and [hybrid search](https://supabase.com/docs/guides/ai/hybrid-search). KizunaSearch can generate the SQL that combines these features. A vector search still needs compatible embeddings.
+The Supabase recordings follow the [full-text search guide](https://supabase.com/docs/guides/database/full-text-search) and [JavaScript textSearch reference](https://supabase.com/docs/reference/javascript/textsearch). Supabase also supports [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis) and [hybrid search](https://supabase.com/docs/guides/ai/hybrid-search). KizunaSearch can generate the SQL that combines these features. A vector search still needs compatible embeddings.

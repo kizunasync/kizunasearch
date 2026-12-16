@@ -10,14 +10,14 @@ Follow the [setup guide](https://search.kizunasync.com/guide) to choose columns 
 
 ## Add the package
 
-In Xcode, choose **File → Add Package Dependencies** and enter `https://github.com/kizunasync/kizunasearch-swift.git`. Select **Exact Version** and enter `0.1.1-alpha.1`. Add the **KizunaSearch** product to your target. The package uses Swift 6.1 and supports iOS 16 and macOS 13 or later.
+In Xcode, choose **File → Add Package Dependencies** and enter `https://github.com/kizunasync/kizunasearch-swift.git`. Select **Exact Version** and enter `0.1.1-alpha.2`. Add the **KizunaSearch** product to your target. The package uses Swift 6.1 and supports iOS 16 and macOS 13 or later.
 
 In a Swift package manifest, add this entry to `dependencies`.
 
 ```swift
 .package(
     url: "https://github.com/kizunasync/kizunasearch-swift.git",
-    exact: "0.1.1-alpha.1"
+    exact: "0.1.1-alpha.2"
 )
 ```
 
@@ -40,11 +40,16 @@ func makeClient(url: URL, publishableKey: String) -> SupabaseClient {
     SupabaseClient(supabaseURL: url, supabaseKey: publishableKey)
 }
 
-func products(matching text: String, using client: SupabaseClient) async throws -> [Hit<Product>] {
+func products(
+    matching text: String,
+    using client: SupabaseClient,
+    options: [String: AnyJSON]? = nil
+) async throws -> [Hit<Product>] {
     try await client.searchRows(
         in: "products",
         query: text,
         field: "name",
+        options: options,
         as: Product.self
     )
 }
@@ -52,9 +57,26 @@ func products(matching text: String, using client: SupabaseClient) async throws 
 
 Try `headphones` with a product you can see. Each hit has an `id`, decoded `fields`, a `score` and highlight `positions`. Display `hit.fields.name` and keep `hit.id` as the stable row identifier. Handle thrown errors separately from an empty list.
 
+## Change matching for one request
+
+After you install [custom matching](https://search.kizunasync.com/search/matching#customize-a-table) on the table, pass the same options to searches and pages. On a v6 function, this request finds “es” inside Wireless. For a seven-letter word it allows up to two edits.
+
+```swift
+let options: [String: AnyJSON] = [
+    "tuning": .object([
+        "full_tolerance": true,
+        "min_len_one_typo": 4,
+        "min_len_two_typos": 7
+    ])
+]
+let hits = try await products(matching: "es", using: client, options: options)
+```
+
+Use `hit.missing` to see which query terms a row missed. An empty array means the row matched every term. If an older function omits the field, Swift decodes it as `nil`.
+
 ## Load another page
 
-If you enabled [pagination](https://search.kizunasync.com/search/pages), pass your cursor to `searchPage`. Keep the same query and options between requests. Reset the cursor when the text changes.
+Each migration includes a [page function](https://search.kizunasync.com/search/pages). Pass your cursor to `searchPage`. Keep the same query and options between requests. Reset the cursor when the text changes.
 
 ```swift
 import KizunaSearch
@@ -63,7 +85,8 @@ import Supabase
 func productPage(
     using client: SupabaseClient,
     query: String,
-    cursor: String? = nil
+    cursor: String? = nil,
+    options: [String: AnyJSON]? = nil
 ) async throws -> SearchPage<Product> {
     var page: [String: AnyJSON] = ["limit": 12]
     if let cursor {
@@ -73,6 +96,7 @@ func productPage(
     return try await client.searchPage(
         in: "products",
         query: query,
+        options: options,
         page: page,
         as: Product.self
     )

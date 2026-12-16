@@ -9,6 +9,8 @@ export const productConfig = {
   roles: ['anon', 'authenticated'],
 }
 
+export const tunedProductConfig = { ...productConfig, tuning: {} }
+
 export function priceFor(id) {
   return (Number(id) * 37) % 230 + 19
 }

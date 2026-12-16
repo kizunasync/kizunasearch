@@ -39,7 +39,7 @@ Open **Interpret a query** and try `late night jazz within 500 m`. Review the ph
 
 ## Try this on your own places
 
-In [Studio](/studio), select the title and category for search. Include the title in results, enable **Exact filters** and select a geography point and a vector column. Use [your own embeddings](/search/hybrid) and a location the user has agreed to share.
+In [Studio](/studio), select the title and category for search. Include the title in results, enable **Request filters** and select a geography point and a vector column. Use [your own embeddings](/search/hybrid) and a location the user has agreed to share.
 
 <ClientSetup platform="vanilla" />
 

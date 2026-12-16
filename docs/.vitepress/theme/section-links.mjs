@@ -78,6 +78,9 @@ export function trackSections(root, { initial = true } = {}) {
     cancelAnimationFrame(frame)
     frame = undefined
     resume()
+    if (location.hash === '#keep-drafts-out-of-search' && root.querySelector('#apply-a-fixed-filter')) {
+      history.replaceState(history.state, '', '#apply-a-fixed-filter')
+    }
     landing = fragmentTarget()
     if (landing) onScroll()
   }

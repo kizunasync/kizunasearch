@@ -25,6 +25,7 @@ public struct Hit<Fields: Decodable>: Decodable, Identifiable {
     public let positions: [String: [[Int]]]
     public let score: Double
     public let distance_m: Double?
+    public let missing: [String]?
 }
 
 extension SearchRequest: Sendable where Options: Sendable {}

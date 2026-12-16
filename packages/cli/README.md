@@ -17,6 +17,14 @@ To index other types, pass a list such as `--search 'name,price:float8,tags:text
 
 For [custom search settings](https://search.kizunasync.com/search/matching#customize-a-table), add `--tuning '{"prefix":"last","matching":"drop"}'` to the plan. The generated function requires `fuzzystrmatch` and can scan visible text. Test performance before applying it to a busy table. Once installed, a call can override individual settings with `options.tuning`.
 
+On a table with a v6 custom search function, try [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance) for one request. With the [search connection](https://search.kizunasync.com/reference/cli#search-from-a-terminal) configured, this finds `reless` inside Wireless.
+
+```sh
+npx kizunasearch search --table products --query reless --field name --options '{"tuning":{"full_tolerance":true}}'
+```
+
+Use `min_len_one_typo` and `min_len_two_typos` to set the word lengths at which the search allows one and two edits. You can pass the same settings under `options.tuning` for rows and pages.
+
 ## Query your table
 
 Use the Supabase client that holds the current user’s session. In a new Vite app, set the two public values in `.env.local` and initialize the client once.

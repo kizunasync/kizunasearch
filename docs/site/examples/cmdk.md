@@ -11,6 +11,8 @@ Open the [cmdk](https://github.com/dip/cmdk) palette, type `wir phones` and pres
 
 Clear the input to browse all 128 products. As you type, the palette shows the top five matches from the [sample catalog](/examples/playground). The timer starts after the typing delay and measures the latest request in milliseconds. It clears with each new query. Choose **React guide** in the palette to come back to this page.
 
+The live palette opens with **Full tolerance** on. Try `reless`, `es` or `s` to see each match in Wireless. If no product matches, the demo highlights individual letters or digits the query shares with a name. The live switch searches the public sample. For your own palette, [enable Full tolerance](/search/matching#full-tolerance) in the generated function and pass `options: { tuning: { full_tolerance: true } }` for the name search. The downloadable app uses the settings and highlights from your database.
+
 [Download the React app](/downloads/kizunasearch-cmdk.zip) to connect your project or try the included sample in an empty test database.
 
 ## Browse the demo catalog

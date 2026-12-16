@@ -47,19 +47,25 @@ Each migration covers one table with a single-column primary key. For another ta
 
 The function uses `SECURITY INVOKER`, so two people can run the same query and see different results. Test with your app’s regular accounts. A table owner or a service role can see rows that a customer can’t.
 
-## Keep drafts out of search
+## Apply a fixed filter
 
-An editor might have permission to read drafts while the app’s search box should only show published products. In [Studio](https://search.kizunasync.com/studio), open **Fixed row conditions** and set `published` to **True**. You can leave both **Search** and **In results** unchecked for this column. The caller still needs permission to read it.
+A fixed filter limits which rows the search function can return on every request. Choose a boolean column and the value it must have. The app can narrow the results further, but it can’t turn off the fixed filter.
+
+For example, an editor can read draft products, but the store should only show published products. In [Studio](https://search.kizunasync.com/studio), open **Fixed filters** and set `published` to **True**. You can leave **Search** and **In results** unchecked for this column. The caller still needs permission to read it.
+
+To set the same filter in the CLI, add `--where published:true` to the plan. Review and apply the migration to make the filter take effect.
 
 ```sh
 npx kizunasearch plan --table products --key id --search name --where published:true --out products.sql
 ```
 
-Rows with `published = false` or `null` also stay out of counts, facets, browsing and vector searches. To exclude archived products too, use `--where published:true,archived:false`. You can set up to 16 boolean conditions. A row must satisfy all of them.
+Rows where `published` is false or null stay out of the results, including counts, facets, browsing and vector searches. To exclude archived products too, use `--where published:true,archived:false`. You can set up to 16 fixed filters. Each row must satisfy all of them.
 
-The app can narrow the results further with [filters](https://search.kizunasync.com/search/filters). To remove a fixed condition, edit the installation, choose **Clear conditions** or pass `--where off`, then review and apply the new migration.
+Use [request filters](https://search.kizunasync.com/search/filters#filter-the-whole-catalog) for choices a shopper can change, such as a brand or price range. Clearing the brand still leaves the store showing only published products.
 
-This rule governs only the generated functions. Use RLS to restrict access throughout the application, including direct reads of the table.
+To remove all fixed filters, edit the search, choose **Clear fixed filters** or pass `--where off`, then review and apply the new migration.
+
+Fixed filters apply only to the generated functions. Use RLS to restrict access throughout the application, including direct reads of the table.
 
 ## Map Typesense parameters
 
@@ -72,11 +78,11 @@ Record the effective parameters for each caller, including defaults. Compare the
 | `query_by_weights` | [Field weights](https://search.kizunasync.com/search/ranking#give-one-column-more-weight) with `--weights`. |
 | `drop_tokens_threshold` | Use `matching: 'drop'` and `drop_tokens_threshold`. Zero requires every term. A threshold of one keeps complete matches when any exist. |
 | `drop_tokens_mode` | Use `right_to_left`, `left_to_right` or `both_sides`. Compare the subsets on three or more words. Report unsupported variants. |
-| `num_typos`, `typo_tokens_threshold` | Set `max_typos` and `typo_tokens_threshold`. Map `min_len_1typo` and `min_len_2typo` to the same names. Set `numeric_typos` for digits in a text value. |
+| `num_typos`, `typo_tokens_threshold` | Set `max_typos` and `typo_tokens_threshold`. Copy the one-edit and two-edit length thresholds into `min_len_one_typo` and `min_len_two_typos`. Set `numeric_typos` for digits in a text value. |
 | `split_join_tokens` | Set `split_join` to `fallback`, `always` or `off`. Test adjacent words in the same value. |
 | `max_candidates` | Set `max_candidates` to limit expanded spellings. Candidate selection can differ, particularly for short prefixes. |
 | `prefix` | Use `"last"` for the last positive term, `true` for every term or `false` for none. Check quotes and exclusions with `operators` enabled. |
-| `infix` | [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) with `--fragments`, for short labels. They are tried only when no record matches every word, like `infix` set to `fallback`. |
+| `infix` | For matches inside words, evaluate [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance) on the specific field. It also tries individual characters after a miss, which can add rows. [Partial words](https://search.kizunasync.com/search/matching#match-partial-words) with `--fragments` recover shortened labels. Verify both behaviors against the caller’s queries before choosing. |
 | `filter_by` | [Filters](https://search.kizunasync.com/search/filters) with `--filters`. Each filter column joins **Search**, where typed words also match it in a call without `search_field`, so report a filter column that `query_by` doesn’t list. Location filters use [`--geo`](https://search.kizunasync.com/search/geo). Write an exclusion for an expression the filters guide doesn’t cover. |
 | `sort_by`, `facet_by`, `group_by` | `sort_by` (one field), `facets` (up to eight, 50 values each) and `group_by` (one hit per group) in `page`, on **In results** fields. |
 | `per_page`, `page` | `limit`, up to 100, and `cursor` in `page`. There is no page number. |
@@ -168,7 +174,11 @@ If the connection drops, stop and [inspect the receipt](https://search.kizunasyn
 
 ## Change what matches
 
-To enable [custom matching](https://search.kizunasync.com/search/matching#customize-a-table) on an existing installation, run `npx kizunasearch edit --catalog latest.json --table products --tuning '{"prefix":"last","matching":"drop"}' --out tune.sql`. Review the migration, including the `fuzzystrmatch` extension, and test the same queries with each role. Refresh the export after applying it.
+In Studio, open **Matching mode** and select **Enable custom matching**. Editing other settings keeps the installed defaults for columns that remain in Search. Clearing the checkbox switches back to indexed search when you apply the migration. Update any callers that send `options.tuning` before you switch back.
+
+To enable [custom matching](https://search.kizunasync.com/search/matching#customize-a-table) with the CLI, run `npx kizunasearch edit --catalog latest.json --table products --tuning '{"prefix":"last","matching":"drop"}' --out tune.sql`. Review the migration, including the `fuzzystrmatch` extension, and test the same queries with each role. Refresh the export after applying it.
+
+For [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance), use a CLI build that generates `KizunaSearch:v6` for custom matching. A v5 installation needs an edit even if you only want request overrides. Regenerate it with the same settings, review the new SQL and apply it before updating callers. Older numeric cutoff names work with the new functions. Send the spelled-out names only after the migration.
 
 Leaving out `--tuning` preserves the installed settings. When you supply the flag, include every setting you want to keep. The object replaces the saved one. Use `--tuning off` in a new edit to restore the indexed function and remove any `options.tuning` overrides in the app. Restart pagination after deploying either change.
 

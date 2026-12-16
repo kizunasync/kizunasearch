@@ -6,14 +6,14 @@ const selections = {
   setup: ['Set up a table', {
     'getting-started/requirements': ['Check the table', 'Check the database'],
     'setup/schema': ['Map the columns', 'Decide what can leave the database'],
-    'setup/permissions': ['Check three layers of access', 'Keep drafts out of search'],
+    'setup/permissions': ['Check three layers of access', 'Apply a fixed filter'],
     'agents/start': ['Map Typesense parameters'],
     'agents/approved-change': ['1. Save a preview', '2. Review the change', '3. Choose one deployment path', '4. Check what users can find'],
     'setup/lifecycle': ['Change what matches', 'Upgrade an earlier installation'],
   }],
   search: ['Query and rank results', {
     'reference/rpc': ['Arguments', 'Result fields'],
-    'search/matching': ['Customize a table', 'Override one request', 'What changes in the results', 'How your function matches', 'Typos', 'Choose how many words must match', 'Read the words a hit missed',
+    'search/matching': ['Customize a table', 'Full tolerance', 'Override one request', 'What changes in the results', 'How your function matches', 'Typos', 'Choose how many words must match', 'Read the words a hit missed',
       'Choose the fields to search', 'Match partial words', 'Require literal words'],
     'search/highlights': ['Handle corrected spellings'],
     'search/ranking': ['How results are ordered', 'Give one column more weight'],

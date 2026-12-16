@@ -213,14 +213,14 @@ watch(() => page.value.relativePath, async () => {
         <Nearby />
       </div>
       <div class="home-band">
-        <section class="wrap home-notes" id="use-cases"><Content/></section>
-      </div>
-      <div class="home-band">
         <section class="wrap compare-home" id="compare" aria-label="Supabase search comparison">
           <h2>When is Supabase search enough?</h2>
-          <p>For a single text filter, Supabase can handle the query in one call. If people misspell names or expect ranked results with highlights, KizunaSearch generates the SQL for you. Try 24 queries both ways, then see how changing one setting affects the results.</p>
+          <p>For a single text filter, Supabase can handle the query in one call. If people misspell names or expect ranked results with highlights, KizunaSearch generates the SQL for you. Choose one of 27 queries to compare the same 128 products.</p>
           <SearchComparison compact />
-          <a class="primary compare-link" href="/compare">Check the complete comparison <ArrowRight :size="17" aria-hidden="true"/></a>
+          <div class="compare-actions">
+            <a class="primary compare-link" href="/compare">Check the complete comparison <ArrowRight :size="17" aria-hidden="true"/></a>
+            <a class="inline" href="/compare#kizunasearch-settings">Explore KizunaSearch settings <ArrowRight :size="16" aria-hidden="true"/></a>
+          </div>
         </section>
       </div>
       <div class="home-band">

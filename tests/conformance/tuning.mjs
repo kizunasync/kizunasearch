@@ -78,8 +78,66 @@ for (const [q,expected] of [
   })
 }
 
+test('full tolerance marks each occurrence and only falls back after a filtered miss', async () => {
+  const tuning = { full_tolerance:true, prefix:false, max_typos:0 }
+  const params = { table:'mixed', search_field:'name', options:{typo_tolerance:false} }
+  const search = (q, extra={}) => hits(q, tuning, {...params,...extra})
+  for (const [q, ranges] of [
+    ['s',[[6,1],[7,1],[18,1]]], ['ES',[[5,2],[17,2]]], ['reless',[[2,6]]], ['qqsqq',[[6,1],[7,1],[18,1]]],
+  ]) {
+    const result = await search(q)
+    const item = result.find(h => h.id==='5')
+    assert.deepEqual(item?.positions.name,ranges,q)
+    const page = await search(q,{page:{limit:10}})
+    assert.deepEqual(ids(page.hits),ids(result))
+    assert.equal(page.total,result.length)
+    assert.deepEqual(page.hits.find(h => h.id==='5').positions.name,ranges)
+  }
+  assert.deepEqual(ids(await search('es')), [5])
+  assert.deepEqual(ids(await hits('es',{fields:{name:{full_tolerance:true}}},params)),[5])
+  assert.deepEqual(await hits('es',{...tuning,fields:{name:{full_tolerance:false}}},params),[])
+  assert.deepEqual(await hits('qqsqq',{...tuning,fields:{name:{full_tolerance:false}}},params),[])
+  assert.deepEqual(await search('qqq'), [])
+  assert.deepEqual(await search('...'), [])
+  assert.deepEqual(await search('"es"'), [])
+  assert.deepEqual(await search('qqsqq -wireless -aster'), [])
+  assert.deepEqual(sorted(await search('s q')), [1,5])
+  assert.deepEqual(await hits('s q',{ ...tuning, matching:'all' },params),[])
+  assert.deepEqual(await hits('s q',{ ...tuning, drop_tokens_threshold:0 },params),[])
+  assert.deepEqual(ids(await search('es',{options:{filters:{active:false}}})),[])
+  assert.deepEqual(ids(await search('es',{options:{ranges:{price:{lte:200}}}})),[1,2])
+  assert.deepEqual(ids(await search('es',{search_field:'price'})),[])
+  assert.deepEqual((await search('rell',{search_field:'alias'}))[0].positions,{name:[]})
+  assert.deepEqual(ids(await search('qua',{search_field:'tags'})),[1,2])
+  assert.deepEqual((await hits('es',{...tuning,highlights:'off'},params))[0].positions.name,[])
+  assert.deepEqual((await hits('rl',tuning)).find(h=>h.id==='17').positions.name,[[9,3]])
+  assert.deepEqual((await hits('fe',tuning)).find(h=>h.id==='18').positions.name,[[2,3]])
+  assert.deepEqual(ids(await hits('secret',tuning)).filter(id=>id>=100),[])
+})
+
+test('a fallback on one field never highlights discarded words in a different field', async () => {
+  const settings = { fields: { alias: { full_tolerance: true } } }
+  for (const highlights of ['token', 'literal']) {
+    for (const page of [undefined, { limit: 5 }]) {
+      const result = await hits('qqsqq Morelli', { ...settings, highlights }, { table: 'mixed', page })
+      const rows = page ? result.hits : result
+      assert.deepEqual(sorted(rows), [1, 2, 3])
+      assert(rows.every(hit => hit.positions.name.length === 0), highlights)
+    }
+  }
+})
+
+test('old and current spellings select the same lengths on both RPCs', async () => {
+  for (const page of [undefined,{}]) {
+    for (const q of ['MORLLI','MARALLI']) {
+      assert.deepEqual(await hits(q,{min_len_1typo:7,min_len_2typo:8},{page}),
+        await hits(q,{min_len_one_typo:7,min_len_two_typos:8},{page}))
+    }
+  }
+})
+
 test('move edit cutoffs, cap corrections and protect numeric strings', async () => {
-  for (const settings of [{ min_len_2typo: 8 }, { max_typos: 1 }, { typo_tokens_threshold: 0 }]) {
+  for (const settings of [{ min_len_two_typos: 8 }, { max_typos: 1 }, { typo_tokens_threshold: 0 }]) {
     assert.deepEqual(await hits('MARALLI', settings), [])
   }
   assert.deepEqual(await hits('12345679', { numeric_typos: false }), [])
@@ -200,7 +258,9 @@ test('hybrid candidates respect quotes and exclusions even when a vector would r
 
 test('bad runtime options fail before reading rows and a cursor cannot cross settings', async () => {
   for (const invalid of [null, [], {foo:true}, {matching:null}, {prefix:'true'}, {max_typos:3},
-    {max_typos:'1'}, {min_len_1typo:8}, {min_len_2typo:0}, {fields:{unknown:{}}}, {fields:{name:{prefix:'all'}}}]) {
+    {full_tolerance:'true'}, {full_tolerance:null}, {min_len_1typo:4,min_len_one_typo:4},
+    {min_len_2typo:8,min_len_two_typos:7}, {min_len_1typo:9,min_len_two_typos:8},
+    {max_typos:'1'}, {min_len_one_typo:8}, {min_len_two_typos:0}, {fields:{unknown:{}}}, {fields:{name:{prefix:'all'}}}]) {
     for (const page of [undefined,{}]) assert.equal((await rpc('srl',invalid,{page})).body.code,'22023')
   }
   const first = await hits('srl', {}, {page:{limit:1}})

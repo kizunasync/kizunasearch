@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { types } from './fixture.mjs'
+import { tuningDefaults } from '../../packages/cli/tuning.mjs'
 import { placeOptions, defaultPlace } from '../../docs/shared/places.mjs'
 import vectors from '../../docs/shared/vectors.json' with { type: 'json' }
 import { publicCatalogPage, publicPlaces } from '../../docs/shared/public-results.mjs'
@@ -41,7 +42,7 @@ export async function examples(target) {
     assert.equal(result.status, 200, name + ': ' + JSON.stringify(value).slice(0, 100))
     const hits = item.page ? value.hits : value
     assert(Array.isArray(hits), name)
-    const hidden = { products: '9', places: '100', typed: '2' }[item.table]
+    const hidden = { products: '9', tuned_items: '9', places: '100', typed: '2' }[item.table]
     assert(!ids(hits).includes(hidden), name + ' returned a private row')
     assert(hits.every(hit => Number.isFinite(hit.score) && hit.fields && hit.positions && Array.isArray(hit.missing)), name)
     try { check(hits, value) } catch (error) {
@@ -56,6 +57,27 @@ export async function examples(target) {
   }
 
   await add('simple', { q: 'headphones' }, four)
+  const tuned = (q, tuning, field = 'name') => ({ table: 'tuned_items', q, field, options: { tuning } })
+  const full = {
+    ...tuningDefaults, full_tolerance: true,
+    fields: { name: { full_tolerance: true }, sku: { full_tolerance: false, prefix: false, max_typos: 0 } },
+  }
+  await add('tuned page with adjacent highlights', { ...tuned('s', full), page: { limit: 1 } }, (hits, page) => {
+    one(hits)
+    assert.equal(page.total, 64)
+    assert.deepEqual(hits[0].positions.name, [[6, 1], [7, 1], [18, 1]])
+    assert.deepEqual(hits[0].missing, [])
+  })
+  await add('inside a name', tuned('reless', full), equalIds(['1', '4', '7']))
+  await add('exact identifiers', tuned('432', full, 'sku'), none)
+  await add('dropped term and descending ties', tuned('wireless zzzzz', { matching: 'drop', tie_break: 'desc' }), hits => {
+    assert.equal(hits[0].id, '7')
+    assert.deepEqual(hits[0].missing, ['zzzzz'])
+  })
+  await add('two edits from seven letters', tuned('speekir', { min_len_one_typo: 4, min_len_two_typos: 7 }),
+    hits => assert.equal(hits.length, 8))
+  await add('two edits from eight letters', tuned('speekir', { min_len_two_typos: 8 }), none)
+  await add('invalid tuning field', tuned('s', { fields: { unknown: { prefix: true } } }), none, 'server')
   await add('browse private row', { q: 'Prototype' }, none)
   await add('missing', { q: 'zzzzzzz' }, none)
   await add('blank', { q: ' ' }, none)

@@ -2,12 +2,15 @@
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { Search, X, Shuffle, ArrowUpRight, ArrowRight, ChevronDown, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import ProductArt from './ProductArt.vue'
+import ToleranceSwitch from './ToleranceSwitch.vue'
+import { segments } from '../../generated/sdk.mjs'
 import { search, suggestions } from '../../shared/search.mjs'
 
 const query = ref('headpones')
 const brand = ref('')
 const fuzzy = ref(true)
-const data = ref(search(query.value))
+const full = ref(true)
+const data = ref(search(query.value, brand.value, fuzzy.value, full.value))
 const input = ref(null)
 const offline = ref(false)
 const loading = ref(false)
@@ -41,7 +44,6 @@ defineExpose({ focus })
 
 function choose(value) {
   brand.value = ''
-  fuzzy.value = true
   query.value = value
   focus()
 }
@@ -51,16 +53,7 @@ function inspect(hit) {
 }
 
 function parts(hit) {
-  const chars = Array.from(hit.name)
-  const spans = []
-  let cursor = 0
-  for (const [start, end] of hit.name_ranges) {
-    spans.push({ text: chars.slice(cursor, start).join('') })
-    spans.push({ text: chars.slice(start, end).join(''), matched: true })
-    cursor = end
-  }
-  spans.push({ text: chars.slice(cursor).join('') })
-  return spans
+  return segments(hit.name, hit.name_ranges.map(([start, end]) => [start, end - start]))
 }
 
 async function update() {
@@ -68,7 +61,7 @@ async function update() {
   clearTimeout(timer)
   request?.abort()
   loading.value = true
-  const body = { q: query.value, brand: brand.value, fuzzy: fuzzy.value }
+  const body = { q: query.value, brand: brand.value, fuzzy: fuzzy.value, full: full.value }
   timer = setTimeout(async () => {
     const controller = new AbortController()
     request = controller
@@ -88,7 +81,7 @@ async function update() {
       }
     } catch {
       if (revision === seq) {
-        data.value = search(body.q, body.brand, body.fuzzy)
+        data.value = search(body.q, body.brand, body.fuzzy, body.full)
         elapsed.value = null
         offline.value = true
       }
@@ -105,7 +98,7 @@ function shortcut(event) {
     focus()
   }
 }
-watch([query, brand, fuzzy], update)
+watch([query, brand, fuzzy, full], update)
 watch(data, () => results.value?.scrollTo(0, 0), { flush: 'post' })
 onMounted(() => {
   if ('ResizeObserver' in window) {
@@ -142,9 +135,10 @@ onUnmounted(() => {
           <option v-for="item in data.brands" :key="item" :value="item">{{ item }}</option>
         </select><ChevronDown :size="14"/>
       </label>
-      <button role="switch" :aria-checked="fuzzy" @click="fuzzy = !fuzzy">
-        Typo tolerance <span class="switch" :class="{ on:fuzzy }"><span/></span>
-      </button>
+      <div class="tolerances">
+        <ToleranceSwitch v-model="fuzzy">Typo tolerance</ToleranceSwitch>
+        <ToleranceSwitch v-model="full">Full tolerance</ToleranceSwitch>
+      </div>
     </div>
     <div ref="results" class="results" :aria-busy="loading">
       <button class="hit" v-for="hit in data.hits" :key="hit.id" @click="inspect(hit)" aria-haspopup="dialog">

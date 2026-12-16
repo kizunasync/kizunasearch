@@ -33,6 +33,8 @@ Call `renderMatches(label, hit.fields.name, hit.positions.name)` with a DOM elem
 
 With [search settings enabled](/search/matching#customize-a-table), `highlights: 'token'` marks the entire source token, including a matched prefix or a corrected spelling. For `headpones` in Wireless Headphones, the range is `[9, 10]`. A joined match for `wirelessheadphones` spans both words and the space. Choose `'literal'` for typed spelling only or `'off'` for empty ranges. The function only returns positions for searchable scalar text fields you also return.
 
+With [Full tolerance](/search/matching#full-tolerance) and `highlights: 'token'`, a match inside a word marks just the matching letters. For `s` in Wireless Headphones, keep the adjacent spans in `[[6, 1], [7, 1], [18, 1]]`. For `es`, use `[[5, 2], [17, 2]]`. A fallback can mark single letters even when the typed word is absent. Literal highlighting can leave that fallback unmarked.
+
 ## Follow a match across words
 
 With `--fragments` enabled, a search for `wispeker` returns `[[0, 2], [9, 3], [13, 3]]` for <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>. Keep the full label and highlight only those three ranges.

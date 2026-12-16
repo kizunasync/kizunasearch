@@ -217,7 +217,7 @@ test('agent drafts check the bound schema, client and installation ownership', a
   assert.equal(check.ok, false)
   assert.equal(check.checks[1].status, 'skipped')
   assert.match(check.checks[0].hint, /Use plan/)
-  const tuning = '{"min_len_2typo":7,"prefix":"last"}'
+  const tuning = '{"min_len_two_typos":7,"prefix":"last","full_tolerance":true}'
   const tuned = data(await call('plan', { ...args, tuning }))
   assert.deepEqual(tuned.config.tuning, JSON.parse(tuning))
   const command = cli('plan', '--catalog', file, '--table', 'products', '--key', 'id', '--search', 'name', '--tuning', tuning, '--json')

@@ -13,6 +13,7 @@ const lower = text => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, ''
 const brands = [...new Set(catalog.map(p => p.brand))].sort()
 const products = catalog.map(product => ({
   product,
+  name: lower(product.name),
   words: [...product.name.matchAll(/\S+/g)].map(m => ({ word: lower(m[0]), start: m.index }))
 }))
 
@@ -126,12 +127,52 @@ function scoreProduct({ product, words }, terms, fuzzy) {
   if (result) return { ...product, ...result }
 }
 
-export function search(text, brand = '', fuzzy = true) {
+// Keep adjacent occurrences separate so the UI can mark both s characters in Wireless.
+export function withFullTolerance(text, hits, eligible = () => true) {
+  const query = lower(text).trim()
+  if (!query) return hits
+  const remaining = new Map(hits.map(hit => [hit.id, hit]))
+  const literal = []
+  for (const { product, name } of products) {
+    const ranges = []
+    for (let i = name.indexOf(query); i !== -1; i = name.indexOf(query, i + query.length)) {
+      ranges.push([i, i + query.length])
+    }
+    if (!ranges.length) continue
+    const score = remaining.get(product.id)?.score ?? 1
+    literal.push({ ...product, score, name_ranges: ranges })
+    remaining.delete(product.id)
+  }
+  if (query.length > 2) literal.sort((a, b) => b.score - a.score)
+  const matches = [...literal, ...remaining.values()]
+  if (matches.some(eligible)) return matches
+
+  // Choose the fallback after checking filters, before counting or slicing a page.
+  const letters = new Set(query.match(/[\p{L}\p{N}]/gu))
+  if (!letters.size) return matches
+  const fallback = []
+  for (const { product, name } of products) {
+    const shared = new Set()
+    const ranges = []
+    for (let i = 0; i < name.length; i++) {
+      if (!letters.has(name[i])) continue
+      shared.add(name[i])
+      ranges.push([i, i + 1])
+    }
+    if (ranges.length) fallback.push({ ...product, score: shared.size, name_ranges: ranges })
+  }
+  return fallback.sort((a, b) =>
+    b.score - a.score || b.name_ranges.length - a.name_ranges.length || a.id - b.id)
+}
+
+export function search(text, brand = '', fuzzy = true, full = false, withinPrice = () => true) {
   const terms = lower(text).trim().split(/\s+/).filter(Boolean)
   const scored = products.map(product => scoreProduct(product, terms, fuzzy))
     .filter(Boolean).sort((a, b) => b.score - a.score || a.id - b.id)
-  const candidates = scored.some(hit => hit.compact) ? scored.filter(hit => hit.score >= 7) : scored
-  const hits = candidates.filter(p => !brand || p.brand === brand)
+  const normal = scored.some(hit => hit.compact) ? scored.filter(hit => hit.score >= 7) : scored
+  const eligible = p => (!brand || p.brand === brand) && withinPrice(p)
+  const candidates = full ? withFullTolerance(text, normal, eligible) : normal
+  const hits = candidates.filter(eligible)
     .map(({compact, ...hit}) => hit)
   return { hits, brands, total: hits.length, unfiltered: candidates.length }
 }

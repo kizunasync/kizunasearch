@@ -16,6 +16,23 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(rows.first?.fields.name, "Bag")
         XCTAssertEqual(rows.first?.id, "7")
         XCTAssertEqual(rows.first?.positions["name"], [[0, 3]])
+        XCTAssertNil(rows.first?.missing)
+    }
+
+    func testPartialHitsAndFullToleranceRangesSurviveDecoding() throws {
+        let json = Data(#"""
+        {
+            "hits": [
+                {"id":"1","fields":{"name":"Wireless"},"score":1,"positions":{"name":[[6,1],[7,1]]},"missing":["zzz"]},
+                {"id":"2","fields":{"name":"Speaker"},"score":0.5,"positions":{"name":[[0,1]]},"missing":[]}
+            ],
+            "total":2, "groups":2, "facets":{}, "count_scope":"matches"
+        }
+        """#.utf8)
+        let page = try JSONDecoder().decode(SearchPage<Product>.self, from: json)
+        XCTAssertEqual(page.hits[0].positions["name"], [[6, 1], [7, 1]])
+        XCTAssertEqual(page.hits[0].missing, ["zzz"])
+        XCTAssertEqual(page.hits[1].missing, [])
     }
 
     func testCancelledCallerDiscardsTheReply() async throws {

@@ -88,15 +88,67 @@ test('filtering preserves distinct rows with duplicate titles', () => {
   assert.deepEqual(ids(search('headpones', 'Audio')), [1, 8])
   assert.deepEqual(ids(search('headpones', 'Mono')), [2])
 })
+
+test('full tolerance highlights each occurrence, including adjacent letters, before limiting results', () => {
+  for (const [query, count, ranges] of [
+    ['S', 64, [[6, 7], [7, 8], [18, 19]]],
+    [' es ', 10, [[5, 7], [17, 19]]],
+    ['reless', 3, [[2, 8]]],
+  ]) {
+    for (const fuzzy of [true, false]) {
+      const result = search(query, '', fuzzy, true)
+      assert.equal(result.total, count)
+      assert.equal(result.hits[0].id, 1)
+      assert.deepEqual(result.hits[0].name_ranges, ranges)
+      assert.equal(new Set(ids(result)).size, count)
+    }
+  }
+  assert.equal(search('reless', '', true, false).total, 0)
+  assert.deepEqual(search('  ', '', true, true), search(''))
+  assert.deepEqual(search('wispeker', '', true, true), search('wispeker'))
+  assert.deepEqual(search('headpones', '', true, true), search('headpones'))
+})
+
+test('full tolerance covers every single letter and adjacent pair in the public names', () => {
+  const catalog = search('').hits
+  const queries = new Set(catalog.flatMap(({ name }) =>
+    name.toLowerCase().match(/[a-z]/g).concat([...name.toLowerCase().matchAll(/(?=([a-z]{2}))/g)].map(m => m[1]))))
+  for (const q of queries) {
+    const expected = catalog.filter(p => p.name.toLowerCase().includes(q))
+    const result = search(q, '', false, true)
+    assert.deepEqual(ids(result), expected.map(p => p.id), q)
+    for (const hit of result.hits) {
+      const ranges = [...hit.name.toLowerCase().matchAll(new RegExp(q, 'g'))].map(m => [m.index, m.index + q.length])
+      assert.deepEqual(hit.name_ranges, ranges, hit.name + ' / ' + q)
+    }
+  }
+})
+
+test('the last fallback shares letters within the filter and never returns private products', () => {
+  for (const q of ['qs', 'qqsqq', 'QQS']) {
+    const result = search(q, 'Audio', true, true)
+    assert(result.total > 0)
+    assert(result.hits.every(p => p.brand === 'Audio' && p.name.toLowerCase().includes('s')))
+    assert.deepEqual(result.hits.find(p => p.id === 1).name_ranges, [[6, 7], [7, 8], [18, 19]])
+  }
+  assert.equal(search('qqq', '', true, true).total, 0)
+  assert.equal(search('???', '', true, true).total, 0)
+  assert.equal(search('prototype', 'Unreleased', true, true).total, 0)
+  assert(!ids(search('prototype', '', true, true)).includes(9))
+  assert.deepEqual(ids(search('reless', '', true, true)), [1, 4, 7])
+})
+
 test('the public endpoint rejects invalid inputs and returns the same catalog', () => {
   const res = { setHeader() {}, status(n) { this.code = n; return this }, json(body) { return body } }
-  for (const body of [{}, { q: [] }, { q: 'x'.repeat(81) }, { q: '', fuzzy: 'true' }]) {
+  for (const body of [{}, { q: [] }, { q: 'x'.repeat(81) }, { q: '', fuzzy: 'true' }, { q: 's', full: 1 }]) {
     handler({ method: 'POST', body }, res)
     assert.equal(res.code, 400)
   }
   handler({ method: 'GET' }, res)
   assert.equal(res.code, 405)
   assert.deepEqual(handler({ method: 'POST', body: { q: 'studio' } }, res), search('studio'))
+  assert.equal(handler({ method: 'POST', body: { q: 'reless' } }, res).total, 0)
+  assert.deepEqual(handler({ method: 'POST', body: { q: 'reless', full: true } }, res), search('reless', '', true, true))
   assert.equal(res.code, 200)
 })
 

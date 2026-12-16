@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { assertTuning, assertStudio } from './tuning.mjs'
+import { assertTuning, assertStudio, assertReviewBlockers, assertInstalledMatching } from './tuning.mjs'
 import { bridge } from '../../packages/cli/bridge.mjs'
 
 const dist = process.argv[2]
@@ -18,7 +18,10 @@ async function checkSections(width) {
     // CI builds static files in a staging directory. The examples can use their recorded data.
     await page.route(origin + '/**', route => {
       const path = new URL(route.request().url()).pathname
-      if (path.startsWith('/api/')) return route.abort()
+      if (path.startsWith('/api/')) {
+        if (width === 390) return route.abort()
+        return route.fulfill({ status: width === 1440 ? 404 : 405 })
+      }
       const file = path === '/' ? '/index.html' : extname(path) ? path : path + '.html'
       return route.fulfill({ path: join(dist, file) })
     })
@@ -42,11 +45,15 @@ async function checkSections(width) {
   }
   const length = () => page.evaluate(() => history.length)
   await go('/?pm=pnpm')
+  const nearby = page.locator('.nearby-panel .ranked button').first()
+  await nearby.filter({ hasText: 'Jazz club' }).waitFor()
+  await page.getByLabel('Café radius').fill('500')
+  await nearby.filter({ hasText: 'Music café' }).waitFor()
   const gap = await page.locator('header nav').evaluate(nav =>
     nav.querySelector('.links').getBoundingClientRect().left - nav.querySelector('.brand').getBoundingClientRect().right)
   assert(gap >= 6, 'The brand and the first link need space at ' + width)
   const initial = await length()
-  for (const id of ['how-it-works', 'cli', 'example', 'cmdk', 'nearby', 'use-cases', 'compare', 'faq']) {
+  for (const id of ['how-it-works', 'cli', 'example', 'cmdk', 'nearby', 'compare', 'faq']) {
     await scroll(id)
     await landed(id)
   }
@@ -97,6 +104,10 @@ async function checkSections(width) {
   await landed('run-your-first-query')
   assert.equal(await page.locator('[data-client="supabase"]').first().getAttribute('aria-selected'), 'true')
   await scroll('_4-test-the-integration')
+  await go('/setup/permissions#keep-drafts-out-of-search')
+  await landed('apply-a-fixed-filter')
+  await page.reload({ waitUntil: 'networkidle' })
+  await landed('apply-a-fixed-filter')
   await go('/examples/places?mode=lexical#map')
   await landed('map')
   await scroll('what-changed-the-order')
@@ -104,6 +115,9 @@ async function checkSections(width) {
   await go('/examples/playground?q=wispeker#catalog')
   await landed('catalog')
   assert.equal(await page.locator('.catalog input[type=text]').inputValue(), 'wispeker')
+  await page.locator('.catalog input[type=text]').fill('head phones')
+  await page.locator('.catalog .stats').getByText('4 results', { exact: true }).waitFor()
+  if (dist) assert.match(await page.locator('.catalog .stats').innerText(), /Offline sample/)
 
   // Reducing five rows to one moves the heading after the catalog up the page.
   await page.route('**/api/catalog', async route => {
@@ -115,13 +129,56 @@ async function checkSections(width) {
   await landed('try-these-queries')
   await scroll('catalog')
   await landed('catalog')
+  await page.locator('.catalog input[type=text]').fill('s')
+  await page.locator('.catalog .stats').getByText('64 results', {exact:true}).waitFor()
+  assert.match(await page.locator('.catalog .stats').innerText(),/Offline sample/)
+  assert.deepEqual(await page.locator('.catalog .product').first().locator('mark').allTextContents(),['s','s','s'])
   await go('/faq#how-do-i-change-or-remove-search-later')
   await landed('how-do-i-change-or-remove-search-later')
 
-  await go('/compare')
+  for (const path of ['/guide', '/search/geo', '/search/pages', '/search/refresh']) {
+    await go(path)
+    const frames = page.locator('.capture > button')
+    assert(await frames.count(), path)
+    for (const frame of await frames.all()) {
+      await frame.scrollIntoViewIfNeeded()
+      const [fits, ratio] = await frame.evaluate(async button => {
+        const image = button.querySelector('img')
+        await image.decode()
+        const ratio = image.naturalHeight / image.naturalWidth
+        const reserved = Number(image.getAttribute('height')) / Number(image.getAttribute('width'))
+        return [reserved === ratio && button.clientHeight === image.clientHeight && button.clientWidth === image.clientWidth &&
+          Math.abs(button.clientWidth * ratio - button.clientHeight) < 1, ratio]
+      })
+      assert(fits, path + ' screenshot frame at ' + width)
+      await frame.click()
+      const enlarged = page.locator('.capture dialog[open] img')
+      const proportional = await enlarged.evaluate(async (image, ratio) => {
+        await image.decode()
+        return Math.abs(image.clientWidth * ratio - image.clientHeight) < 1
+      }, ratio)
+      assert(proportional, path + ' expanded screenshot at ' + width)
+      await page.keyboard.press('Escape')
+    }
+  }
+
+  await go('/compare#compare-search-results')
+  await landed('compare-search-results')
+  await scroll('compare-features')
+  await landed('compare-features')
+  await go('/compare#kizunasearch-settings')
+  await landed('kizunasearch-settings')
   await assertTuning(page)
   await go('/studio')
+  await assertReviewBlockers(page)
+  await go('/studio')
   await assertStudio(page)
+  await go('/studio')
+  await assertInstalledMatching(page)
+  if (width === 1440) {
+    await page.goto(reader.origin + '/studio', { waitUntil: 'networkidle' })
+    await assertInstalledMatching(page)
+  }
   await page.goto(reader.origin + '/clients/react', { waitUntil: 'networkidle' })
   await scroll('run-your-first-query')
   await page.reload({ waitUntil: 'networkidle' })

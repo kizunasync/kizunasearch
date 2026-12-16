@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto'
 import { loadLocalSearchIndex } from 'vitepress/dist/client/theme-default/support/local-search.js'
 import config from '../.vitepress/config.mjs'
 import { platforms } from '../generated/snippets.mjs'
-import { features, observations, tuningExamples } from '../shared/comparison.mjs'
+import { canonicalTuning, tuningDefaults } from '../generated/tuning.mjs'
+import { features, observations, overview, tuningExamples } from '../shared/comparison.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
 import { pages, origin, productDescription } from '../navigation.mjs'
 import assert from 'node:assert/strict'
@@ -92,6 +93,10 @@ for (const page of index.pages) {
   }
   assert(file('llms.txt').includes(page.source))
   const html = file(slug.replace('.md', '.html'))
+  if (page.id === 'sdk/javascript') {
+    const examples = [...md.matchAll(/^\| `([a-z_]+): [^`]+` \| /gm)].map(match => match[1])
+    assert.deepEqual(examples.sort(), Object.keys(tuningDefaults).sort(), 'Document each request setting in the SDK guide')
+  }
   if (page.id === 'faq') {
     assert.equal((md.match(/^### /gm) ?? []).length, 27)
     for (const { id, question } of homeFaq) {
@@ -115,26 +120,40 @@ for (const page of index.pages) {
     const expected = page.id === 'index' ? [] : features
     if (page.id === 'index') {
       assert(html.includes('Check the complete comparison'))
+      assert(!html.includes('id="use-cases"'))
       assert(!html.includes('class="compare-tabs"'))
+      assert(!html.includes('class="tuning"'))
+      assert(html.includes('href="/compare#kizunasearch-settings"'))
     }
     assert.deepEqual([...html.matchAll(/data-feature="([^"]+)"/g)].map(match => match[1]), expected.map(row => row.id))
     if (page.id === 'compare') {
-      assert.equal(features.length, 24)
-      assert.equal(observations.length, 24)
-      assert.equal(tuningExamples.length, 12)
+      assert(overview.every(Boolean), 'Each key difference must refer to a comparison row')
+      const covered = new Set(features.flatMap(row => Object.keys(row.example ?? {})))
+      assert.deepEqual(covered, new Set([...Object.keys(tuningDefaults), 'fields']), 'Cover all matching settings and field overrides')
+      const textFields = ['name', 'sku'].map(name => ({ name, type: 'text' }))
+      assert.equal(observations.length, 27)
+      assert.equal(tuningExamples.length, 14)
       assert.equal(new Set(tuningExamples.map(example => example.label)).size, tuningExamples.length)
       for (const example of tuningExamples) {
         assert(md.includes(example.why), example.label)
         for (const side of [example.before, example.after]) assert(md.includes(JSON.stringify(side.tuning)), side.title)
       }
-      assert(md.includes('How settings change the results'))
+      assert.match(md, /## Compare search results[\s\S]+\| Query \|[\s\S]+## Compare features[\s\S]+\| Feature \|[\s\S]+## What the SDK adds/)
+      assert(md.includes('## KizunaSearch settings'))
       assert.equal(new Set(features.map(row => row.id)).size, features.length)
       for (const feature of features) {
         assert(md.includes(feature.source), feature.source)
-        assert(md.includes(feature.name) && md.includes(feature.basic.text) && md.includes(feature.sdk.text), feature.id)
+        assert(md.includes(feature.name) && md.includes(feature.note), feature.id)
+        const cells = feature.shared ? [feature.basic, feature.shared] : [feature.basic, feature.indexed, feature.tuned]
+        for (const cell of cells) assert(md.includes(cell.text), feature.id)
+        if (feature.example) {
+          assert.deepEqual(canonicalTuning(feature.example, textFields), feature.example, feature.id)
+          assert(md.includes('`' + JSON.stringify(feature.example) + '`'), feature.id)
+          assert(feature.indexed && feature.tuned, feature.id)
+        }
       }
-      for (const { q, basic, standard, sdk } of observations) {
-        assert(md.includes('| `' + q + '` | ' + [basic.length, standard.length, sdk.length].join(' | ') + ' |'), q)
+      for (const { q, basic, offWithout, off, fullWithout, full } of observations) {
+        assert(md.includes('| `' + q + '` | ' + [basic.length, offWithout.total, off.total, fullWithout.total, full.total].join(' | ') + ' |'), q)
       }
     }
   }

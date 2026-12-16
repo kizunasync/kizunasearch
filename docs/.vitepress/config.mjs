@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { demoApi } from '../scripts/demo-api.mjs'
 
 import { organization } from '../shared/organization.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
@@ -117,5 +118,15 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: pageData.description || productDescription }]
     ]
   },
-  vite: { build: { assetsInlineLimit: 0 } }
+  vite: {
+    build: { assetsInlineLimit: 0 },
+    plugins: [{
+      name: 'kizunasearch-demo-api',
+      apply: 'serve',
+      configureServer(server) {
+        const serve = demoApi()
+        server.middlewares.use((req, res, next) => serve(req, res, next).catch(next))
+      },
+    }],
+  }
 })

@@ -22,6 +22,7 @@ private func encodeHit(_ hit: Hit<Fields>) -> [String: Any] {
         "positions": hit.positions,
         "score": hit.score,
         "distance_m": hit.distance_m as Any,
+        "missing": hit.missing as Any,
     ]
 }
 

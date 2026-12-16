@@ -48,7 +48,9 @@ To edit an existing search, choose **SQL Editor** so the CLI can read the saved 
 
 Select your table and choose **Set up search**. If the schema doesn’t specify a primary key, confirm it when prompted. For `products`, search `name` and include `name` and `brand` in the results. Keep access limited to signed-in users for the first test.
 
-To [customize matching](/search/matching#customize-a-table), choose the extra settings prompt and enter a JSON object. For example, `{"min_len_2typo":7,"prefix":"last"}` allows two typos from seven letters and prefixes on the final word. Leave the tuning prompt blank to keep the current behavior.
+For [Full tolerance](/search/matching#full-tolerance), use `--tuning '{"full_tolerance":true}'` on a new search. To enable it only for names, use `--tuning '{"fields":{"name":{"full_tolerance":true}}}'`.
+
+To [customize matching](/search/matching#customize-a-table), choose the extra settings prompt and enter a JSON object. For example, `{"min_len_two_typos":7,"prefix":"last"}` allows two typos from seven letters and prefixes on the final word. Leave the tuning prompt blank to keep the current behavior.
 
 To skip the prompts, pass the table and column names as flags. This example treats `name` as text. Add `--catalog tables.json` to check names and types against a fresh schema export.
 

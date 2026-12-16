@@ -109,7 +109,7 @@ jobs:
           npm --prefix tests/browser ci --ignore-scripts --no-fund --no-audit
           node tests/browser/sections.mjs "$RUNNER_TEMP/site/.vitepress/dist"
           node tests/acceptance/setup.mjs javascript
-          node tests/acceptance/run.mjs javascript typescript
+          node tests/acceptance/run.mjs cli javascript typescript
           node tests/acceptance/comparison.mjs
           node tests/browser/apps.mjs
       - name: Check the downloadable example
@@ -130,8 +130,10 @@ jobs:
 
   deploy:
     needs: verify
+    # A release push must wait for the registry checks in release-npm.
     if: >-
       !cancelled() && !inputs.save_npm_tarball && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(release): publish ')) &&
       github.event_name != 'pull_request' && (needs.verify.result == 'success' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.path == '.github/workflows/release-npm.yml' &&

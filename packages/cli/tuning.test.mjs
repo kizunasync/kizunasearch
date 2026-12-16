@@ -11,11 +11,31 @@ const base = { table:'directory', key:'id', search:['name','tags','price'], type
 const tuning = { prefix:'last', max_typos:1, fields:{ name:{prefix:false,max_typos:0}, tags:{prefix:true} } }
 const reverse = input => Object.fromEntries(Object.entries(input).reverse())
 
+test('upgrade v5 cutoff keys without changing column names or accepting a different owner', () => {
+  const prior = { min_len_1typo:5, min_len_2typo:8, fields:{min_len_1typo:{prefix:false}} }
+  const current = { min_len_one_typo:5, min_len_two_typos:8, fields:prior.fields }
+  const spec = { ...base, search:['name','min_len_1typo'] }
+  const draft = plan({...spec,tuning:prior})
+  assert.deepEqual(draft.config.tuning,current)
+  assert.equal(draft.sql,plan({...spec,tuning:current}).sql)
+  const installed = 'KizunaSearch:v5 ' + JSON.stringify({...draft.config,tuning:prior})
+  const [table] = fromCatalog([{name:base.table, key:'id', columns:[], installed}])
+  assert.equal(table.outdated,true)
+  assert.deepEqual(table.installed.tuning,current)
+  const upgrade = plan({...spec,tuning:{...current,full_tolerance:true}},'edit',table.installed)
+  assert.ok(upgrade.sql.includes(installed))
+  assert.ok(!upgrade.sql.includes(installed.replace('typo":5','typo":4')))
+  assert.ok(plan(table.installed,'delete').sql.includes(installed))
+  for (const duplicate of [{min_len_one_typo:5},{min_len_two_typos:9}]) {
+    assert.throws(() => plan({...spec,tuning:{...prior,...duplicate}}),/only once/)
+  }
+})
+
 test('opt-in settings have a canonical digest and retain the exact previous owner on edit', () => {
   const old = plan(base)
   const draft = plan({ ...base, tuning })
   assert.match(marker(old.config), /^KizunaSearch:v3 /)
-  assert.match(marker(draft.config), /^KizunaSearch:v5 /)
+  assert.match(marker(draft.config), /^KizunaSearch:v6 /)
   assert.doesNotMatch(old.sql, /ks_rules|fuzzystrmatch/)
   assert.doesNotMatch(draft.sql, /ks_typos_|security definer/i)
   assert.match(draft.sql, /extensions\.levenshtein_less_equal/)
@@ -35,13 +55,14 @@ test('opt-in settings have a canonical digest and retain the exact previous owne
   const removal = plan(draft.config,'delete')
   assert.ok(removal.sql.includes(marker(draft.config)))
   assert.doesNotMatch(removal.sql, /KizunaSearch:v[234]|ks_typos_|drop extension/)
-  assert.match(plan({ ...base, tuning:{},fragments:true }).sql, /KizunaSearch:v5 /)
+  assert.match(plan({ ...base, tuning:{},fragments:true }).sql, /KizunaSearch:v6 /)
 })
 
 test('settings reject untrusted identifiers, unsupported types, nulls and out-of-range values', () => {
   for (const invalid of [null,false,[], 'x', { 'bad key':1 }, {fields:{other:{}}}, {fields:{price:{}}},
+    {full_tolerance:'false'}, {full_tolerance:null}, {fields:{name:{full_tolerance:0}}},
     {fields:{name:{extra:false}}}, {fields:{name:null}}, {fields:{name:{prefix:'true'}}},
-    {fields:{name:{max_typos:3}}}, {min_len_1typo:8}, {min_len_1typo:0}, {min_len_2typo:81},
+    {fields:{name:{max_typos:3}}}, {min_len_one_typo:8}, {min_len_one_typo:0}, {min_len_two_typos:81},
     {max_typos:1.5}, {max_candidates:101}, {drop_tokens_mode:"' or true --"}, {operators:null},
     {typo_tokens_threshold:'1'}, {drop_tokens_threshold:-1}, {tie_break:'up'}, {prefix:0}, {matching:'any'}]) {
     assert.throws(() => plan({...base,tuning:invalid}),/tuning|typo/, JSON.stringify(invalid))
@@ -49,7 +70,7 @@ test('settings reject untrusted identifiers, unsupported types, nulls and out-of
   assert.throws(() => plan({...base,search:['price'],tuning:{}}),/requires/)
   assert.throws(() => plan({...base,search:Array.from({length:17},(_,i)=>'f'+i),tuning:{}}),/16 columns/)
   for (const settings of [{...tuningDefaults},{max_candidates:100,drop_tokens_threshold:0,typo_tokens_threshold:100},
-    {min_len_1typo:1,min_len_2typo:80},{prefix:false,fields:{tags:{max_typos:0}}}]) {
+    {min_len_one_typo:1,min_len_two_typos:80},{prefix:false,fields:{tags:{max_typos:0}}}]) {
     assert.deepEqual(plan({...base,tuning:settings}).config.tuning,settings)
   }
 })

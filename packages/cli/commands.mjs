@@ -22,7 +22,7 @@ function fixedConditions(text, previous) {
   const names = new Set()
   return Object.fromEntries(split(text).map(entry => {
     const pair = /^([a-z][a-z0-9_]*):(true|false)$/.exec(entry)
-    if (!pair || names.has(pair[1])) throw Error('Use one boolean condition per field, such as --where published:true.')
+    if (!pair || names.has(pair[1])) throw Error('Use one fixed filter per boolean field, such as --where published:true.')
     names.add(pair[1])
     return [pair[1], pair[2] === 'true']
   }))
@@ -112,7 +112,7 @@ export function prepare(operation, flags, table, config) {
     const cfg = result.config
     for (const field of Object.keys(cfg.where ?? {})) {
       if (fieldType(detected.find(c => c.name === field)?.type)?.type !== 'bool') {
-        throw Error('The fixed condition needs a boolean column named ' + field + '.')
+        throw Error('The fixed filter needs a boolean column named ' + field + '.')
       }
     }
     for (const name of [key, ...cfg.search, ...cfg.return, cfg.geo, cfg.vector].filter(Boolean)) {

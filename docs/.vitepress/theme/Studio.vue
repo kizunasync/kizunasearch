@@ -1,5 +1,4 @@
 <script setup>
-import { tuningDefaults } from '../../generated/tuning.mjs'
 import { wordColumn } from '../../generated/lifecycle.mjs'
 import SchemaImport from './SchemaImport.vue'
 import { readSchema } from './schema-input.mjs'
@@ -9,8 +8,8 @@ import PairedReview from './PairedReview.vue'
 import { pairedCall } from './paired.mjs'
 import RefreshPanel from './RefreshPanel.vue'
 import FrameworkTabs from './FrameworkTabs.vue'
-import { computed, ref, watch, onMounted } from 'vue'
-import { ArrowRight, ArrowLeft, Copy, Database, Table2, KeyRound, ShieldCheck, Download, Lock, Search, Check, Box, ChevronRight, SquareTerminal } from '@lucide/vue'
+import { computed, nextTick, ref, watch, onMounted } from 'vue'
+import { ArrowRight, ArrowLeft, Copy, Database, Table2, KeyRound, CircleAlert, ShieldCheck, Download, Lock, Search, Check, Box, ChevronRight, SquareTerminal } from '@lucide/vue'
 import { catalogSQL, inspect, fieldType, plan, fromCatalog, projectURL } from '../../generated/planner.mjs'
 import { version } from '../../generated/release.mjs'
 
@@ -82,6 +81,7 @@ const visible = computed(() => tables.value.filter(t => t.name.toLowerCase().inc
 const key = ref('')
 const search = ref([])
 const weights = ref({})
+const showWeights = ref(false)
 const conditions = ref({})
 const flags = computed(() => active.value?.columns.filter(c => fieldType(c.type)?.type === 'bool') ?? [])
 const fixed = computed(() => Object.fromEntries(
@@ -92,83 +92,33 @@ const conditionLabel = computed(() => Object.entries(fixed.value)
 const selectedWeights = computed(() => Object.fromEntries(
   search.value.map(name => [name, Object.hasOwn(weights.value, name) ? weights.value[name] : 1])
 ))
-const tuning = ref()
-const wordFields = computed(() => {
-  const columns = active.value?.columns ?? []
-  return search.value.filter(name => {
-    const column = columns.find(item => item.name === name)
-    const kind = column && fieldType(column.type)
-    return wordColumn(kind?.type)
-  })
+const customWeights = computed(() => Object.values(selectedWeights.value).some(weight => weight !== 1))
+function validWeight(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 100
+}
+const customMatching = ref(false)
+const textTypes = computed(() => {
+  const types = new Map()
+  for (const column of active.value?.columns ?? []) {
+    if (!search.value.includes(column.name)) continue
+    const type = fieldType(column.type)?.type
+    if (wordColumn(type)) types.set(column.name, type)
+  }
+  return types
 })
-const tuningSpecs = [
-  { key: 'matching', label: 'Matching', kind: 'select', help: 'Drop shortens a query when too few rows match. Fill adds partial matches while there’s room. Best keeps the strongest group. All requires every word.', options: [['fill', 'Fill'], ['best', 'Best'], ['all', 'All'], ['drop', 'Drop']] },
-  { key: 'prefix', label: 'Prefix', kind: 'select', help: 'Every word can be a prefix, only the last word can, or each word must be whole. The default is the last word.', options: [['true', 'Every word'], ['false', 'Whole words'], ['last', 'Last word']], parse: raw => raw === 'true' ? true : raw === 'false' ? false : 'last' },
-  { key: 'min_len_1typo', label: 'One-typo length', kind: 'number', min: 1, max: 80, help: 'Shortest word that can have one typo. Use a whole number from 1 to 80. The default is 4, and it cannot exceed the two-typo length.' },
-  { key: 'min_len_2typo', label: 'Two-typo length', kind: 'number', min: 1, max: 80, help: 'Shortest word that can have two typos. Use a whole number from 1 to 80. The default is 7, and it cannot be below the one-typo length.' },
-  { key: 'max_typos', label: 'Max typos', kind: 'select', help: 'Most typos allowed in one word. Choose 0, 1, or 2. The default is 2.', options: [['0', '0'], ['1', '1'], ['2', '2']], parse: raw => Number(raw) },
-  { key: 'numeric_typos', label: 'Numeric typos', kind: 'boolean', help: 'Allow spelling corrections in strings of digits. Numeric columns still use typed comparisons.' },
-  { key: 'typo_tokens_threshold', label: 'When to try corrections', kind: 'number', min: 0, max: 100, help: 'Try a correction when fewer than this many rows match. Zero disables corrections.' },
-  { key: 'drop_tokens_threshold', label: 'Drop token threshold', kind: 'number', min: 0, max: 100, help: 'Words are dropped only when the full query falls short of this count. Use a whole number from 0 to 100. The default is 1.' },
-  { key: 'drop_tokens_mode', label: 'Drop direction', kind: 'select', help: 'Drop words from the right, from the left, or from both ends. The default is right to left.', options: [['right_to_left', 'Right to left'], ['left_to_right', 'Left to right'], ['both_sides', 'Both sides']] },
-  { key: 'split_join', label: 'Split and join', kind: 'select', help: 'Off skips joined and split words. Fallback tries them when nothing matches every word. Always tries them even when the query already matches. The default is fallback.', options: [['off', 'Off'], ['fallback', 'Fallback'], ['always', 'Always']] },
-  { key: 'punctuation', label: 'Punctuation', kind: 'select', help: 'Join removes punctuation. Split treats it as a space. Keep requires the symbol to match.', options: [['join', 'Join'], ['split', 'Split'], ['keep', 'Keep']] },
-  { key: 'accents', label: 'Accents', kind: 'select', help: 'Fold matches letters with or without accents. Preserve keeps them different. The default is fold.', options: [['fold', 'Fold'], ['preserve', 'Preserve']] },
-  { key: 'operators', label: 'Operators', kind: 'boolean', help: 'Allow an exact quoted phrase and a whole-word exclusion. The default is on.' },
-  { key: 'highlights', label: 'Highlights', kind: 'select', help: 'Literal marks the typed text, token marks the matched word, and off returns empty ranges. The default is token.', options: [['literal', 'Literal'], ['token', 'Token'], ['off', 'Off']] },
-  { key: 'tie_break', label: 'Tie break', kind: 'select', help: 'When scores tie, sort the primary key ascending or descending. The default is ascending.', options: [['asc', 'Ascending'], ['desc', 'Descending']] },
-  { key: 'max_candidates', label: 'Max candidates', kind: 'number', min: 0, max: 100, help: 'Limit the number of distinct prefix and typo spellings per word. Zero keeps all spellings.' },
-]
-function payloadTuning() {
-  const settings = tuning.value
-  if (!settings?.fields) return settings
-  const fields = Object.fromEntries(Object.entries(settings.fields).filter(([name]) => wordFields.value.includes(name)))
-  return { ...settings, fields }
-}
-function shownTuning(spec) {
-  const value = tuning.value?.[spec.key] ?? tuningDefaults[spec.key]
-  return spec.kind === 'select' ? String(value) : value
-}
-function setTuning(spec, event) {
-  if (tuning.value === undefined) return
-  const raw = spec.kind === 'boolean' ? event.target.checked : event.target.value
-  let value = raw
-  if (spec.kind === 'number') {
-    const parsed = Number(raw)
-    if (raw === '' || !Number.isInteger(parsed) || parsed < spec.min || parsed > spec.max) {
-      event.target.value = shownTuning(spec)
-      return
-    }
-    value = parsed
-  } else if (spec.parse) value = spec.parse(raw)
-  tuning.value = { ...tuning.value, [spec.key]: value }
-}
-function fieldShown(name, prop) {
-  return String(tuning.value?.fields?.[name]?.[prop] ?? '')
-}
-function setField(name, prop, raw) {
-  if (tuning.value === undefined) return
-  const saved = { ...(tuning.value.fields ?? {}) }
-  const entry = { ...(saved[name] ?? {}) }
-  if (raw === '') delete entry[prop]
-  else if (prop === 'prefix') entry.prefix = raw === 'true' ? true : raw === 'false' ? false : 'last'
-  else entry.max_typos = Number(raw)
-  if (Object.keys(entry).length) saved[name] = entry
-  else delete saved[name]
-  const next = { ...tuning.value }
-  if (Object.keys(saved).length) next.fields = saved
-  else delete next.fields
-  tuning.value = next
-}
-function toggleTuning(on) {
-  tuning.value = on ? (tuning.value ?? {}) : undefined
-}
-function clearTuning() {
-  tuning.value = undefined
-}
-const tuningLabel = computed(() => {
-  if (!tuning.value) return 'Off'
-  return Object.keys(payloadTuning()).length ? 'Custom' : 'Defaults'
+const tuning = computed(() => {
+  if (!customMatching.value) return undefined
+  const installed = active.value?.installed?.tuning ?? {}
+  if (!installed.fields) return installed
+  const fields = Object.fromEntries(Object.entries(installed.fields).filter(([name]) => textTypes.value.has(name)))
+  return { ...installed, fields }
+})
+const matchingChange = computed(() => {
+  const installed = active.value?.installed?.tuning
+  if (!installed || action.value === 'delete') return ''
+  if (!customMatching.value) return 'Switching to indexed search removes the installed matching defaults. Remove options.tuning from your app before applying this change.'
+  const removed = Object.keys(installed.fields ?? {}).filter(name => !textTypes.value.has(name))
+  return removed.length ? 'Removing these columns from Search also removes their matching rules (' + removed.join(', ') + ').' : ''
 })
 const fields = ref([])
 const roles = ref(['authenticated'])
@@ -179,32 +129,66 @@ const copied = ref('')
 const editor = computed(() => source.value.endsWith('.supabase.co')
   ? 'https://supabase.com/dashboard/project/' + new URL(source.value).hostname.split('.')[0] + '/sql/new'
   : 'https://supabase.com/dashboard')
+const extraFeatures = computed(() => [fragments.value, geo.value, vector.value, proximity.value, filters.value].filter(Boolean).length)
+
+async function focusSetting(id) {
+  if (id.startsWith('weight-') && !showWeights.value) {
+    showWeights.value = true
+    await nextTick()
+  }
+  const control = document.getElementById(id)
+  if (!control) return
+  const panel = control.closest('details')
+  if (panel) panel.open = true
+  control.focus({ preventScroll: true })
+  control.scrollIntoView({ block: 'center' })
+}
+
+function configurationIssues(table) {
+  const issues = []
+  const add = (text, target) => issues.push({ text, target })
+  if (table.rls === false) {
+    add('Row-level security (RLS) is off for public.' + table.name + '. Review the read policies with the project owner, enable RLS in Supabase and reload the schema.')
+  }
+  if (!/^[a-z][a-z0-9_]{0,37}$/.test(table.name)) {
+    add('Studio cannot use “' + table.name + '”. Choose a table whose name starts with a lowercase letter and uses up to 38 lowercase letters, digits or underscores.')
+  }
+  if (!key.value) add('Select the table’s primary key.', 'primary-key')
+  if (!search.value.length) add('Select at least one column under Search.', 'search-columns')
+  const columns = new Set([...search.value, ...fields.value])
+  if (columns.size > 16) add('Search and In results cover ' + columns.size + ' distinct columns. The limit is 16. Review the field list before continuing.', 'search-columns')
+  const invalid = [...new Set([...columns, key.value, geo.value, vector.value, ...Object.keys(fixed.value)])]
+    .filter(name => name && !/^[a-z][a-z0-9_]{0,47}$/.test(name))
+  if (invalid.length) add('Check the selected columns (' + invalid.join(', ') + '). Names must start with a lowercase letter and use up to 48 lowercase letters, digits or underscores.', 'search-columns')
+  for (const [name, weight] of Object.entries(selectedWeights.value)) {
+    if (!validWeight(weight)) add('Set the weight for ' + name + ' to a whole number from 1 to 100.', 'weight-' + name)
+  }
+  if (customMatching.value && !textTypes.value.size) add('Select a text, varchar or text[] column under Search or turn off custom matching.', 'customize-matching')
+  if ((fragments.value || proximity.value) && ![...textTypes.value.values()].some(type => type !== 'text[]')) {
+    add('Select a text or varchar column under Search to use partial words or word proximity.', 'search-columns')
+  }
+  if (Object.keys(fixed.value).some(name => !flags.value.some(c => c.name === name))) {
+    add('A fixed filter uses a column that no longer exists. Clear the fixed filters and select an existing column.', 'clear-conditions')
+  }
+  if (!roles.value.length) add('Choose at least one role under Function access.', 'role-authenticated')
+  return issues
+}
 const draft = computed(() => {
   if (!active.value) return {}
   if (action.value === 'delete') {
     try { return plan(active.value.installed, 'delete') }
-    catch (e) { return { error: e.message } }
+    catch (e) { return { issues: [{ text: e.message }] } }
   }
-  if (active.value.rls === false) return { error: 'This table has row security turned off. Review its policies before configuring search.' }
-  if (!key.value) return { error: 'Select the primary key.' }
-  if (Object.keys(fixed.value).some(name => !flags.value.some(c => c.name === name))) {
-    return { error: 'A fixed condition refers to a missing column. Check the selection or clear the conditions.' }
-  }
+  const issues = configurationIssues(active.value)
+  if (issues.length) return { issues }
   try {
     const types = Object.fromEntries(active.value.columns.map(c => [c.name, c.type]))
-    const explicitTuning = payloadTuning()
     return plan({ table: active.value.name, key: key.value, search: search.value, weights: selectedWeights.value, where: fixed.value, types, return: fields.value, roles: roles.value,
       geo: geo.value || undefined, vector: vector.value || undefined, filters: filters.value, fragments: fragments.value, proximity: proximity.value,
-      ...(explicitTuning !== undefined ? { tuning: explicitTuning } : {}) },
+      tuning: tuning.value },
       action.value, active.value.installed)
-  } catch (e) { return { error: e.message } }
+  } catch (e) { return { issues: [{ text: e.message }] } }
 })
-const reviewedTuningText = computed(() => {
-  const settings = draft.value.config?.tuning
-  if (!settings) return ''
-  return Object.keys(settings).length ? JSON.stringify(settings) : 'Defaults'
-})
-
 const drafts = new Map()
 function choose(t) {
   if (locked.value) return
@@ -213,7 +197,7 @@ function choose(t) {
     drafts.set(selected.value, {
       key:key.value, search:[...search.value], weights:selectedWeights.value, where:fixed.value, return:[...fields.value], roles:[...roles.value],
       geo:geo.value, vector:vector.value, filters:filters.value, fragments:fragments.value, proximity:proximity.value,
-      tuning: tuning.value
+      tuning: tuning.value, showWeights: showWeights.value
     })
   }
   selected.value = t.name
@@ -223,7 +207,8 @@ function choose(t) {
   fields.value = [...(config?.return ?? [])]
   search.value = [...(config?.search ?? [])]
   weights.value = { ...config?.weights }
-  tuning.value = config?.tuning
+  showWeights.value = config?.showWeights ?? customWeights.value
+  customMatching.value = config?.tuning !== undefined
   conditions.value = { ...config?.where }
   roles.value = [...(config?.roles ?? ['authenticated'])]
   geo.value = config?.geo ?? ''
@@ -428,13 +413,16 @@ watch(draft, () => { copied.value = '' })
           <p><b>Search</b> picks the values a query can match. <b>In results</b> picks what your app receives. You can search a product name and show its price without indexing the price. <a href="/reference/types" target="_blank" rel="noopener">How each type matches</a></p>
           <div class="table-head">
             <label><KeyRound :size="15"/>Primary key
-              <select v-model="key"><option disabled value="">Choose a column</option><option v-for="c in active.columns" :key="c.name">{{ c.name }}</option></select>
+              <select id="primary-key" v-model="key"><option disabled value="">Choose a column</option><option v-for="c in active.columns" :key="c.name">{{ c.name }}</option></select>
             </label>
-            <span><ShieldCheck :size="15"/>{{ active.rls === null ? 'RLS checked on install' : active.rls ? 'RLS enabled' : 'RLS disabled' }}</span>
+            <span :class="{ 'rls-off': active.rls === false }"><CircleAlert v-if="active.rls === false" :size="15"/><ShieldCheck v-else :size="15"/>{{ active.rls === null ? 'RLS checked on install' : active.rls ? 'RLS enabled' : 'RLS disabled' }}</span>
           </div>
-          <div class="gridbox" role="region" aria-label="Columns and search settings" tabindex="0" @scroll="tip=null"><table>
+          <div id="search-columns" class="gridbox" role="region" aria-label="Columns and search settings" tabindex="0" @scroll="tip=null"><table>
             <thead><tr><th v-for="[name, body] in help" :key="name" scope="col">
               <ColumnTip v-model="tip" :text="body">{{ name }}</ColumnTip>
+            </th>
+            <th v-if="showWeights" scope="col">
+              <ColumnTip v-model="tip" text="Give a search column a weight from 1 to 100. Higher weights rank equally close matches first.">Weight</ColumnTip>
             </th></tr></thead>
             <tbody><tr v-for="column in active.columns" :key="column.name">
               <td>{{ column.name }}</td>
@@ -455,101 +443,116 @@ watch(draft, () => { copied.value = '' })
               <td><input type="checkbox" :aria-label="'Search '+column.name" v-model="search" :value="column.name" :disabled="!fieldType(column.type)"></td>
               <td><input v-if="column.name===key" type="checkbox" :aria-label="'Include in results '+column.name" checked disabled>
                 <input v-else v-model="fields" :aria-label="'Include in results '+column.name" type="checkbox" :value="column.name"></td>
+              <td v-if="showWeights" class="weight-cell">
+                <input v-if="search.includes(column.name)" :id="'weight-'+column.name" type="number" min="1" max="100" step="1"
+                  :aria-label="'Weight for '+column.name" :value="selectedWeights[column.name]"
+                  :aria-invalid="!validWeight(selectedWeights[column.name])"
+                  @input="weights={ ...weights, [column.name]: $event.target.valueAsNumber }">
+                <span v-else aria-hidden="true">—</span>
+              </td>
             </tr></tbody>
           </table></div>
           <p v-if="search.some(n => n!==key && !fields.includes(n))" class="notice">A match can reveal a value even when you leave it out of the results. Only index columns the caller may read.</p>
-          <details v-if="search.length > 1 || Object.values(selectedWeights).some(w => w !== 1)" class="access" :key="'ranking-'+active.name">
-            <summary>Field weights <small>{{ Object.values(selectedWeights).every(w => w === 1) ? 'Default ranking' : 'Custom ranking' }}</small></summary>
-            <p>Give important fields more weight. A title with weight 5 outranks a description with weight 1. <a href="/search/ranking#give-one-column-more-weight">How ranking works</a></p>
-            <div class="weights">
-              <label v-for="name in search" :key="name">{{ name }}
-                <input type="number" min="1" max="100" step="1" :aria-label="'Weight for '+name" :value="selectedWeights[name]"
-                  @input="weights[name]=$event.target.valueAsNumber">
-              </label>
-            </div>
-            <button class="subtle" @click="weights={}">Reset weights</button>
-          </details>
-          <details class="access" :key="'tuning-'+active.name">
-            <summary>Search settings <small>{{ tuningLabel }}</small></summary>
-            <p>Choose how this table matches words. Leave this off to keep the indexed search. <a href="/search/matching#customize-a-table">How to customize a table</a></p>
-            <label class="tuning-enable"><input type="checkbox" :checked="tuning !== undefined" @change="toggleTuning($event.target.checked)">Customize matching</label>
-            <p v-if="tuning !== undefined" class="notice">Custom matching requires fuzzystrmatch and can scan visible text. Measure latency on your table before using it in production.</p>
-            <div v-if="tuning !== undefined" class="tuning-settings">
-              <div v-for="spec in tuningSpecs" :key="spec.key" class="tuning-option">
-                <label v-if="spec.kind === 'boolean'" class="tuning-check">
-                  <input :id="'tuning-' + spec.key" type="checkbox" :aria-describedby="'tuning-help-' + spec.key" :checked="shownTuning(spec)" @change="setTuning(spec, $event)">
-                  {{ spec.label }}
-                </label>
-                <template v-else>
-                  <label :for="'tuning-' + spec.key">{{ spec.label }}</label>
-                  <select v-if="spec.kind === 'select'" :id="'tuning-' + spec.key" :aria-describedby="'tuning-help-' + spec.key" :value="shownTuning(spec)" @change="setTuning(spec, $event)">
-                    <option v-for="[value, label] in spec.options" :key="value" :value="value">{{ label }}</option>
-                  </select>
-                  <input v-else :id="'tuning-' + spec.key" type="number" :min="spec.min" :max="spec.max" step="1" inputmode="numeric" :aria-describedby="'tuning-help-' + spec.key" :value="shownTuning(spec)" @change="setTuning(spec, $event)">
-                </template>
-                <p class="tuning-help" :id="'tuning-help-' + spec.key">{{ spec.help }}</p>
+          <h2>Search configuration</h2>
+          <p class="settings-intro">Choose what the SQL function supports. Your app can then <a href="/search/matching#override-one-request">set matching rules per request</a>.</p>
+          <div class="settings">
+            <details class="access" :key="'ranking-'+active.name">
+              <summary><ChevronRight :size="18" aria-hidden="true"/>Field weights <span>{{ customWeights ? 'Custom ranking' : 'Default ranking' }}</span></summary>
+              <div class="settings-body">
+                <label class="setting-toggle"><input type="checkbox" v-model="showWeights" aria-controls="search-columns" aria-describedby="weights-help">Show Weight column</label>
+                <p id="weights-help">In the table above, enter a weight from 1 to 100 for each column you select under <b>Search</b>. For equally close matches, a title with weight 5 ranks above a description with weight 1. <a href="/search/ranking#give-one-column-more-weight">How ranking works</a></p>
+                <p v-if="customWeights && !showWeights">Your weights still apply while the column is hidden.</p>
+                <div class="weight-actions">
+                  <button v-if="showWeights && search.length" type="button" class="subtle" @click="focusSetting('weight-'+search[0])">Edit weights in table</button>
+                  <button type="button" class="subtle" @click="weights={}">Reset weights</button>
+                </div>
               </div>
-              <fieldset v-if="wordFields.length" class="tuning-fields">
-                <legend>Field overrides</legend>
-                <p class="tuning-help">Set prefix and typos on a searched text field. Inherit uses the table setting.</p>
-                <div v-for="name in wordFields" :key="name" class="tuning-field">
-                  <span class="tuning-field-name">{{ name }}</span>
-                  <label>Prefix
-                    <select :aria-label="'Prefix for ' + name" :value="fieldShown(name, 'prefix')" @change="setField(name, 'prefix', $event.target.value)">
-                      <option value="">Inherit</option>
-                      <option value="true">Every word</option>
-                      <option value="false">Whole words</option>
-                      <option value="last">Last word</option>
-                    </select>
-                  </label>
-                  <label>Typos
-                    <select :aria-label="'Max typos for ' + name" :value="fieldShown(name, 'max_typos')" @change="setField(name, 'max_typos', $event.target.value)">
-                      <option value="">Inherit</option>
-                      <option value="0">0</option>
-                      <option value="1">1</option>
-                      <option value="2">2</option>
+            </details>
+            <details class="access" :key="'matching-'+active.name">
+              <summary><ChevronRight :size="18" aria-hidden="true"/>Matching mode <span>{{ customMatching ? 'Custom matching' : 'Indexed search' }}</span></summary>
+              <div class="settings-body">
+                <label class="setting-toggle"><input id="customize-matching" type="checkbox" v-model="customMatching" aria-describedby="matching-help">Enable custom matching</label>
+                <p id="matching-help">Leave this off for indexed search. Turn it on to install a function that accepts matching rules from your app. For example, a command palette can find “es” inside Wireless. <a href="/search/matching#override-one-request">See SDK and RPC examples</a>.</p>
+                <p v-if="customMatching">Custom matching requires <code>fuzzystrmatch</code> and can scan visible text. <a href="/search/matching#customize-a-table">Check the requirements</a> before you install it.</p>
+              </div>
+            </details>
+            <details class="access" :key="'features-'+active.name">
+              <summary><ChevronRight :size="18" aria-hidden="true"/>Partial words, location, vectors and filters <span>{{ extraFeatures ? extraFeatures + ' enabled' : 'Off' }}</span></summary>
+              <div class="settings-body extensions">
+                <div class="feature-option">
+                  <div><label for="fragments">Match partial words on short labels</label>
+                    <p>For example, “wispeker” can find Wireless Speaker. The extra check can scan rows, so measure the response time on your data. <a href="/search/matching#match-partial-words">Partial words</a></p>
+                  </div>
+                  <input type="checkbox" id="fragments" v-model="fragments">
+                </div>
+                <div class="feature-option">
+                  <div><label for="geo">Location column</label>
+                    <p>Choose a PostGIS geography point. Your app can then find cafés within 500 metres of a customer. <a href="/search/geo">Location search</a></p>
+                  </div>
+                  <select id="geo" v-model="geo"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/geography/i.test(c.type))" :key="c.name">{{ c.name }}</option></select>
+                </div>
+                <div class="feature-option">
+                  <div><label for="vector">Embedding column</label>
+                    <p>Choose a vector column so a search for “quiet workspace” can find “peaceful study room”. Your app supplies the query embedding. <a href="/search/hybrid">Vector search</a></p>
+                  </div>
+                  <select id="vector" v-model="vector"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/^(extensions[.])?vector(\(|$)/i.test(c.type))" :key="c.name">{{ c.name }}</option></select>
+                </div>
+                <div class="feature-option">
+                  <div><label for="proximity">Word proximity</label>
+                    <p>Allow one word between “coffee” and “shop” to find “coffee bean shop” in the same column. <a href="/search/proximity">Set the gap</a></p>
+                  </div>
+                  <input id="proximity" type="checkbox" v-model="proximity">
+                </div>
+                <div class="feature-option">
+                  <div><label for="filters">Request filters</label>
+                    <p>Let the app choose a brand or price range for each search. Select the columns to filter under <b>Search</b>. <a href="/search/filters">Filter results</a></p>
+                  </div>
+                  <input id="filters" type="checkbox" v-model="filters">
+                </div>
+              </div>
+            </details>
+            <details v-if="flags.length || conditionLabel" :key="'conditions-'+active.name" class="access">
+              <summary><ChevronRight :size="18" aria-hidden="true"/>Fixed filters <span>{{ conditionLabel || 'All rows the caller can read' }}</span></summary>
+              <div class="settings-body">
+                <p>These filters apply to every search. For example, set <code>published</code> to <b>True</b> to keep drafts out of results and counts. Your app can add more filters per request. <a href="/setup/permissions#apply-a-fixed-filter">How fixed filters work</a></p>
+                <div class="conditions">
+                  <label v-for="column in flags" :key="column.name">{{ column.name }}
+                    <select v-model="conditions[column.name]" :aria-label="'Required value for '+column.name">
+                      <option :value="undefined">Any value</option><option :value="true">True</option><option :value="false">False</option>
                     </select>
                   </label>
                 </div>
-              </fieldset>
-              <button type="button" class="subtle" @click="clearTuning">Reset tuning</button>
-            </div>
-          </details>
-          <details class="access" :key="'features-'+active.name">
-            <summary>Partial words, location, vectors and filters</summary>
-            <label><input type="checkbox" v-model="fragments">Match partial words on short labels</label>
-            <p v-if="fragments">Partial matches can scan rows. Measure latency on your table before enabling this in production.</p>
-            <label>Location column <select v-model="geo"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/geography/i.test(c.type))" :key="c.name">{{ c.name }}</option></select></label>
-            <label>Embedding column <select v-model="vector"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/^(extensions[.])?vector(\(|$)/i.test(c.type))" :key="c.name">{{ c.name }}</option></select></label>
-            <label><input type="checkbox" v-model="proximity">Word proximity</label>
-            <label><input type="checkbox" v-model="filters">Exact filters</label>
-            <p>Use a PostGIS geography point or an existing vector column. <a href="/search/geo">Location and proximity</a> · <a href="/search/hybrid">Vector search</a></p>
-          </details>
-          <details v-if="flags.length || conditionLabel" :key="'conditions-'+active.name" class="access">
-            <summary>Fixed row conditions <span>{{ conditionLabel || 'All rows the caller can read' }}</span></summary>
-            <p>For example, require <code>published</code> to be true to keep drafts out of every search. <a href="/setup/permissions#keep-drafts-out-of-search">How conditions work</a></p>
-            <div class="weights">
-              <label v-for="column in flags" :key="column.name">{{ column.name }}
-                <select v-model="conditions[column.name]" :aria-label="'Required value for '+column.name">
-                  <option :value="undefined">Any value</option><option :value="true">True</option><option :value="false">False</option>
-                </select>
-              </label>
-            </div>
-            <button v-if="conditionLabel" class="subtle" @click="conditions={}">Clear conditions</button>
-          </details>
-          <p class="access-note">Search uses your table’s existing read permissions and row policies. <a href="/setup/permissions" target="_blank" rel="noopener">How access works</a></p>
-          <details class="access" :key="active.name">
-            <summary>Advanced · Function access <span>{{ roles.length === 2 ? 'Signed-in users and visitors' : roles.includes('anon') ? 'Visitors only' : roles.length ? 'Signed-in users only' : 'Choose a role' }}</span></summary>
-            <p>These roles can run the search function. Each caller still needs permission to read the matching rows.</p>
-            <div class="roles">
-              <label><input type="checkbox" v-model="roles" value="authenticated">Signed-in users</label>
-              <label><input type="checkbox" v-model="roles" value="anon">Visitors without a session</label>
-            </div>
-          </details>
+                <button v-if="conditionLabel" id="clear-conditions" class="subtle" @click="conditions={}">Clear fixed filters</button>
+              </div>
+            </details>
+            <details class="access" :key="active.name">
+              <summary><ChevronRight :size="18" aria-hidden="true"/>Advanced · Function access <span>{{ roles.length === 2 ? 'Signed-in users and visitors' : roles.includes('anon') ? 'Visitors only' : roles.length ? 'Signed-in users only' : 'Choose a role' }}</span></summary>
+              <div class="settings-body">
+                <p>Choose who can call the function. For a public catalog, allow visitors and check that your row policies let them read only published products. <a href="/setup/permissions">How access works</a></p>
+                <div class="roles">
+                  <label><input type="checkbox" id="role-authenticated" v-model="roles" value="authenticated">Signed-in users</label>
+                  <label><input type="checkbox" v-model="roles" value="anon">Visitors without a session</label>
+                </div>
+              </div>
+            </details>
+          </div>
           </template>
-          <div class="actions"><span v-if="action==='delete' && !draft.error">Remove the search functions and their indexes</span>
-            <span v-else>{{ draft.error || search.length + (search.length === 1 ? ' search column' : ' search columns') }}</span>
-            <button class="primary" :disabled="!draft.sql" @click="review=true">Review SQL <ArrowRight :size="16"/></button>
+          <p v-if="matchingChange" class="notice">{{ matchingChange }}</p>
+          <div class="actions review-actions" :class="{ blocked: draft.issues }">
+            <div id="review-status" role="status" aria-atomic="true">
+              <template v-if="draft.issues">
+                <strong><CircleAlert :size="17" aria-hidden="true"/>Before you can review SQL</strong>
+                <ul>
+                  <li v-for="issue in draft.issues" :key="issue.text">
+                    {{ issue.text }}
+                    <button v-if="issue.target" type="button" class="subtle" @click="focusSetting(issue.target)">Go to setting</button>
+                  </li>
+                </ul>
+              </template>
+              <template v-else-if="action==='delete'">Remove the search functions and their indexes</template>
+              <template v-else>{{ search.length }} {{ search.length === 1 ? 'search column' : 'search columns' }}</template>
+            </div>
+            <button class="primary" :disabled="!draft.sql" aria-describedby="review-status" @click="review=true">Review SQL <ArrowRight :size="16"/></button>
           </div>
         </template>
         <template v-else>
@@ -557,7 +560,8 @@ watch(draft, () => { copied.value = '' })
           <p>{{ source }} · public.{{ active.name }} · {{ search.length }} {{ search.length === 1 ? 'index' : 'indexes' }} · {{ roles.join(', ') }}</p>
           <p v-if="conditionLabel && action!=='delete'">Only rows where {{ conditionLabel }}</p>
           <p v-if="draft.config?.weights && action!=='delete'">Field weights · {{ Object.entries(selectedWeights).map(([field, weight]) => field + ' × ' + weight).join(', ') }}</p>
-          <p style="overflow-wrap:anywhere" v-if="reviewedTuningText && action!=='delete'">Search settings · {{ reviewedTuningText }}</p>
+          <p v-if="draft.config?.tuning && action!=='delete'">This function accepts custom matching rules. {{ active.installed?.tuning ? 'It keeps the installed defaults for the columns still in Search.' : 'Your app can choose the rules for each request.' }}</p>
+          <p v-if="matchingChange" class="notice">{{ matchingChange }}</p>
           <p class="notice">Check the project, read policies and returned data. Building an index can block writes. Run this once in a staging project before production.</p>
           <div class="actions">
             <button :disabled="locked" @click="review=false"><ArrowLeft :size="15"/>Edit fields</button>
@@ -584,58 +588,3 @@ watch(draft, () => { copied.value = '' })
   </div>
 </template>
 <style scoped src="./studio.css"></style>
-<style scoped>
-.access .tuning-enable,
-.access .tuning-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-  font-weight: 690;
-}
-.tuning-settings {
-  display: grid;
-  gap: 14px;
-  margin: 4px 0 12px;
-  min-width: 0;
-}
-.tuning-option { display: grid; gap: 6px; min-width: 0; }
-.access .tuning-option > label,
-.access .tuning-field label {
-  display: grid;
-  margin: 0;
-  gap: 6px;
-  min-width: 0;
-  justify-content: stretch;
-  font-weight: 690;
-}
-.tuning-settings select,
-.tuning-settings input[type="number"] {
-  width: 100%;
-  max-width: 28rem;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--ks-field);
-  border-radius: 7px;
-  color: var(--ink);
-  background: var(--ks-panel);
-  font: inherit;
-  font-weight: 500;
-}
-.tuning-help { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.45; }
-.tuning-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
-.tuning-fields legend { font-weight: 760; margin-bottom: 8px; }
-.tuning-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px 12px;
-  align-items: center;
-  margin-top: 12px;
-}
-.tuning-field-name { font-weight: 690; overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .tuning-field { grid-template-columns: minmax(0, 1fr); }
-  .tuning-settings select,
-  .tuning-settings input[type="number"] { font-size: 16px; max-width: none; }
-}
-</style>

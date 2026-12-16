@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { homeFaqMarkdown } from '../shared/home-faq.mjs'
 import { productDescription } from '../navigation.mjs'
 import { sdkNotice } from '../shared/availability.mjs'
-import { comparisonMarkdown } from '../shared/comparison.mjs'
+import { comparisonMarkdown, featuresMarkdown, tuningMarkdown } from '../shared/comparison.mjs'
 import { setupPrompt, reviewPrompt, appPrompt } from '../shared/prompts.mjs'
 
 const prompts = { setup: setupPrompt, review: reviewPrompt, app: appPrompt }
@@ -34,6 +34,8 @@ export function expandPlatforms(text, { quick, full, catalog }) {
     .replace(/<ClientSetup(?: platform="(\w+)")? \/>/g,
       (_, id = 'vanilla') => initialization(quick.find(item => item.id === id)))
     .replaceAll('<SearchComparison />', () => comparisonMarkdown())
+    .replaceAll('<SearchComparison features-only />', () => featuresMarkdown())
+    .replaceAll('<SearchComparison settings-only />', () => tuningMarkdown())
     .replaceAll('<PlacesDemo />', '[Open the interactive café map](/examples/places)')
     .replaceAll('<CatalogList />', () => [
       '| Product | Brand |',
@@ -60,7 +62,7 @@ export function manualPage(raw, examples, slug) {
     .replace(/^::: \w+ (.+)$/gm, '> **$1**')
     .replace(/^:::$/gm, '')
   if (slug === 'index') {
-    return ['# KizunaSearch', productDescription, body.trimEnd(), homeFaqMarkdown].join('\n\n') + '\n'
+    return ['# KizunaSearch', productDescription, body.trimEnd(), homeFaqMarkdown].filter(Boolean).join('\n\n') + '\n'
   }
   return body.trimEnd() + '\n'
 }

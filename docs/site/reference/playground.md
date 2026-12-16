@@ -5,21 +5,24 @@ description: "Query the public audio catalog over HTTPS without an API key and c
 
 # Playground API
 
-Send a JSON request to `POST /api/search` to try the same matcher as the homepage. It reads 128 public products in memory and has no access to your Supabase project. This matcher keeps only products whose name matches every typed word, so its response has no `missing` list, while a generated search function also [lists partial matches](/search/matching#choose-how-many-words-must-match) when it has room. Use sample terms and leave customer data and credentials out of the request.
+Send a JSON request to `POST /api/search` to try the homepage matcher. It reads 128 public products in memory and has no access to your Supabase project. Use sample terms and leave customer data and credentials out of the request.
 
 ## Request
 
 ```sh
 curl --fail-with-body https://search.kizunasync.com/api/search \
   -H 'Content-Type: application/json' \
-  -d '{"q":"heapones","brand":"Audio","fuzzy":true}'
+  -d '{"q":"heapones","brand":"Audio","fuzzy":true,"full":true}'
 ```
 
 | Property | Required | Accepted value |
 | --- | --- | --- |
 | `q` | Yes | A string up to 80 UTF-16 code units. An empty string lists the public catalog. |
 | `brand` | No | An exact brand string up to 30 UTF-16 code units. The default empty string includes every brand. |
-| `fuzzy` | No | A boolean. Defaults to `true`. Set it to `false` to keep only literal words and final prefixes. |
+| `fuzzy` | No | A boolean. Defaults to `true`. Set it to `false` to disable spelling corrections and split word matching. |
+| `full` | No | A boolean. Defaults to `false` for API calls. The homepage sends `true` until you turn off Full tolerance. |
+
+With `full` on, `es` matches both Wirel<mark>es</mark>s and Headphon<mark>es</mark>. If no product matches within the chosen brand, the sample returns names that share at least one letter or digit with the query. Turn off both options to require literal words and final prefixes. The `full` flag belongs to the demo API. For the [generated function](/search/matching#full-tolerance), use `options.tuning.full_tolerance` after installing custom matching.
 
 ## Response
 

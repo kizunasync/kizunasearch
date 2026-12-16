@@ -14,6 +14,7 @@ const plain = plan({
   table: 'plain_products', key: 'id', search: ['name'], return: ['name'], roles: ['anon'],
 })
 const tuned = plan({ ...plain.config, table: 'tuned_products', tuning: {} })
+const combined = plan({ ...plain.config, table: 'combined_products', tuning: {full_tolerance:true}, fragments:true })
 const { target, anonToken } = await database(`
   create table public.plain_products (id integer primary key, name text not null, published boolean not null);
   insert into public.plain_products select id, name, published from public.products;
@@ -27,7 +28,12 @@ const { target, anonToken } = await database(`
   create policy visible on public.tuned_products for select to anon using (published);
   revoke all on public.tuned_products from public, anon, authenticated;
   grant select on public.tuned_products to anon;
-`, plain.sql, tuned.sql)
+  create table public.combined_products (like public.plain_products including all);
+  insert into public.combined_products select * from public.plain_products;
+  alter table public.combined_products enable row level security;
+  create policy visible on public.combined_products for select to anon using (published);
+  grant select on public.combined_products to anon;
+`, plain.sql, tuned.sql, combined.sql)
 const supabase = createClient(target, anonToken(), {
   auth: { persistSession: false, autoRefreshToken: false },
   global: {
@@ -63,8 +69,15 @@ async function compare(query) {
 }
 
 const tunedProducts = search.from('tuned_products')
+const alternatives = await compare('headphones OR speaker')
+const either = await compare('headphones speaker')
+const fill = await tunedProducts.search('headphones speaker', { field: 'name', options: { tuning: { matching: 'fill' } } })
+assert.equal(alternatives.basic.length, 12)
+assert.deepEqual(names(either.hits), alternatives.basic)
+assert.deepEqual(names(either.standard), alternatives.basic)
+assert.deepEqual(names(fill), alternatives.basic)
 for (const { q, before, after } of tuningExamples) {
-  for (const { tuning, ids, marks } of [before, after]) {
+  for (const { tuning, ids, marks, firstPageTotal } of [before, after]) {
     const options = { tuning }
     const result = await tunedProducts.search(q, { field: 'name', options })
     const direct = await supabase.rpc('kizunasearch_tuned_products', { q, search_field: 'name', options })
@@ -76,13 +89,31 @@ for (const { q, before, after } of tuningExamples) {
     assert.equal(page.total, ids.length)
     assert.deepEqual(page.hits.map(hit => hit.id), ids)
     const first = await tunedProducts.page(q, { field: 'name', options, page: { limit: 1 } })
-    assert.equal(first.total, tuning.matching === 'fill' ? 1 : ids.length)
+    assert.equal(first.total, firstPageTotal ?? ids.length)
     assert.equal(first.hits[0]?.id, ids[0])
   }
 }
 assert.deepEqual(await tunedProducts.search('Prototype'), [])
 
+const combinedProducts = search.from('combined_products')
 for (const item of observations) {
+  for (const [api, options, expected] of [
+    [tunedProducts, { tuning: { full_tolerance:true } }, item.fullWithout],
+    [combinedProducts, {}, item.full],
+    [tunedProducts, {}, item.offWithout],
+    [combinedProducts, { tuning: { full_tolerance:false } }, item.off],
+  ]) {
+    const result = await api.page(item.q, { field: 'name', options, page: { limit: 1 } })
+    const hit = result.hits[0]
+    assert.deepEqual({
+      total: result.total, first: hit?.id ?? null, marks: hit?.positions.name ?? [], missing: hit?.missing ?? [],
+    }, { missing: [], ...expected }, item.q)
+  }
+  if (item.q === 'wire hdpones') {
+    const result = await tunedProducts.page(item.q, { field: 'name', options: { tuning: { full_tolerance: true } }, page: { limit: 3 } })
+    assert.deepEqual(result.hits.map(hit => hit.fields.name), ['Wireless Headphones', 'Wireless Speaker', 'Wireless Earbuds'])
+    for (const hit of result.hits) assert.deepEqual(hit.missing, ['hdpones'])
+  }
   const { basic, hits, standard } = await compare(item.q)
   assert.deepEqual(basic, item.basic, 'Supabase ' + item.q)
   for (const [mode, rows, offsets] of [['sdk', hits, item.marks], ['standard', standard, item.standardMarks]]) {

@@ -36,7 +36,9 @@ A [customized table](/search/matching#customize-a-table) stores its defaults in 
 }
 ```
 
-Use the field name from your installation. For a typed request, preserve the nested object, boolean and number types. The [JavaScript guide](/sdk/javascript) shows the call. Installing a new client leaves the existing SQL in place.
+Use the field name from your installation. For a typed request, preserve the nested object, boolean and number types. The [JavaScript guide](/sdk/javascript#matching-examples) shows each setting. [Swift](/clients/swift#match-inside-a-word) uses `AnyJSON` and Kotlin uses a `JsonObject`. Installing a new client leaves the existing SQL in place.
+
+To enable [Full tolerance](/search/matching#full-tolerance) for one search on a v6 function, pass `{"tuning":{"full_tolerance":true}}` as `options`. The [playground](/examples/playground?q=reless) shows the SDK and RPC calls for your platform.
 
 ## Pick your framework
 

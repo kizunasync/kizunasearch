@@ -23,6 +23,7 @@ type Props = {
   children?: ReactNode
   source?: string
   initialQuery?: string
+  fullTolerance?: { checked: boolean; onChange: (checked: boolean) => void }
   search: (query: string, signal: AbortSignal) => Promise<Product[]>
   onSelect: (hit: Product) => void
 }
@@ -86,6 +87,7 @@ export function ProductMenu({
   onSelect,
   source,
   initialQuery = '',
+  fullTolerance,
   children,
 }: Props) {
   const [example, setExample] = useState(0)
@@ -179,6 +181,22 @@ export function ProductMenu({
             maxLength={80}
             placeholder="Search audio products…"
           />
+          {fullTolerance && (
+            <button
+              type="button"
+              className="tolerance-switch"
+              role="switch"
+              aria-checked={fullTolerance.checked}
+              onKeyDown={keepEnterOnControl}
+              onClick={() => {
+                setResults({ state: 'pending' })
+                fullTolerance.onChange(!fullTolerance.checked)
+              }}
+            >
+              Full tolerance
+              <span aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onKeyDown={keepEnterOnControl}

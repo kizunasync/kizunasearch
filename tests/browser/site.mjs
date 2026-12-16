@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'
 import { AxeBuilder } from '@axe-core/playwright'
 import { assertTuning } from './tuning.mjs'
 import { writeFile } from 'node:fs/promises'
-import { observations } from '../../docs/shared/comparison.mjs'
+import { features, groups, observations, overview } from '../../docs/shared/comparison.mjs'
 
 const origin = 'https://search.kizunasync.com'
 const local = 'http://127.0.0.1:64420'
@@ -104,6 +104,21 @@ try {
 
   await go('/')
   await accessibility('home-light')
+  const demo = page.locator('.panel')
+  const shortQueries = [['s', 64, ['s','s','s']], ['es', 10, ['es','es']], ['reless', 3, ['reless']]]
+  const tolerance = area => area.getByRole('switch', { name:'Full tolerance', exact:true })
+  const marksOf = area => area.locator('mark').allTextContents()
+  assert(await tolerance(demo).isChecked())
+  for (const [query, count, marks] of shortQueries) {
+    await demo.getByLabel('Search the audio catalog').fill(query)
+    await demo.locator('.meta').getByText(count + ' results').waitFor()
+    assert.deepEqual(await marksOf(demo.locator('.hit').first()),marks)
+  }
+  await tolerance(demo).press('Space')
+  await demo.locator('.empty').waitFor()
+  await tolerance(demo).press('Space')
+  await demo.getByLabel('Search the audio catalog').fill('headpones')
+  await demo.locator('.meta').getByText('4 results').waitFor()
   const cli = page.locator('#cli')
   const mode = name => cli.getByRole('tab', { name, exact: true })
   const runner = name => cli.getByRole('button', { name, exact: true })
@@ -137,9 +152,9 @@ try {
       border: getComputedStyle(band).borderTopWidth,
       title: band.querySelector('h2')?.textContent.trim(),
     })))
-    assert.equal(bands.length, 5)
+    assert.equal(bands.length, 4)
     assert(bands.every(band => band.full && band.border === '1px'))
-    assert.match(bands.at(-3).title, /What should your users be able to find/)
+    assert.equal(await page.locator('#use-cases').count(), 0)
     assert.equal(bands.at(-2).title, 'When is Supabase search enough?')
     assert.equal(bands.at(-1).title, 'FAQ')
   }
@@ -153,34 +168,55 @@ try {
   const firstFeatures = () => rows.evaluateAll(items => items.slice(0, 3).map(item => item.dataset.feature))
   assert.equal(await rows.count(), 0)
   assert.equal(await page.locator('.compare-tabs, .compare-legend, .ks-compare table').count(), 0)
+  assert.equal(await page.locator('.ks-compare .tuning').count(), 0)
+  const settingsLink = page.getByRole('link', { name: 'Explore KizunaSearch settings' })
+  assert.equal(await settingsLink.getAttribute('href'), '/compare#kizunasearch-settings')
+  const fullToggle = tolerance(page.locator('.ks-compare'))
+  assert(await fullToggle.isChecked())
+  for (const [query,count,marks] of shortQueries) {
+    await selectQuery(query)
+    assert.equal(await page.locator('.sdk .sample-head span').innerText(), count + ' matches')
+    assert.deepEqual(await marksOf(page.locator('.sdk .sample-name')),marks)
+  }
   await selectQuery('wispeker')
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wi', 'Spe', 'ker'])
   const fragmentToggle = page.getByRole('switch', { name: 'Match partial words in KizunaSearch' })
   const totals = () => page.locator('.sample-head span').allTextContents()
   assert.equal(await fragmentToggle.isChecked(), true)
   await capture('.ks-compare .experiment', 'home-compare')
+  await fullToggle.click()
   await fragmentToggle.click()
   assert.deepEqual(await totals(), ['0 matches', '0 matches'])
   await selectQuery('headpones')
   assert.deepEqual(await totals(), ['0 matches', '4 matches'])
-  assert.equal(await page.locator('.sample-name mark').count(), 0)
+  assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Headphones'])
   await fragmentToggle.click()
-  assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Headp', 'ones'])
+  assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Headphones'])
   await click('.more-queries')
-  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 24)
+  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), observations.length)
   await selectQuery('wir less')
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wir', 'less'])
-  const matchCount = hits => hits.length + (hits.length === 1 ? ' match' : ' matches')
-  for (const enabled of [true, false]) {
-    if (await fragmentToggle.isChecked() !== enabled) await fragmentToggle.click()
+  const matchCount = n => n + (n === 1 ? ' match' : ' matches')
+  for (const [full, partial, key] of [
+    [false, true, 'off'], [false, false, 'offWithout'], [true, false, 'fullWithout'], [true, true, 'full'],
+  ]) {
+    if (await fullToggle.isChecked() !== full) await fullToggle.click()
+    if (await fragmentToggle.isChecked() !== partial) await fragmentToggle.click()
     for (const item of observations) {
       await selectQuery(item.q)
-      assert.deepEqual(await totals(), [matchCount(item.basic), matchCount(enabled ? item.sdk : item.standard)], item.q)
+      assert.deepEqual(await totals(), [matchCount(item.basic.length), matchCount(item[key].total)], item.q + ' ' + key)
+      assert.deepEqual(await page.locator('.missing code').allTextContents(), item[key].missing ?? [])
+      if (!full && ['s', 'headph', 'headphone'].includes(item.q)) {
+        assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), [item.q[0].toUpperCase() + item.q.slice(1)])
+      }
+      if (item.q === 'wire hdpones' && full && !partial) {
+        assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wire'])
+        assert.match(await page.locator('.explanation').innerText(), /drops hdpones.*Wireless Speaker and Wireless Earbuds/)
+      }
     }
   }
-  await assertTuning(page)
   await click('.more-queries')
-  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 6)
+  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 9)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
@@ -199,23 +235,44 @@ try {
   await page.getByRole('link', { name: 'Check the complete comparison' }).click()
   await page.waitForURL(origin + '/compare')
   await page.locator('#compare-features').waitFor()
-  assert.equal(await rows.count(), 24)
+  assert.equal(await page.locator('#compare-search-results ~ .ks-compare:has(.experiment) ~ #compare-features + p + .ks-compare .matrix').count(), 1)
+  assert.equal(await rows.count(), features.length)
   await assertTuning(page)
   assert.deepEqual(await firstFeatures(), ['columns', 'index', 'weights'])
   await selectQuery('wireless -headphones')
-  assert.deepEqual(await totals(), ['2 matches', '6 matches'])
+  assert.deepEqual(await totals(), ['2 matches', '2 matches'])
+  await fullToggle.click()
+  assert.deepEqual(await totals(), ['2 matches', '2 matches'])
   await selectQuery('headph')
-  assert((await page.locator('.ks-compare .explanation').textContent()).includes('headph:*'))
+  assert((await page.locator('.ks-compare .explanation').textContent()).includes('prefix'))
   await capture('.ks-compare .experiment', 'compare-dark')
   await accessibility('compare-dark')
   await click('ks-appearance button[aria-expanded]')
   await page.getByRole('menuitemradio', { name: 'Light' }).click()
   await go('/compare')
-  assert.equal(await rows.count(), 24)
+  assert.equal(await rows.count(), features.length)
   await selectQuery('wire hdpones')
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wire', 'H', 'dp', 'ones'])
-  await page.locator('.compare-tabs').getByRole('button', { name: 'Matching' }).click()
-  assert.equal(await rows.count(), 8)
+  const tabs = page.getByRole('group', { name: 'Filter comparison rows' })
+  const findFeature = page.getByRole('searchbox', { name: 'Find a feature or setting' })
+  await tabs.getByRole('button', { name: 'Key differences' }).click()
+  assert.equal(await rows.count(), overview.length)
+  await tabs.getByRole('button', { name: 'Custom matching' }).click()
+  const bySetting = features.filter(feature => feature.example)
+  assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(n => n.dataset.feature)), bySetting.map(f => f.id))
+  await findFeature.fill('min_len_two_typos')
+  assert.deepEqual(await firstFeatures(), ['lengths'])
+  await page.locator('[data-feature="lengths"] button').click()
+  const settings = await page.locator('#note-lengths code').allTextContents()
+  assert.deepEqual(settings.map(value => JSON.parse(value)), [
+    { min_len_one_typo: 4, min_len_two_typos: 7 }, { min_len_one_typo: 5, min_len_two_typos: 8 },
+  ])
+  await findFeature.fill('no_such_setting')
+  assert.equal(await rows.count(), 0)
+  await click('.matrix-end button')
+  assert.equal(await findFeature.inputValue(), '')
+  await tabs.getByRole('combobox', { name: 'Feature category' }).selectOption({ label: 'Matching' })
+  assert.equal(await rows.count(), groups.find(group => group.label === 'Matching').rows.length)
   const fragment = page.locator('[data-feature="fragments"] button')
   await fragment.focus()
   await page.keyboard.press('Enter')
@@ -224,7 +281,7 @@ try {
   await capture('#note-fragments', 'compare-matrix')
   await accessibility('compare-light')
   await click('.matrix-end button')
-  assert.equal(await rows.count(), 24)
+  assert.equal(await rows.count(), features.length)
   assert.equal(await page.locator('.more-info:visible').count(), 0)
   assert.equal(await page.locator('.ks-compare .matrix-end').count(), 0)
   console.log('Recorded results, highlights, feature filters, keyboard controls and comparison notes passed')
@@ -305,6 +362,23 @@ try {
   } finally {
     await staticView.close()
   }
+  await go('/examples/playground')
+  const catalog = page.locator('#catalog')
+  assert(await tolerance(catalog).isChecked())
+  await catalog.getByLabel('Search products').fill('es')
+  await catalog.getByText('10 results').waitFor()
+  assert.deepEqual(await marksOf(catalog.locator('.product').first()),['es','es'])
+  await catalog.getByRole('button', {name:'Next'}).click()
+  await catalog.getByText('Page 2').waitFor()
+  await tolerance(catalog).press('Space')
+  await catalog.getByText('0 results').waitFor()
+  await catalog.locator('.share').click()
+  assert.equal(new URL(page.url()).searchParams.get('full'),'false')
+  await page.reload({waitUntil:'networkidle'})
+  assert.equal(await tolerance(catalog).isChecked(),false)
+  await tolerance(catalog).click()
+  await catalog.getByText('10 results').waitFor()
+  assert(await catalog.getByRole('button',{name:'Previous'}).isDisabled())
   await go('/examples/cmdk')
   assert.equal(await page.locator('.catalog-list li').count(), 128)
   await page.getByLabel('Filter demo products').fill('Headphones')
@@ -315,6 +389,18 @@ try {
   await input.waitFor()
   const fullCatalog = () => page.waitForFunction(() => document.querySelectorAll('[cmdk-item]').length === 128)
   await fullCatalog()
+  const paletteToggle = tolerance(page.getByRole('dialog'))
+  assert.equal(await paletteToggle.getAttribute('aria-checked'),'true')
+  for (const [query,,marks] of shortQueries) {
+    await input.fill(query)
+    await page.waitForFunction(expected => JSON.stringify(Array.from(document.querySelector('[cmdk-item]')?.querySelectorAll('mark') ?? [], el => el.textContent)) === JSON.stringify(expected),marks)
+  }
+  await paletteToggle.press('Enter')
+  await page.getByText(/No products found/).waitFor()
+  await paletteToggle.press('Space')
+  await page.locator('[cmdk-item] mark').first().waitFor()
+  await input.fill('')
+  await fullCatalog()
   const guideLink = page.getByRole('dialog').getByRole('link', { name: 'React guide' })
   assert.equal(await guideLink.getAttribute('href'), '/examples/cmdk')
   for (const term of ['headpones', 'vinyl', 'guitar']) {
@@ -322,7 +408,7 @@ try {
     await page.getByRole('button', { name: 'Try “' + term + '”' }).press('Enter')
     assert.equal(await input.inputValue(), term)
     await page.locator('.response-time').waitFor()
-    await page.locator('.input-bar button').press('Enter')
+    await page.getByRole('button',{name:'Esc — Close search'}).press('Enter')
     await input.waitFor({ state: 'hidden' })
     assert.equal(await page.locator('h1').textContent(), 'Audio catalog')
     await page.keyboard.press('Control+k')
@@ -373,10 +459,13 @@ try {
   await page.locator('table').waitFor()
   await shot('studio-columns')
   await accessibility('columns')
+  await page.locator('summary').filter({ hasText: 'Matching mode' }).click()
+  await page.getByLabel('Enable custom matching').check()
+  await accessibility('studio-settings')
   console.log('Linked map and result hover, Studio import and column editor passed')
 
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const route of ['/', '/compare', '/faq', '/studio', '/intro', '/clients/swift', '/examples/places', '/examples/cmdk', '/demos/cmdk']) {
+  for (const route of ['/', '/compare', '/faq', '/studio', '/intro', '/clients/swift', '/examples/playground', '/examples/places', '/examples/cmdk', '/demos/cmdk']) {
     await go(route)
     await shot('mobile-' + (route.slice(1).replaceAll('/', '-') || 'home'))
     if (route === '/demos/cmdk') await checkPaletteFooter()
@@ -392,17 +481,23 @@ try {
           await capture('.home-faq', 'mobile-faq-section')
         }
       }
-      const excess = await page.locator('.ks-compare').evaluate(node => node.scrollWidth - node.clientWidth)
+      const excess = await page.locator('.ks-compare').evaluateAll(nodes => Math.max(...nodes.map(node => node.scrollWidth - node.clientWidth)))
       assert(excess <= 2, path + ' matrix overflow at ' + width)
       if (width <= 390 && path === '/compare') {
         await click('.more-queries')
         await selectQuery('headphones OR speaker')
-        assert.deepEqual(await totals(), ['12 matches', '12 matches'])
+        assert.deepEqual(await totals(), ['12 matches', '4 matches'])
+        await fullToggle.click()
+        assert.deepEqual(await totals(), ['12 matches', '4 matches'])
         await click('.more-queries')
       }
       if (width === 390 && path === '/compare') {
         await capture('.ks-compare .experiment', 'mobile-query')
         await capture('[data-feature="index"]', 'mobile-matrix')
+        await findFeature.fill('full_tolerance')
+        await page.locator('[data-feature="full-tolerance"] button').click()
+        assert(await page.locator('#note-full-tolerance').isVisible())
+        assert(await page.locator('.matrix').evaluate(node => node.scrollWidth <= node.clientWidth + 1))
       }
     }
   }

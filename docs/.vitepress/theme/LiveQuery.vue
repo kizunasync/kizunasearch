@@ -50,6 +50,10 @@ onUnmounted(() => clearTimeout(timer))
       </button>
     </div>
     <template v-if="detail === 'Request'">
+      <p v-if="input.options?.tuning?.full_tolerance">
+        This demo searches the public sample. To run the request on your table,
+        <a href="/search/matching#full-tolerance">install custom matching</a> first.
+      </p>
       <p v-if="input.page?.cursor">
         Use the <a href="/search/pages">cursor</a> from your previous response.
         Stop when <code>next_cursor</code> is null.

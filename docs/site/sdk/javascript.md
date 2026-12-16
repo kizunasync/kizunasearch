@@ -70,7 +70,16 @@ const exact = await products.search('wireless headphones', {
 
 Each hit’s `missing` array lists the typed words it didn’t match. The [matching guide](/search/matching#require-literal-words) describes `matching`, `typo_tolerance` and `prefix`.
 
-If the table has [custom settings](/search/matching#customize-a-table), send a `SearchTuning` object under `options.tuning`. This picker requires all words and lets only the last word be unfinished. Both `search` and `page` accept the same settings.
+If the table has [custom matching](/search/matching#customize-a-table), send a `SearchTuning` object under `options.tuning`. For example, [Full tolerance](/search/matching#full-tolerance) finds `reless` inside Wireless. Both `search` and `page` accept the same settings.
+
+```js
+const hits = await products.search('reless', {
+  field: 'name',
+  options: { tuning: { full_tolerance: true } },
+})
+```
+
+This picker requires all words and lets only the last word be unfinished.
 
 ```js
 const matches = await products.page('wireless head', {
@@ -78,6 +87,47 @@ const matches = await products.page('wireless head', {
   page: { limit: 5 },
 })
 ```
+
+### Matching examples
+
+In [Studio](/studio), open **Matching mode** and select **Enable custom matching**. Review and apply the SQL once. Then pass the settings your screen needs in `options.tuning`. For example, a product picker can find `es` inside Wireless while keeping spelling corrections off for product codes.
+
+```js
+const hits = await products.search('es', {
+  options: {
+    tuning: {
+      fields: {
+        name: { full_tolerance: true },
+        sku: { full_tolerance: false, prefix: false, max_typos: 0 },
+      },
+    },
+  },
+})
+```
+
+Both fields must be searchable text columns. Use [an equality filter](/search/filters#filter-the-whole-catalog) when a code must match the entire stored value.
+
+Each row below shows what to put inside `options.tuning` for one call. The examples assume the other settings use the [custom matching defaults](/search/matching#customize-a-table).
+
+| Request setting | What changes |
+| --- | --- |
+| `matching: 'all'` | `wireless zzzzz` returns nothing when no product contains both words. |
+| `prefix: true` | `wir spe` can match Wireless Speaker because both words can be prefixes. |
+| `full_tolerance: true` | `reless` finds Wireless. If no row matches, the function tries individual letters and digits. |
+| `min_len_one_typo: 5` | A four-letter query like `cafe` is too short for a correction to Cake. |
+| `min_len_two_typos: 8` | `speekir` can no longer reach Speaker with two edits because it has seven letters. |
+| `max_typos: 0` | The function skips spelling corrections for queries such as `headpones`. |
+| `numeric_typos: false` | A text code like `4321` cannot match `4322` through a correction. |
+| `typo_tokens_threshold: 2` | If only one row matches `cake`, the function also tries nearby spellings such as cafe. |
+| `drop_tokens_threshold: 0` | In Drop mode, `wireless zzzzz` keeps both terms even when the second one matches nothing. |
+| `drop_tokens_mode: 'left_to_right'` | If `red shoes` misses, the function tries shoes next. |
+| `split_join: 'off'` | `wirelessheadphones` no longer matches Wireless Headphones by joining the two words. |
+| `punctuation: 'split'` | `S.A.S.` becomes three letters separated by spaces. |
+| `accents: 'preserve'` | `cafe` and Café are distinct spellings. Set `max_typos: 0` too if a missing accent should rule out a match. |
+| `operators: true` | `wireless -headphones` keeps Wireless Speaker and excludes Wireless Headphones. |
+| `highlights: 'literal'` | A correction can find Headphones for `headpones` while leaving the word unmarked. |
+| `tie_break: 'desc'` | If numeric IDs 2 and 10 have the same rank, 10 comes first. |
+| `max_candidates: 2` | The prefix `ca` can expand to two spellings, such as cake and cafe. Each spelling can match many rows. |
 
 ## Handle session changes
 

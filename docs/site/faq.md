@@ -93,7 +93,7 @@ Yes. A UUID needs a complete ID and a decimal can match an exact value. KizunaSe
 
 ### How do I make title matches appear first?
 
-Choose at least two search fields and open **Field weights** in Studio. Try a weight of 5 for `title` and 1 for `description`. [Check the result order](/search/ranking) with one row that matches only the title and another that matches only the description.
+Choose at least two search fields and open **Field weights** in Studio. Select **Show Weight column**. In the table, try 5 for `title` and 1 for `description`. [Check the result order](/search/ranking) with one row that matches only the title and another that matches only the description.
 
 ### Can I show counts by brand before someone opens the next page?
 

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { publishedPages } from './publication.mjs'
 import { createHash } from 'node:crypto'
 import { origin as deployed, pages } from '../navigation.mjs'
+import { features } from '../shared/comparison.mjs'
 import { defaultPlace } from '../shared/places.mjs'
 
 const local = process.argv.includes('--local')
@@ -76,7 +77,7 @@ assert(!homepage.includes('data-feature="'))
 assert(homepage.includes('Check the complete comparison'))
 assert.match(await pageText('/faq'), /id="setup-and-costs"/)
 const comparison = await pageText('/compare')
-assert.equal(comparison.match(/data-feature="/g)?.length, 24)
+assert.deepEqual(Array.from(comparison.matchAll(/data-feature="([^"]+)"/g), match => match[1]), features.map(row => row.id))
 assert.match(await (await read('/compare.md')).text(), /\| `headpones` \| 0 \| 4 \| 4 \|/)
 assert((await (await read('/studio')).text()).includes('Connect to Supabase'))
 assert((await (await read('/reference/types.md')).text()).includes('timestamptz'))
@@ -139,6 +140,11 @@ assert.equal((await query('heapones', 'Audio')).total, 2)
 assert.equal((await query('heapones', '', false)).total, 0)
 assert.equal((await query('prototype')).total, 0)
 assert.equal((await query('')).total, 128)
+const inside = await post('search', { q: 's', full: true })
+assert.deepEqual(inside.hits[0].name_ranges, [[6, 7], [7, 8], [18, 19]])
+const suffix = await post('catalog', { q: 'reless', full: true })
+assert.deepEqual(suffix.page.hits.map(hit => hit.id), ['1', '4', '7'])
+assert.deepEqual(suffix.page.hits[0].positions.name, [[2, 6]])
 for (const term of ['turntble','vinyl','drum','cassette','guitar','piano']) {
   assert.ok((await query(term)).total, term)
 }

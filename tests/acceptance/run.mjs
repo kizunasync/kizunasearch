@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { database } from './fixture.mjs'
+import { database, tunedFixture } from './fixture.mjs'
 import { examples, requestFor } from './cases.mjs'
 import { execute, names, workspace } from './setup.mjs'
 
@@ -11,6 +11,7 @@ const work = workspace()
 const attempt = mkdtempSync(join(work, 'run-'))
 const registry = process.argv.includes('--registry')
 const clients = {
+  cli: ['node', 'node', 'cli.mjs'],
   javascript: ['node', 'node', 'javascript.mjs'],
   typescript: ['node', 'node', 'typescript.ts'],
   python: ['python', 'python3', '-B', 'run.py'],
@@ -32,14 +33,10 @@ function equivalent(actual, expected, path = 'response') {
   } else assert.equal(actual, expected, path)
 }
 
-/** The Swift SDK decodes hits into its Hit type, which has no missing field yet, so its results are compared without it. */
-const withoutMissing = value => Array.isArray(value) ? value.map(({ missing, ...hit }) => hit)
-  : Array.isArray(value?.hits) ? { ...value, hits: value.hits.map(({ missing, ...hit }) => hit) } : value
-
 const selected = process.argv.slice(2).filter(s => !s.startsWith('--'))
 if (!selected.length) selected.push(...names)
 for (const name of selected) assert(names.includes(name), 'Unknown SDK ' + name)
-const { target, anonToken } = await database()
+const { target, anonToken } = await database(tunedFixture())
 const suite = await examples(target)
 console.log('Verified demo grants and RLS for both roles, then', suite.length, 'reference cases.')
 const file = join(attempt, 'cases.json')
@@ -114,7 +111,11 @@ async function run(name) {
         continue
       }
       assert(!actual.rejected, 'Unexpected ' + actual.reason)
-      equivalent(actual, name === 'swift' ? withoutMissing(trace.value) : trace.value)
+      // Swift serializes an absent optional distance as null. Basic row functions omit the column.
+      if (name === 'swift' && !item.page) {
+        for (const row of trace.value) if (!Object.hasOwn(row, 'distance_m')) row.distance_m = null
+      }
+      equivalent(actual, trace.value)
       const hits = item.page ? actual.hits : actual
       assert.deepEqual(hits.map(hit => hit.id), item.expected.ids, 'different row order')
       if (item.page) {

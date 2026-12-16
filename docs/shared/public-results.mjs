@@ -16,10 +16,12 @@ function requireResult(condition) {
 function ranges(input, text) {
   const size = Array.from(text).length
   requireResult(Array.isArray(input) && input.length <= size)
+  let offset = 0
   return input.map(pair => {
     requireResult(Array.isArray(pair) && pair.length === 2 && pair.every(Number.isSafeInteger))
     const [start, length] = pair
-    requireResult(start >= 0 && length > 0 && start + length <= size)
+    requireResult(start >= offset && length > 0 && start + length <= size)
+    offset = start + length
     return [start, length]
   })
 }

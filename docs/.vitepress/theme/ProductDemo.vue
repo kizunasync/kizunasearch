@@ -1,11 +1,13 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Check, Link2, Search, X } from '@lucide/vue'
-import { productConfig } from '../../shared/product-config.mjs'
+import { segments } from '../../generated/sdk.mjs'
+import { productConfig, tunedProductConfig } from '../../shared/product-config.mjs'
 import { brands, defaults, maxPrice, pageRequest, samplePage, validate } from '../../shared/product-page.mjs'
 import { suggestions } from '../../shared/search.mjs'
 import LiveQuery from './LiveQuery.vue'
 import ProductArt from './ProductArt.vue'
+import ToleranceSwitch from './ToleranceSwitch.vue'
 
 const filters = ref({ ...defaults })
 const submitted = ref({ ...defaults })
@@ -13,6 +15,7 @@ const cursor = ref(undefined)
 const history = ref([])
 const result = ref(samplePage(defaults))
 const source = ref('sample')
+const tuned = ref(true)
 const duration = ref(null)
 const error = ref('')
 const busy = ref(false)
@@ -27,19 +30,6 @@ let revision = 0
 const request = computed(() => pageRequest(submitted.value))
 const terms = computed(() => suggestions[group.value])
 const counts = computed(() => new Map(result.value.facets.brand.values.map(item => [item.value, item.count])))
-
-function spans(hit) {
-  const characters = Array.from(hit.fields.name)
-  const output = []
-  let position = 0
-  for (const [start, length] of hit.positions.name ?? []) {
-    if (start > position) output.push({ text: characters.slice(position, start).join('') })
-    output.push({ text: characters.slice(start, start + length).join(''), matched: true })
-    position = start + length
-  }
-  output.push({ text: characters.slice(position).join('') })
-  return output
-}
 
 function shareURL() {
   const url = new URL(window.location.href)
@@ -88,6 +78,7 @@ function refresh() {
         error.value = 'Access to the sample database was denied.'
         return
       }
+      if (response.status === 404 || response.status === 405) throw Error('Demo route unavailable')
       if (response.status >= 400 && response.status < 500) {
         error.value = 'The filters or page changed. Start again on the first page.'
         return
@@ -97,6 +88,7 @@ function refresh() {
       if (id !== revision) return
       result.value = data.page
       source.value = data.source
+      tuned.value = data.source !== 'postgres' || data.tuned
       duration.value = Math.round(performance.now() - start)
       submitted.value = state
     } catch {
@@ -107,6 +99,7 @@ function refresh() {
       }
       result.value = samplePage(state)
       source.value = 'offline'
+      tuned.value = true
       duration.value = null
       submitted.value = state
     } finally {
@@ -145,6 +138,7 @@ onMounted(() => {
     brand: params.get('brand') ?? defaults.brand,
     price: Number(params.get('price') ?? maxPrice),
     fuzzy: params.get('fuzzy') !== 'false',
+    full: params.get('full') !== 'false',
     sort: params.get('sort') ?? defaults.sort,
   }
   if (validate(incoming)) filters.value = incoming
@@ -172,7 +166,7 @@ onUnmounted(() => {
     </div>
     <div class="row try">
       <span>Try</span>
-      <button v-for="term in terms" :key="term" @click="filters = { ...defaults, q: term }">{{ term }}</button>
+      <button v-for="term in terms" :key="term" @click="filters.q = term">{{ term }}</button>
       <button class="more" @click="group = (group + 1) % suggestions.length">More <ArrowRight :size="13" /></button>
     </div>
     <div class="toolbar">
@@ -194,7 +188,10 @@ onUnmounted(() => {
       <label>Up to <output>${{ filters.price }}</output>
         <input type="range" min="20" :max="maxPrice" step="5" v-model.number="filters.price" />
       </label>
-      <label class="fuzzy"><input type="checkbox" v-model="filters.fuzzy" />Typo tolerance</label>
+      <div class="tolerances">
+        <ToleranceSwitch v-model="filters.fuzzy">Typo tolerance</ToleranceSwitch>
+        <ToleranceSwitch v-model="filters.full">Full tolerance</ToleranceSwitch>
+      </div>
     </div>
     <div class="row stats" role="status">
       <span>{{ busy ? 'Searching…' : error ? 'Search failed' : result.total + (result.total === 1 ? ' result' : ' results') }}</span>
@@ -207,12 +204,12 @@ onUnmounted(() => {
       <div v-else-if="!result.total" class="zero">
         No products match those filters.
         <button v-if="!filters.fuzzy" @click="filters.fuzzy = true">Try typo tolerance</button>
-        <button @click="filters = { ...defaults, q: '' }">Show all products</button>
+        <button @click="filters = { ...filters, q: '', brand: '', price: maxPrice }">Show all products</button>
       </div>
       <div v-else v-for="hit in result.hits" :key="hit.id" class="row product">
         <ProductArt :product="{ id: hit.id, name: hit.fields.name }" />
         <div>
-          <strong><template v-for="(span, i) in spans(hit)" :key="i"><mark v-if="span.matched">{{ span.text }}</mark><template v-else>{{ span.text }}</template></template></strong>
+          <strong><template v-for="(span, i) in segments(hit.fields.name, hit.positions.name)" :key="i"><mark v-if="span.matched">{{ span.text }}</mark><template v-else>{{ span.text }}</template></template></strong>
           <small>{{ hit.fields.brand }}</small>
         </div>
         <span class="price">${{ hit.fields.price }}</span>
@@ -225,7 +222,7 @@ onUnmounted(() => {
     </div>
   </section>
   <LiveQuery v-if="!error" :input="request"
-    :response="result" :config="productConfig" />
+    :response="result" :config="tuned ? tunedProductConfig : productConfig" />
 </template>
 
 <style scoped>
@@ -241,12 +238,12 @@ button{color:var(--vp-c-brand-1);cursor:pointer;font-size:13px;font-weight:650}
 .try button:not(.more){background:var(--vp-c-brand-soft);padding:4px 8px;border-radius:6px;font:12px/1.65 Geist,monospace}
 .more{margin-left:auto}
 .toolbar{display:grid;grid-template-columns:1fr 1.2fr 1fr auto;align-items:center;gap:15px;padding:13px 20px;background:var(--vp-c-bg-soft)}
-label{display:flex;align-items:center;gap:6px;color:var(--vp-c-text-2);flex-wrap:wrap;font-size:12px;font-weight:680;min-width:0}
+.toolbar>label{display:flex;align-items:center;gap:6px;color:var(--vp-c-text-2);flex-wrap:wrap;font-size:12px;font-weight:680;min-width:0}
 select{display:block;appearance:auto;background:var(--vp-c-bg);padding:7px 8px;width:100%;color:var(--vp-c-text-1);border:1px solid var(--vp-c-divider);border-radius:7px;font-size:13px}
 input{accent-color:#b22362;cursor:pointer}
 input[type=range]{width:100%;margin:8px 0}
 input[type=text]{cursor:text}
-.fuzzy{align-self:end;padding-block:8px;white-space:nowrap}
+.tolerances{display:grid;font-size:12px}
 .stats,.pager{justify-content:space-between;font-size:12px;color:var(--vp-c-text-2);padding:13px 20px;font-weight:600}
 .stats{border-bottom:1px solid var(--vp-c-divider)}
 .products[aria-busy=true]{opacity:.6}
@@ -259,4 +256,9 @@ small{display:block;color:var(--vp-c-text-2);font-size:12px}
 .zero{min-height:148px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:22px}
 button:disabled{color:var(--vp-c-text-2);opacity:.6;cursor:default}
 @container(max-width:620px){.toolbar{grid-template-columns:1fr 1fr}.query{margin-inline:12px}.try,.stats,.pager,.toolbar{padding-inline:12px}.product{margin-inline:12px}.try .more{margin:0}.query input{font-size:16px}.share{max-width:100px}}
+@container(max-width:330px){
+  .toolbar{gap:8px}
+  .toolbar>label:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr}
+  .tolerances{grid-column:1/-1;display:flex;justify-content:space-between;font-size:11px;flex-wrap:wrap}
+}
 </style>

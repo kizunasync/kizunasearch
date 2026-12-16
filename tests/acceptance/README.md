@@ -10,15 +10,15 @@ Start at the repository root with Node.js 24, npm, Docker, Rust with `wasm32-unk
 export KS_WORK="$(mktemp -d)"
 npm --prefix packages/cli run build
 node tests/acceptance/setup.mjs javascript
-node tests/acceptance/run.mjs javascript typescript
+node tests/acceptance/run.mjs cli javascript typescript
 node tests/acceptance/comparison.mjs
 ```
 
 The installer packs the CLI and its client export using npm. The TypeScript runner imports the published entry point with Node’s native type stripping. The tests send the real client requests through a loopback recorder to PostgREST. The recorder compares the arguments, status and response with a direct call and an independent expectation for that case. Its output contains only synthetic data.
 
-Run `node --test tests/conformance/tuning.mjs` to check the customizable matcher against Typesense 30.2 and exercise field overrides, invalid settings, role visibility and pagination. The comparison test also verifies 12 pairs of tuning settings against the packaged SDK, direct RPC and first page.
+Run `node --test tests/conformance/tuning.mjs` to check the customizable matcher against Typesense 30.2 and exercise field overrides, invalid settings, role visibility and pagination.
 
-The comparison test checks 24 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks matching IDs and the highlight ranges for the example shown on the site. It also checks the direct RPC response, PostgreSQL’s prefix operator and a private row that must stay hidden.
+The comparison test checks 27 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks the recorded IDs and highlights for indexed search. For custom matching, it checks the total, first result and highlights for all four combinations of Full tolerance and partial words. It verifies 14 pairs of settings against the packaged SDK, direct RPC and first page. It also checks that Fill with `headphones speaker` finds the same products as English web search with `headphones OR speaker` in this catalog. Other checks cover PostgreSQL’s prefix operator and a private row that must stay hidden.
 
 ## Replay a Typesense migration
 
@@ -34,10 +34,11 @@ Each comparison asserts explicit expected results for both engines. The fixture 
 
 ## Add more languages
 
-The setup and test commands take one or more runner names. Omitting them selects every language. Python and its asynchronous client share one installation. JavaScript and TypeScript share another.
+The setup and test commands take one or more runner names. Omitting them selects every language. Python and its asynchronous client share one installation. The CLI, JavaScript and TypeScript share the npm installation.
 
 | Runners | Tools used for this release | What the consumer exercises |
 | --- | --- | --- |
+| `cli` | Node 24 | The installed `search` command, including `--options`, `--field` and `--page` |
 | `javascript`, `typescript` | Node 24, supabase-js 2.120.0 | The npm export, table selection, parameters and response shape |
 | `python`, `python-async` | Python with `supabase==2.34.1` | Both sync and async transports, plus the product example |
 | `dart` | Dart 3.14 | The Dart adapter and Supabase client that Flutter uses |
@@ -53,7 +54,7 @@ node tests/acceptance/setup.mjs python dart csharp swift kotlin
 node tests/acceptance/run.mjs
 ```
 
-The cases cover all 16 column types, exact decimals, missing letters, split words, Unicode, empty terms, field selections, comparisons, weights, proximity, row policies, filters, facets, groups, cursors, locations, embeddings and error paths. A client-side rejection must stop before an HTTP request. A database rejection must reach the caller as an error. Each test run writes a fresh evidence folder under `KS_WORK`.
+Each runner sends all 17 matching settings and per-field overrides to a v6 function. The tests check which rows match, adjacent highlights, `missing` terms, the cutoff for two edits and invalid settings. The cases also cover all 16 column types, exact decimals, missing letters, split words, Unicode, empty terms, field selections, comparisons, weights, proximity, row policies, filters, facets, groups, cursors, locations, embeddings and error paths. A client-side rejection must stop before an HTTP request. A database rejection must reach the caller as an error. Each test run writes a fresh evidence folder under `KS_WORK`.
 
 ## Run the application examples in Chromium
 
@@ -73,7 +74,7 @@ Use a fresh work directory after publishing. The registry path resolves the npm 
 ```sh
 export KS_WORK="$(mktemp -d)"
 node tests/acceptance/setup.mjs --registry javascript swift kotlin
-node tests/acceptance/run.mjs --registry javascript typescript swift kotlin
+node tests/acceptance/run.mjs --registry cli javascript typescript swift kotlin
 node tests/browser/apps.mjs
 ```
 

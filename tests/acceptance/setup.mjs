@@ -43,7 +43,7 @@ export function execute(cwd, command, args, settings = {}) {
   })
 }
 
-export const names = ['javascript', 'typescript', 'python', 'python-async', 'dart', 'csharp', 'kotlin', 'swift']
+export const names = ['cli', 'javascript', 'typescript', 'python', 'python-async', 'dart', 'csharp', 'kotlin', 'swift']
 
 const work = workspace()
 
@@ -74,7 +74,8 @@ export async function setup(name) {
     }
   }
 
-  if (name === 'javascript' || name === 'typescript') {
+  if (['cli', 'javascript', 'typescript'].includes(name)) {
+    put('cli.mjs', 'node/cli.mjs')
     put('javascript.mjs', 'node/javascript.mjs')
     put('typescript.ts', 'node/typescript.ts')
     const cwd = join(work, 'node')
@@ -154,6 +155,6 @@ let package = Package(
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const selected = process.argv.slice(2).filter(s => !s.startsWith('--'))
-  const targets = selected.length ? selected : names.filter(n => !['typescript', 'python-async'].includes(n))
+  const targets = selected.length ? selected : names.filter(n => !['cli', 'typescript', 'python-async'].includes(n))
   for (const target of targets) await setup(target)
 }

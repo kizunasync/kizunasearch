@@ -1,6 +1,9 @@
 import { publicCatalogPage, publicPlaces } from '../shared/public-results.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { demoApi } from '../scripts/demo-api.mjs'
 import { catalogEndpoint } from '../api/catalog.js'
 import { placesEndpoint } from '../api/places.js'
 import { defaults, getExampleCode, pageRequest, samplePage, validate } from '../shared/product-page.mjs'
@@ -21,6 +24,31 @@ async function call(endpoint, body, method = 'POST') {
   assert.equal(response.headers['Cache-Control'], 'no-store')
   return response
 }
+
+test('the local demo server handles search, catalog and places before serving site files', async t => {
+  const serve = demoApi(catalogEndpoint(null), placesEndpoint(null))
+  const server = createServer((req, res) => serve(req, res, () => res.end('static')))
+  server.listen(0, '127.0.0.1')
+  t.after(() => server.close())
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + server.address().port
+  const post = (path, body) => fetch(url + '/api/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  const search = await post('search', { q: 'reless', full: true })
+  assert.equal((await search.json()).hits.length, 3)
+  const catalog = await post('catalog', { ...defaults, q: 'head phones' })
+  assert.equal((await catalog.json()).page.total, 4)
+  for (const [radius, first] of [[1000, 'Jazz club open until midnight'], [500, 'Music café']]) {
+    const response = await post('places', { ...defaultPlace, radius })
+    assert.equal((await response.json()).hits[0].fields.title, first)
+  }
+  assert.equal((await post('places', { ...defaultPlace, radius: -1 })).status, 400)
+  assert.equal((await post('catalog', { q: 'x'.repeat(8193) })).status, 413)
+  assert.equal((await fetch(url + '/api/catalog', { method: 'POST', body: '{' })).status, 400)
+  assert.equal((await fetch(url + '/api/catalog')).status, 405)
+  assert.equal(await (await fetch(url + '/examples/playground')).text(), 'static')
+})
 
 test('the catalog pages all public rows once and counts across pages', () => {
   const ids = new Set()
@@ -65,7 +93,7 @@ test('the larger catalog preserves strict search and matched characters', () => 
 })
 
 test('catalog and place endpoints reject unsupported settings before connecting', async () => {
-  for (const input of [{ user: 9 }, { q: 'a'.repeat(81) }, { price: -1 }, { cursor: '../' }, { fuzzy: 'yes' }]) {
+  for (const input of [{ user: 9 }, { q: 'a'.repeat(81) }, { price: -1 }, { cursor: '../' }, { fuzzy: 'yes' }, { full: 'true' }]) {
     assert(!validate(input))
     assert.equal((await call(catalogEndpoint(), input)).code, 400)
   }
@@ -76,6 +104,34 @@ test('catalog and place endpoints reject unsupported settings before connecting'
   }
   assert.equal((await call(catalogEndpoint(), defaults, 'GET')).code, 405)
   assert.equal((await call(placesEndpoint(), defaultPlace, 'GET')).code, 405)
+})
+
+test('the demo expands names before pagination, shows the corresponding database option and respects source cursors', async () => {
+  assert.equal(defaults.full, true)
+  const input = { q: 'es', full: true, fuzzy: false }
+  const endpoint = catalogEndpoint({ url: 'https://invalid.invalid' })
+  const { body } = await call(endpoint, input)
+  assert.equal(body.source, 'sample')
+  assert.deepEqual(body.page, samplePage(input))
+  assert.deepEqual(pageRequest(input).options, { typo_tolerance:false, tuning:{full_tolerance:true} })
+  assert.equal(pageRequest({ q:'es',full:false }).options.tuning, undefined)
+  assert.equal(pageRequest({ q:'',full:true }).options.tuning, undefined)
+  assert.equal(body.page.total, 10)
+  assert.equal(body.page.facets.brand.values.reduce((n, f) => n + f.count, 0), 10)
+  assert.deepEqual(body.page.hits[0].positions.name, [[5, 2], [17, 2]])
+  const next = samplePage({ ...input, cursor: body.page.next_cursor })
+  assert.equal(new Set([...body.page.hits, ...next.hits].map(hit => hit.id)).size, 10)
+  assert.equal(next.next_cursor, null)
+  assert.equal((await call(endpoint, { ...input, cursor: 'v1:' + 'a'.repeat(64) })).code, 409)
+  assert.equal(samplePage({ ...input, full: false }).total, 0)
+})
+
+test('a stronger match outside the price or brand filter cannot suppress the letter fallback', () => {
+  const filtered = samplePage({ q: 'wireless', full: true, price: 45, brand: 'Mono', sort: 'asc' })
+  assert(filtered.total > 0)
+  assert(filtered.hits.every(({ fields, positions }) =>
+    fields.brand === 'Mono' && fields.price <= 45 && positions.name.length > 0))
+  assert(filtered.hits.every((hit, i, hits) => !i || hit.fields.price >= hits[i - 1].fields.price))
 })
 
 test('the map intersects radius and bounds and can reorder eligible cafes', () => {
@@ -138,6 +194,7 @@ test('all live examples offer SDK and RPC calls with the same filters and no bor
     for (const source of [code, native]) {
       assert.match(source, /next_?[cC]ursor/, id)
       assert.match(source, /Audio/, id)
+      assert.match(source, /full_tolerance/, id)
       assert.match(source, /90/, id)
       assert(!source.includes('sample:5'), id)
       assert(!source.includes('undefined'), id)
@@ -192,6 +249,7 @@ test('only the published catalog projection can leave the endpoint', () => {
     p => { p.hits[0].id = '9' },
     p => { p.hits[0].fields.name = 'Different name' },
     p => { p.hits[0].positions.name = [[1, 200]] },
+    p => { p.hits[0].positions.name = [[5, 2], [6, 1]] },
     p => { p.hits[0].score = Infinity },
     p => { p.total = 129 },
     p => { p.facets.brand.values[0].value = 'Unpublished' },

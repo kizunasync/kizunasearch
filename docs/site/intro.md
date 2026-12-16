@@ -7,7 +7,7 @@ description: "Add typo-tolerant search to a Supabase table, keep your existing p
 
 Supercharge your existing Supabase project with fast full-text search, fuzzy matching and geosearch powered by PGroonga and PostGIS.
 
-Try `headpones` in the [product catalog](/examples/playground?q=headpones). Wireless <mark>Headp</mark>h<mark>ones</mark> comes up even though you left out an h. The highlights show which letters matched. On the [café map](/examples/places), set the radius to 500 metres to see which places are nearby.
+Try `headpones` in the [product catalog](/examples/playground?q=headpones). Wireless <mark>Headp</mark>h<mark>ones</mark> comes up even though you left out an h. The highlights show which letters matched. Try `reless` to see [Full tolerance](/search/matching#full-tolerance) find the end of Wireless. On the [café map](/examples/places), set the radius to 500 metres to see which places are nearby.
 
 [Choose the columns in Studio](/guide) or give the prompt below to your coding agent. KizunaSearch writes a SQL migration that adds [PGroonga](https://pgroonga.github.io/) indexes and a search function to your [Supabase](https://supabase.com/) project. [PostGIS](/search/geo) is optional. Enable it if you want to filter or sort by distance. Once you apply the migration, [Postgres updates the indexes](/getting-started/how-it-works) whenever you edit a row.
 
@@ -15,7 +15,7 @@ Try `headpones` in the [product catalog](/examples/playground?q=headpones). Wire
 
 <SearchFlow />
 
-If you already use `textSearch()`, [compare the results](/compare) for the same 24 queries. You can see which searches work with Supabase alone, where partial words change the list, and how a tuning object changes a result.
+If you already use `textSearch()`, [compare the results](/compare) for the same 27 queries. You can see which searches work with Supabase alone, where partial words change the list, and how a tuning object changes a result.
 
 ## Choose how to set it up
 

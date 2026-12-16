@@ -43,6 +43,22 @@ function typedFixture() {
   `
 }
 
+export function tunedFixture() {
+  const config = {
+    table: 'tuned_items', key: 'id', search: ['name', 'sku'], return: ['name', 'sku'],
+    tuning: {}, roles: ['anon'],
+  }
+  return `
+    create table public.tuned_items (id integer primary key, name text not null, sku text not null, published boolean not null);
+    insert into public.tuned_items select id, name, '4321', published from public.products;
+    alter table public.tuned_items enable row level security;
+    create policy visible on public.tuned_items for select to anon using (published);
+    revoke all on public.tuned_items from public, anon, authenticated;
+    grant select on public.tuned_items to anon;
+    ${plan(config).sql}
+  `
+}
+
 export async function database(...extraSql) {
   const files = ['catalog/catalog.sql', 'catalog/products.sql', 'places/places.sql', 'places/search.sql']
   const sql = files.map(file => readFileSync(new URL('../../docs/generated/' + file, import.meta.url), 'utf8'))

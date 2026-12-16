@@ -145,11 +145,11 @@ jobs:
           node scripts/build-core.mjs
           npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
           npm --prefix docs run prepare:example
-      - name: Test the JavaScript and TypeScript clients from npm
+      - name: Test the CLI, JavaScript and TypeScript clients from npm
         env:
           npm_config_min_release_age_exclude: kizunasearch
         run: |
           KS_WORK=$(mktemp -d)
           export KS_WORK
           node tests/acceptance/setup.mjs --registry javascript
-          node tests/acceptance/run.mjs --registry javascript typescript
+          node tests/acceptance/run.mjs --registry cli javascript typescript

@@ -239,6 +239,8 @@ bunx kizunasearch search --table products --query 'wireless headphones' \
 
 :::
 
+On a table with a [v6 custom search function](/search/matching#customize-a-table), try `--query reless --options '{"tuning":{"full_tolerance":true}}'` to find Wireless. To allow two edits from seven letters, set `min_len_two_typos` to `7` in the same `tuning` object. These overrides apply only to this request. To change the table defaults, use `--tuning` when planning a setup or edit.
+
 The command prints the hits as JSON under `hits`, or the page under `page` when you pass `--page`. Each hit’s `missing` list shows the typed words it didn’t match.
 
 ## Check search and save the installed settings
@@ -254,15 +256,15 @@ By default, the CLI prints or saves SQL. After reviewing the plan, reconnect wit
 | Flag | What it controls |
 | --- | --- |
 | `--table`, `--key` | The public table and single primary key. |
-| `--where` | Require [fixed boolean conditions](/setup/permissions#keep-drafts-out-of-search) before ranking, such as `published:true,archived:false`. Use `off` to remove them during an edit. |
-| `--tuning` | Enable [custom search settings](/search/matching#customize-a-table) with a JSON object such as `'{"matching":"drop","prefix":"last"}'`. An edit replaces the entire object. Omit the flag to retain it or use `off` to restore indexed defaults. |
+| `--where` | Apply [fixed filters](/setup/permissions#apply-a-fixed-filter) to boolean columns before ranking, such as `published:true,archived:false`. Use `off` to remove them during an edit. |
+| `--tuning` | Enable [custom search settings](/search/matching#customize-a-table) with a JSON object such as `'{"matching":"drop","prefix":"last"}'`. Use `'{"full_tolerance":true}'` for [matches inside words](/search/matching#full-tolerance). An edit replaces the entire object. Omit the flag to retain it or use `off` to restore indexed defaults. |
 | `--weights` | Set [field weights](/search/ranking#give-one-column-more-weight), for example `title:5,body:1`. On edit, `off` restores the default ranking. |
 | `--search` | Comma-separated column names with optional [types](/reference/types). On edit, the list replaces the installed one, so include every field you keep. |
 | `--return` | The exact values in `fields`. Omit it on setup to show the searched columns, or on edit to keep the installed list. Pass an empty string for IDs only. Include each field used for sorting, grouping or facets. |
 | `--roles` | Function access for `authenticated`, `anon` or both. Row policies still apply. |
 | `--fragments` | [Match partial words](/search/matching#match-partial-words) in short titles. Use `--no-fragments` to disable this during an edit. |
 | `--geo`, `--proximity` | Enable [location filters](/search/geo) or [a maximum gap between words](/search/proximity). |
-| `--vector`, `--filters` | Enable [semantic ranking](/search/hybrid) or [filters on indexed fields](/search/filters). |
+| `--vector`, `--filters` | Enable [semantic ranking](/search/hybrid) or [request filters on indexed fields](/search/filters). |
 | `--sha256 DIGEST` | Compare the approval digest to the reviewed plan. Connected approvals include the target and schema. |
 | `--dry-run` | Show a migration without creating files or changing the database. |
 | `--remote`, `--workdir` | [Select a linked project, explicit project reference or named service](/setup/connected-changes). |

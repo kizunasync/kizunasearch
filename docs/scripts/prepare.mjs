@@ -1,6 +1,6 @@
 import { prepareSkill, skillArchive } from './skill-references.mjs'
 import { preparePlaces } from './places.mjs'
-import { productConfig, priceFor } from '../shared/product-config.mjs'
+import { productConfig, tunedProductConfig, priceFor } from '../shared/product-config.mjs'
 import { plan } from '../../packages/cli/planner.mjs'
 import { manualPage } from './platforms.mjs'
 import { clientSetup } from '../../packages/cli/client-setup.mjs'
@@ -38,6 +38,7 @@ const files = [
 ]
 const client = root + 'sdks/javascript/'
 const download = root + 'docs/generated/example/'
+copyFileSync(client + 'index.mjs', root + 'docs/generated/sdk.mjs')
 for (const file of ['index.mjs', 'index.d.ts']) {
   copyFileSync(client + file, root + 'packages/cli/' + file)
 }
@@ -55,14 +56,16 @@ const seed = sql.split('create index products_search')[0]
   .replace(/\((\d+), ('[^']+', '[^']+'), (true|false)\)/g, (_, id, label, published) =>
     '(' + id + ', ' + label + ', ' + priceFor(id) + ', ' + published + ')')
 if (!seed.includes('published_products') || seed.includes('create function')) throw Error('Catalog schema changed')
-const products = plan(productConfig)
 writeFileSync(demoPath + 'catalog.sql', seed + 'commit;\n')
-writeFileSync(demoPath + 'products.sql', products.sql)
-writeFileSync(demoPath + 'products.json', JSON.stringify(products.config, null, 2) + '\n')
+for (const [name, config] of [['products', productConfig], ['products-tuned', tunedProductConfig]]) {
+  const products = plan(config)
+  writeFileSync(demoPath + name + '.sql', products.sql)
+  writeFileSync(demoPath + name + '.json', JSON.stringify(products.config, null, 2) + '\n')
+}
 copyFileSync(root + 'LICENSE', demoPath + 'LICENSE')
 copyFileSync(root + 'docs/shared/catalog-readme.md', demoPath + 'README.md')
 writeFileSync(assets + 'downloads/kizunasearch-catalog.zip', execFileSync('zip', [
-  '-X', '-q', '-', 'README.md', 'LICENSE', 'catalog.sql', 'products.sql', 'products.json',
+  '-X', '-q', '-', 'README.md', 'LICENSE', 'catalog.sql', 'products.sql', 'products.json', 'products-tuned.sql', 'products-tuned.json',
 ], { cwd: demoPath }))
 
 preparePlaces(root, assets)

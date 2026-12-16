@@ -2,6 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { segments, withSearch } from './index.mjs'
+import { tuningDefaults } from '../../packages/cli/tuning.mjs'
+import { tuningAliases } from '../../packages/cli/lifecycle.mjs'
+
+test('the SDK lists the same matching settings and compatibility names as the CLI', () => {
+  const declarations = readFileSync(new URL('./index.d.ts', import.meta.url), 'utf8')
+  const tuning = declarations.match(/export type SearchTuning = \{([\s\S]*?)\n\}/)[1]
+  const names = [...tuning.matchAll(/^  (\w+)\?:/gm)].map(match => match[1])
+  assert.deepEqual(names.sort(), [...Object.keys(tuningDefaults), ...Object.keys(tuningAliases), 'fields'].sort())
+  const fields = [...tuning.matchAll(/^    (\w+)\?:/gm)].map(match => match[1])
+  assert.deepEqual(fields.sort(), ['full_tolerance', 'max_typos', 'prefix'])
+})
 
 const fixture = JSON.parse(
   readFileSync(

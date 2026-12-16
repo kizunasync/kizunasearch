@@ -24,6 +24,7 @@ const catalog: Product[] = products.map((item: Pick<Product, 'id' | 'name' | 'br
 function Catalog() {
   const [product, select] = useState<Product | null>(null)
   const [source, setSource] = useState('Sample catalog')
+  const [full, setFull] = useState(true)
   const search = useCallback(async (q: string, signal: AbortSignal) => {
     if (!q.trim()) {
       setSource(`${catalog.length} products`)
@@ -33,7 +34,7 @@ function Catalog() {
     const response = await fetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q }),
+      body: JSON.stringify({ q, full }),
       signal,
     }).catch(() => null)
     signal.throwIfAborted()
@@ -42,7 +43,7 @@ function Catalog() {
     if (!offline && !response.ok) throw new Error('Unable to load this query.')
 
     const result = offline
-      ? { source: 'offline', page: samplePage({ q }) }
+      ? { source: 'offline', page: samplePage({ q, full }) }
       : await response.json()
     signal.throwIfAborted()
     setSource(
@@ -62,7 +63,7 @@ function Catalog() {
         ([start, length]): [number, number] => [start, start + length],
       ),
     }))
-  }, [])
+  }, [full])
 
   return (
     <>
@@ -87,7 +88,13 @@ function Catalog() {
           <p>{product ? product.brand : catalog.length + ' products'}</p>
           <h1>{product?.name ?? 'Audio catalog'}</h1>
         </section>
-        <ProductMenu search={search} onSelect={select} source={source} initialQuery={initialQuery}>
+        <ProductMenu
+          search={search}
+          onSelect={select}
+          source={source}
+          initialQuery={initialQuery}
+          fullTolerance={{ checked: full, onChange: setFull }}
+        >
           <a className="palette-guide" href="/examples/cmdk">
             React guide <ArrowUpRight aria-hidden="true" />
           </a>

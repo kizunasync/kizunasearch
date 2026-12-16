@@ -120,7 +120,7 @@ async function configure(table, flags = {}) {
   } else settings.weights = 'off'
   const booleans = cols.filter(c => fieldType(c.type)?.type === 'bool')
   if (booleans.length && await ask(ui.confirm({
-    message:'Limit search to rows that match fixed conditions?', initialValue:!!current?.where,
+    message:'Apply fixed filters to every search?', initialValue:!!current?.where,
   }))) {
     const required = await ask(ui.multiselect({
       message:'Which flags must match?', required:true, maxItems:10,
@@ -143,7 +143,7 @@ async function configure(table, flags = {}) {
         options:[{value:'off',label:'Off'},...found.map(c=>option(c.name))], initialValue:current?.[name] ?? 'off'}))
     }
     for (const name of ['filters','proximity','fragments']) {
-      const selected = await ask(ui.confirm({message:name === 'filters' ? 'Enable exact filters?' : name === 'fragments' ? 'Match partial words on short labels? This can scan rows.' : 'Enable word proximity?',initialValue:current?.[name] ?? false}))
+      const selected = await ask(ui.confirm({message:name === 'filters' ? 'Let the app set filters on each request?' : name === 'fragments' ? 'Match partial words on short labels? This can scan rows.' : 'Enable word proximity?',initialValue:current?.[name] ?? false}))
       settings[selected ? name : 'no-' + name] = true
     }
     const chosen = await askTuning(current, flags)

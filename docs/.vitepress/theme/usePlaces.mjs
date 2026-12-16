@@ -91,6 +91,7 @@ export function usePlaces(preview) {
           body: JSON.stringify(input),
         })
         if (step !== sequence) return
+        if (response.status === 404 || response.status === 405) throw Error('Demo route unavailable')
         if (response.status >= 400 && response.status < 500) {
           error.value = 'The database rejected the request. Check your search settings.'
           return

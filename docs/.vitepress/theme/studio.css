@@ -69,9 +69,6 @@ th{background:var(--ks-soft);color:var(--muted);font-size:13px;font-weight:680}
 td:first-child,td:nth-child(2){font:13px Geist,monospace}
 td:nth-child(2){color:var(--muted)}
 th:nth-child(n+4),td:nth-child(n+4){text-align:center;width:110px}
-.access-note{margin:18px 0}
-.access summary span{margin-left:10px;font-weight:500;color:var(--muted)}
-.access summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 section:focus:not(:focus-visible){outline:none}
 .roles{justify-content:flex-start;gap:26px}
 .actions{border-top:1px solid var(--line);padding-top:20px;gap:12px}
@@ -100,6 +97,14 @@ section>a{display:inline-block;margin-top:12px}
   .roles{gap:12px}.privacy{align-items:flex-start}
   form label input,textarea,select{font-size:16px}
 }
+@media(max-width:1159px) {
+  .gridbox { scroll-padding-inline: min(29vw, 145px) 10px }
+  th:first-child, td:first-child {
+    position: sticky; left: 0; z-index: 1; max-width: min(29vw, 145px);
+    overflow-wrap: anywhere; box-shadow: 1px 0 var(--line);
+  }
+  td:first-child { background: var(--ks-bg) }
+}
 
 @media(max-width:455px){
   header nav a{display:none}
@@ -113,7 +118,6 @@ section>a{display:inline-block;margin-top:12px}
 .step{justify-content:space-between;flex-wrap:wrap;margin:14px 0}
 form b,form label p{display:block}
 form label p{font-weight:400}
-.access label{display:inline-flex;gap:8px;align-items:center;margin:8px 18px 8px 0}
 th,td:nth-child(3){white-space:nowrap}
 
 @media(min-width:1160px) {
@@ -123,7 +127,75 @@ th,td:nth-child(3){white-space:nowrap}
 
 @media (max-width:560px){.tabs button{padding-inline:3px;font-size:12px;line-height:1.35}}
 
-.weights{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px 20px;margin:12px 0}
-.access .weights label{display:flex;margin:0;align-items:center;justify-content:space-between;overflow-wrap:anywhere;gap:12px}
-.weights select{flex:0 0 auto;min-width:0}
-.weights input{flex:0 0 76px;width:76px;border:1px solid var(--ks-field);border-radius:7px;padding:7px 10px}
+.conditions{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px 20px;margin:12px 0}
+.access .conditions label{display:flex;margin:0;align-items:center;justify-content:space-between;overflow-wrap:anywhere;gap:12px}
+.conditions select{flex:0 0 auto;min-width:0}
+.weight-cell { padding-block: 5px; color: var(--muted) }
+.weight-cell input { width: 76px; padding: 5px 10px; color: var(--ink); font-variant-numeric: tabular-nums; border: 1px solid var(--ks-field); border-radius: 7px }
+.weight-actions { display: flex; flex-wrap: wrap; gap: 4px 22px }
+
+.settings-intro { max-width: 86ch; margin: 0 0 20px }
+.settings { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) }
+.access { background: var(--ks-panel); border: 1px solid var(--line); border-radius: 12px }
+.access[open] { border-color: var(--ks-field) }
+.access summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -.02em;
+}
+.access summary::-webkit-details-marker { display: none }
+.access summary:focus-visible { outline: 2px solid var(--ks-focus); outline-offset: 3px }
+.access summary svg, .access summary:hover, .access[open] summary { color: var(--action) }
+.access[open] summary svg { transform: rotate(90deg) }
+.access summary span { max-width: 40ch; font-size: 13px; color: var(--muted); font-weight: 550; letter-spacing: normal; overflow-wrap: anywhere }
+.settings-body { padding: 0 24px 20px 48px; overflow-wrap: anywhere }
+.settings-body > :first-child { margin-top: 0 }
+.settings-body > :last-child { margin-bottom: 0 }
+.settings-body p { max-width: 85ch }
+.settings-body a { text-decoration: underline; text-underline-offset: 3px }
+.settings-body code { font: .92em/1.6 Geist, monospace; color: var(--ink) }
+.settings-body label { font-weight: 690 }
+.setting-toggle { display: flex; align-items: center; gap: 9px; cursor: pointer }
+.feature-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 21%);
+  align-items: start;
+  gap: 12px 28px;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+}
+.feature-option p { margin: 4px 0 0; font-size: 13px }
+.feature-option label { font-size: 15px; cursor: pointer }
+.settings-body select { padding: 8px 10px; min-width: 0; max-width: 100%; border: 1px solid var(--ks-field); border-radius: 7px; color: var(--ink) }
+.feature-option input { justify-self: end }
+.feature-option input[type=checkbox] { margin-top: 4px; width: 19px; height: 19px }
+.weight-cell input[aria-invalid=true] { border-color: var(--ks-danger) }
+.extensions .feature-option:last-child { padding-bottom: 0 }
+.review-actions.blocked { padding: 18px 20px; border: 1px solid var(--ks-accent-line); border-radius: 12px; background: var(--soft) }
+#review-status { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; color: var(--muted) }
+#review-status strong { display: flex; gap: 8px; align-items: center; font-weight: 750 }
+#review-status strong, .table-head .rls-off { color: var(--ks-danger) }
+#review-status ul { margin: 6px 0 0; padding-left: 25px; list-style: disc; color: var(--ink) }
+#review-status li + li { margin-top: 4px }
+#review-status .subtle { display: inline; padding: 0; margin-left: 4px; text-decoration: underline; text-underline-offset: 3px }
+.review-actions .primary:disabled { cursor: not-allowed }
+@media (prefers-reduced-motion: no-preference) {
+  .access summary svg { transition: transform .18s ease }
+}
+@media (max-width: 640px) {
+  .access summary { grid-template-columns: auto 1fr; gap: 2px 8px; padding: 14px; font-size: 15px }
+  .access summary span { grid-column: 2 }
+  .settings-body { padding: 0 14px 16px }
+  .feature-option { grid-template-columns: minmax(0, 1fr) }
+  .feature-option:has(input[type=checkbox]) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px }
+  .review-actions.blocked { padding: 14px }
+  .review-actions .primary { width: 100% }
+}

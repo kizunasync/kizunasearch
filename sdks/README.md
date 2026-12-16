@@ -6,6 +6,12 @@ Install search on [one of your tables](../docs/site/guide.md) first. KizunaSearc
 
 The examples below assume that `products` has a searchable `name`, exposes `name` and `brand` in results, and allows the current user to read the matching rows. A new client uses anonymous access until the user signs in. In an app with authentication, reuse the client that already holds the session.
 
+## Use custom matching
+
+On a table with [custom matching](../docs/site/search/matching.md#customize-a-table), pass the same `options` object for a search or a page. For example, `{"tuning":{"full_tolerance":true}}` lets a v6 function find `reless` inside Wireless. Keep the nested values as booleans and numbers. The [playground](https://search.kizunasync.com/examples/playground?q=reless) shows the call for each language under **Request**.
+
+The function returns highlight ranges in `positions` and unmatched terms in `missing`. Include both fields if you decode results into your own model. The [Swift guide](swift/README.md#change-matching-for-one-request) covers the package versions that expose `missing`.
+
 ## JavaScript and TypeScript
 
 For a Vite app, install [Supabase](https://supabase.com/docs/reference/javascript/initializing) and set the two public variables from your project's Connect dialog.

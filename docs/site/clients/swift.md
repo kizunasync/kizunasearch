@@ -19,14 +19,14 @@ Create one client when your app starts. After sign-in, pass that instance to the
 
 ## 2. Choose how to call search
 
-In Xcode, choose **File → Add Package Dependencies**, paste `https://github.com/kizunasync/kizunasearch-swift.git` and select **Exact Version** `0.1.1-alpha.1`. Add the **KizunaSearch** product to your app target. Keep your existing Supabase client.
+In Xcode, choose **File → Add Package Dependencies**, paste `https://github.com/kizunasync/kizunasearch-swift.git` and select **Exact Version** `0.1.1-alpha.2`. Add the **KizunaSearch** product to your app target. Keep your existing Supabase client.
 
 If you use a Swift package manifest, add the dependency below and include `.product(name: "KizunaSearch", package: "kizunasearch-swift")` in your target.
 
 ```swift
 .package(
     url: "https://github.com/kizunasync/kizunasearch-swift.git",
-    exact: "0.1.1-alpha.1"
+    exact: "0.1.1-alpha.2"
 )
 ```
 
@@ -39,6 +39,22 @@ Put the imports and models at file scope. Run the request inside an `async throw
 <PlatformExamples platform="swift" />
 
 The SDK uses `Fields.self` to decode `hit.fields`. The direct call needs a concrete result type on the left side of the assignment so Swift can infer the return type of `.value`.
+
+### Match inside a word
+
+On a table with [custom matching](/search/matching#customize-a-table) installed, send overrides as a nested `AnyJSON` object. This v6 example finds `reless` inside Wireless. You can pass the same `options` to `searchPage`.
+
+```swift
+let options: [String: AnyJSON] = [
+    "tuning": .object(["full_tolerance": true])
+]
+let hits = try await supabase.searchRows(
+    in: "products", query: "reless", field: "name",
+    options: options, as: Fields.self
+)
+```
+
+Use `hit.missing` to read the [words a hit missed](/search/matching#read-the-words-a-hit-missed) in rows and pages. An empty array means every term matched. If an older function omits the field, Swift decodes it as `nil`.
 
 ## 3. Display rows in SwiftUI
 

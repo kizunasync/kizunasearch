@@ -52,6 +52,8 @@ Search for a word you can see when signed in as the same user. Check the field n
 
 If a call with `options.tuning` returns no matches, inspect `installed.tuning` with [the CLI](https://search.kizunasync.com/setup/lifecycle#read-what-is-installed). An older function does not understand that key. If the function reports `Invalid search tuning`, check the field names and the effective typo lengths after combining request and table settings. A field override must name a searchable text column or text array.
 
+If `reless` misses Wireless, check that the migration contains `KizunaSearch:v6`, then try [Full tolerance](https://search.kizunasync.com/search/matching#full-tolerance) on the name field. Changing the typo length alone won’t enable matches like `es`. If a miss brings back too many rows, turn off Full tolerance on that field. Check both the table and request for field overrides.
+
 ## My app loses a result or a highlight
 
 Check the response before the UI renders it. A strict response parser needs to accept `missing` as an array of strings. To highlight the original word after a correction, enable [token highlights](https://search.kizunasync.com/search/highlights#handle-corrected-spellings). With cmdk, disable local filtering to [keep the database order](https://search.kizunasync.com/examples/cmdk#keep-the-database-order). A typo, or a word matched without its inner punctuation such as `srl` in `S.R.L.`, can match a row without returning a literal span. When the response includes [position pairs](https://search.kizunasync.com/search/highlights), the second number tells you how many characters to mark.
@@ -68,5 +70,7 @@ Stop the rollout. Remove private examples from shared logs and reproduce the req
 npx kizunasearch search --table products --query 'wireless headphones' \
   --options '{"matching":"all"}'
 ```
+
+On a table with a [v6 custom search function](https://search.kizunasync.com/search/matching#customize-a-table), try `--query reless --options '{"tuning":{"full_tolerance":true}}'` to find Wireless. To allow two edits from seven letters, set `min_len_two_typos` to `7` in the same `tuning` object. These overrides apply only to this request. To change the table defaults, use `--tuning` when planning a setup or edit.
 
 The command prints the hits as JSON under `hits`, or the page under `page` when you pass `--page`. Each hit’s `missing` list shows the typed words it didn’t match.

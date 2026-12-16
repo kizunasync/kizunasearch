@@ -24,13 +24,15 @@ The basic function reports this order in `score`. A higher score means an earlie
 
 On a [customized table](/search/matching#customize-a-table), the lexical order starts with coverage, then the edits required, field weights and the number of exact words. The primary key breaks ties directly. Choose `tie_break: 'desc'` to put higher keys first. For example, three equally ranked Wireless products switch from Headphones first to Earbuds first in the [comparison](/compare). A page sort by a returned field still takes priority.
 
+[Full tolerance](/search/matching#full-tolerance) counts a substring as a direct match. A whole word wins an otherwise equal tie. If only shared letters or digits match, results favor more covered terms, then field weights, then more distinct shared characters and finally the primary key.
+
 ## Give one column more weight
 
 Suppose you want an article titled “Winter” to appear above one that mentions winter only in the body.
 
-In [Studio](/studio), check **Search** for `title` and `body`. Open **Field weights** and set `title` to `5`. Leave `body` at `1`.
+In [Studio](/studio), check **Search** for `title` and `body`. Open **Field weights** and select **Show Weight column**. In the table above, set the weight for `title` to `5` and leave `body` at `1`. Hiding the column keeps your weights. **Reset weights** sets them all back to `1`.
 
-<DocImage src="/images/studio-weights.jpg" alt="The articles table gives a title match five points and a body match one point." />
+<DocImage src="/images/studio-weights.jpg" alt="The Weight column in the articles table shows 5 for title and 1 for body." />
 
 In the CLI, you can make the same choice at the prompts or include `--weights` in the plan.
 

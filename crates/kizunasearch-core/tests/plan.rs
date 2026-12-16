@@ -964,8 +964,10 @@ fn explicit_tuning_defaults_differ_from_omitted_keys() {
         r#"{"prefix":"last"}"#,
         r#"{"prefix":true}"#,
         r#"{"prefix":false}"#,
-        r#"{"min_len_1typo":4}"#,
-        r#"{"min_len_2typo":7}"#,
+        r#"{"full_tolerance":false}"#,
+        r#"{"full_tolerance":true}"#,
+        r#"{"min_len_one_typo":4}"#,
+        r#"{"min_len_two_typos":7}"#,
         r#"{"max_typos":2}"#,
         r#"{"numeric_typos":true}"#,
         r#"{"typo_tokens_threshold":1}"#,
@@ -981,6 +983,7 @@ fn explicit_tuning_defaults_differ_from_omitted_keys() {
         r#"{"fields":{}}"#,
         r#"{"fields":{"name":{}}}"#,
         r#"{"fields":{"name":{"max_typos":2}}}"#,
+        r#"{"fields":{"name":{"full_tolerance":true}}}"#,
         r#"{"fields":{"name":{"prefix":"last"}}}"#,
     ] {
         let explicit = with_tuning(&base(), tuning);
@@ -999,6 +1002,13 @@ fn explicit_tuning_defaults_differ_from_omitted_keys() {
 }
 
 #[test]
+fn legacy_typo_lengths_compare_equal_to_canonical_names() {
+    let legacy = with_tuning(&base(), r#"{"min_len_1typo":5,"min_len_2typo":8}"#);
+    let current = with_tuning(&base(), r#"{"min_len_one_typo":5,"min_len_two_typos":8}"#);
+    assert!(!plan_ok(&envelope(&current, Some(&legacy))).changed());
+}
+
+#[test]
 fn reordered_tuning_keys_are_not_a_change() {
     let columns = products(
         "products",
@@ -1010,18 +1020,18 @@ fn reordered_tuning_keys_are_not_a_change() {
     );
     let forward = with_tuning(
         &columns,
-        r#"{"matching":"best","prefix":true,"min_len_1typo":5,"min_len_2typo":8,"max_typos":1,"numeric_typos":false,"typo_tokens_threshold":0,"drop_tokens_threshold":100,"drop_tokens_mode":"left_to_right","split_join":"off","punctuation":"split","accents":"preserve","operators":false,"highlights":"off","tie_break":"desc","max_candidates":10,"fields":{"body":{"prefix":"last","max_typos":0},"name":{"max_typos":2,"prefix":false}}}"#,
+        r#"{"matching":"best","prefix":true,"min_len_one_typo":5,"min_len_two_typos":8,"max_typos":1,"numeric_typos":false,"typo_tokens_threshold":0,"drop_tokens_threshold":100,"drop_tokens_mode":"left_to_right","split_join":"off","punctuation":"split","accents":"preserve","operators":false,"highlights":"off","tie_break":"desc","max_candidates":10,"fields":{"body":{"prefix":"last","max_typos":0},"name":{"max_typos":2,"prefix":false}}}"#,
     );
     let reversed = with_tuning(
         &columns,
-        r#"{"fields":{"name":{"prefix":false,"max_typos":2},"body":{"max_typos":0,"prefix":"last"}},"max_candidates":10,"tie_break":"desc","highlights":"off","operators":false,"accents":"preserve","punctuation":"split","split_join":"off","drop_tokens_mode":"left_to_right","drop_tokens_threshold":100,"typo_tokens_threshold":0,"numeric_typos":false,"max_typos":1,"min_len_2typo":8,"min_len_1typo":5,"prefix":true,"matching":"best"}"#,
+        r#"{"fields":{"name":{"prefix":false,"max_typos":2},"body":{"max_typos":0,"prefix":"last"}},"max_candidates":10,"tie_break":"desc","highlights":"off","operators":false,"accents":"preserve","punctuation":"split","split_join":"off","drop_tokens_mode":"left_to_right","drop_tokens_threshold":100,"typo_tokens_threshold":0,"numeric_typos":false,"max_typos":1,"min_len_two_typos":8,"min_len_one_typo":5,"prefix":true,"matching":"best"}"#,
     );
     let value = plan_ok(&envelope(&forward, Some(&reversed)));
     assert!(!value.changed());
     assert!(value.added().is_empty() && value.removed().is_empty());
     assert_eq!(strs(value.highlights()), vec!["name", "body"]);
-    let partial = with_tuning(&columns, r#"{"tie_break":"desc","min_len_2typo":9}"#);
-    let partial_reversed = with_tuning(&columns, r#"{"min_len_2typo":9,"tie_break":"desc"}"#);
+    let partial = with_tuning(&columns, r#"{"tie_break":"desc","min_len_two_typos":9}"#);
+    let partial_reversed = with_tuning(&columns, r#"{"min_len_two_typos":9,"tie_break":"desc"}"#);
     assert!(!plan_ok(&envelope(&partial, Some(&partial_reversed))).changed());
     assert!(plan_ok(&envelope(&forward, Some(&partial))).changed());
 }
@@ -1029,13 +1039,13 @@ fn reordered_tuning_keys_are_not_a_change() {
 #[test]
 fn tuning_bounds_use_defaults_when_one_length_is_omitted() {
     for tuning in [
-        r#"{"min_len_1typo":1,"min_len_2typo":1}"#,
-        r#"{"min_len_1typo":80,"min_len_2typo":80}"#,
-        r#"{"min_len_1typo":8,"min_len_2typo":8}"#,
-        r#"{"min_len_1typo":4}"#,
-        r#"{"min_len_1typo":7}"#,
-        r#"{"min_len_2typo":4}"#,
-        r#"{"min_len_2typo":80}"#,
+        r#"{"min_len_one_typo":1,"min_len_two_typos":1}"#,
+        r#"{"min_len_one_typo":80,"min_len_two_typos":80}"#,
+        r#"{"min_len_one_typo":8,"min_len_two_typos":8}"#,
+        r#"{"min_len_one_typo":4}"#,
+        r#"{"min_len_one_typo":7}"#,
+        r#"{"min_len_two_typos":4}"#,
+        r#"{"min_len_two_typos":80}"#,
         r#"{"max_typos":0}"#,
         r#"{"max_typos":2}"#,
         r#"{"typo_tokens_threshold":0}"#,
@@ -1065,12 +1075,12 @@ fn tuning_bounds_use_defaults_when_one_length_is_omitted() {
         );
     }
     for tuning in [
-        r#"{"min_len_1typo":0}"#,
-        r#"{"min_len_1typo":81}"#,
-        r#"{"min_len_1typo":255}"#,
-        r#"{"min_len_2typo":0}"#,
-        r#"{"min_len_2typo":81}"#,
-        r#"{"min_len_1typo":81,"min_len_2typo":3}"#,
+        r#"{"min_len_one_typo":0}"#,
+        r#"{"min_len_one_typo":81}"#,
+        r#"{"min_len_one_typo":255}"#,
+        r#"{"min_len_two_typos":0}"#,
+        r#"{"min_len_two_typos":81}"#,
+        r#"{"min_len_one_typo":81,"min_len_two_typos":3}"#,
         r#"{"max_typos":3}"#,
         r#"{"typo_tokens_threshold":101}"#,
         r#"{"drop_tokens_threshold":101}"#,
@@ -1084,10 +1094,10 @@ fn tuning_bounds_use_defaults_when_one_length_is_omitted() {
         );
     }
     for tuning in [
-        r#"{"min_len_1typo":8}"#,
-        r#"{"min_len_2typo":3}"#,
-        r#"{"min_len_1typo":6,"min_len_2typo":5}"#,
-        r#"{"min_len_1typo":9,"min_len_2typo":8}"#,
+        r#"{"min_len_one_typo":8}"#,
+        r#"{"min_len_two_typos":3}"#,
+        r#"{"min_len_one_typo":6,"min_len_two_typos":5}"#,
+        r#"{"min_len_one_typo":9,"min_len_two_typos":8}"#,
     ] {
         assert_current(
             &envelope(&with_tuning(&base(), tuning), None),
@@ -1114,12 +1124,16 @@ fn wrong_tuning_keys_and_types_are_rejected() {
         r#"{"prefix":"LAST"}"#,
         r#"{"prefix":1}"#,
         r#"{"prefix":null}"#,
-        r#"{"min_len_1typo":"4"}"#,
-        r#"{"min_len_1typo":4.5}"#,
-        r#"{"min_len_1typo":true}"#,
-        r#"{"min_len_1typo":null}"#,
-        r#"{"min_len_1typo":-1}"#,
-        r#"{"min_len_1typo":256}"#,
+        r#"{"full_tolerance":null}"#,
+        r#"{"full_tolerance":"true"}"#,
+        r#"{"min_len_one_typo":4,"min_len_1typo":4}"#,
+        r#"{"min_len_2typo":7,"min_len_two_typos":8}"#,
+        r#"{"min_len_one_typo":"4"}"#,
+        r#"{"min_len_one_typo":4.5}"#,
+        r#"{"min_len_one_typo":true}"#,
+        r#"{"min_len_one_typo":null}"#,
+        r#"{"min_len_one_typo":-1}"#,
+        r#"{"min_len_one_typo":256}"#,
         r#"{"max_typos":"2"}"#,
         r#"{"max_typos":2.0}"#,
         r#"{"numeric_typos":"true"}"#,
@@ -1343,7 +1357,7 @@ fn previous_tuning_errors_are_prefixed() {
     assert_eq!(error.kind(), ErrorKind::TuningOutOfRange);
     assert_eq!(error.to_string(), format!("Previous: {TUNING_RANGE}"));
 
-    let previous = with_tuning(&current, r#"{"min_len_2typo":3}"#);
+    let previous = with_tuning(&current, r#"{"min_len_two_typos":3}"#);
     let error = plan_err(&envelope(&current, Some(&previous)));
     assert!(error.is_previous());
     assert_eq!(error.kind(), ErrorKind::TuningLengthOrder);

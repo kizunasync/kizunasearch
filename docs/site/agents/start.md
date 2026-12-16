@@ -40,11 +40,11 @@ Record the effective parameters for each caller, including defaults. Compare the
 | `query_by_weights` | [Field weights](/search/ranking#give-one-column-more-weight) with `--weights`. |
 | `drop_tokens_threshold` | Use `matching: 'drop'` and `drop_tokens_threshold`. Zero requires every term. A threshold of one keeps complete matches when any exist. |
 | `drop_tokens_mode` | Use `right_to_left`, `left_to_right` or `both_sides`. Compare the subsets on three or more words. Report unsupported variants. |
-| `num_typos`, `typo_tokens_threshold` | Set `max_typos` and `typo_tokens_threshold`. Map `min_len_1typo` and `min_len_2typo` to the same names. Set `numeric_typos` for digits in a text value. |
+| `num_typos`, `typo_tokens_threshold` | Set `max_typos` and `typo_tokens_threshold`. Copy the one-edit and two-edit length thresholds into `min_len_one_typo` and `min_len_two_typos`. Set `numeric_typos` for digits in a text value. |
 | `split_join_tokens` | Set `split_join` to `fallback`, `always` or `off`. Test adjacent words in the same value. |
 | `max_candidates` | Set `max_candidates` to limit expanded spellings. Candidate selection can differ, particularly for short prefixes. |
 | `prefix` | Use `"last"` for the last positive term, `true` for every term or `false` for none. Check quotes and exclusions with `operators` enabled. |
-| `infix` | [Partial words](/search/matching#match-partial-words) with `--fragments`, for short labels. They are tried only when no record matches every word, like `infix` set to `fallback`. |
+| `infix` | For matches inside words, evaluate [Full tolerance](/search/matching#full-tolerance) on the specific field. It also tries individual characters after a miss, which can add rows. [Partial words](/search/matching#match-partial-words) with `--fragments` recover shortened labels. Verify both behaviors against the caller’s queries before choosing. |
 | `filter_by` | [Filters](/search/filters) with `--filters`. Each filter column joins **Search**, where typed words also match it in a call without `search_field`, so report a filter column that `query_by` doesn’t list. Location filters use [`--geo`](/search/geo). Write an exclusion for an expression the filters guide doesn’t cover. |
 | `sort_by`, `facet_by`, `group_by` | `sort_by` (one field), `facets` (up to eight, 50 values each) and `group_by` (one hit per group) in `page`, on **In results** fields. |
 | `per_page`, `page` | `limit`, up to 100, and `cursor` in `page`. There is no page number. |

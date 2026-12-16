@@ -17,8 +17,8 @@ use crate::error::ErrorKind;
 use crate::name::ColumnName;
 use crate::pgtype::PgType;
 
-const DEFAULT_MIN_LEN_1TYPO: u8 = 4;
-const DEFAULT_MIN_LEN_2TYPO: u8 = 7;
+const DEFAULT_MIN_LEN_ONE_TYPO: u8 = 4;
+const DEFAULT_MIN_LEN_TWO_TYPOS: u8 = 7;
 
 /// A supplied JSON value, or a key that was left out.
 ///
@@ -238,6 +238,8 @@ where
 #[serde(deny_unknown_fields)]
 struct OverrideBody {
     #[serde(default)]
+    full_tolerance: Slot<bool>,
+    #[serde(default)]
     prefix: Slot<Prefix>,
     #[serde(default)]
     max_typos: Slot<u8>,
@@ -267,9 +269,11 @@ struct TuningBody {
     #[serde(default)]
     prefix: Slot<Prefix>,
     #[serde(default)]
-    min_len_1typo: Slot<u8>,
-    #[serde(default)]
-    min_len_2typo: Slot<u8>,
+    full_tolerance: Slot<bool>,
+    #[serde(default, alias = "min_len_1typo")]
+    min_len_one_typo: Slot<u8>,
+    #[serde(default, alias = "min_len_2typo")]
+    min_len_two_typos: Slot<u8>,
     #[serde(default)]
     max_typos: Slot<u8>,
     #[serde(default)]
@@ -311,6 +315,7 @@ impl<'de> Deserialize<'de> for RawTuning {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct FieldEntry {
+    full_tolerance: Slot<bool>,
     name: ColumnName,
     prefix: Slot<Prefix>,
     max_typos: Slot<BoundedU8<0, 2>>,
@@ -325,8 +330,9 @@ struct FieldList {
 pub(crate) struct Tuning {
     matching: Slot<Matching>,
     prefix: Slot<Prefix>,
-    min_len_1typo: Slot<BoundedU8<1, 80>>,
-    min_len_2typo: Slot<BoundedU8<1, 80>>,
+    full_tolerance: Slot<bool>,
+    min_len_one_typo: Slot<BoundedU8<1, 80>>,
+    min_len_two_typos: Slot<BoundedU8<1, 80>>,
     max_typos: Slot<BoundedU8<0, 2>>,
     numeric_typos: Slot<bool>,
     typo_tokens_threshold: Slot<BoundedU8<0, 100>>,
@@ -349,9 +355,9 @@ pub(crate) fn validate(
 ) -> Result<Tuning, ErrorKind> {
     let raw = &raw.0;
     debug_assert_eq!(search.len(), types.len());
-    debug_assert!((1..=80).contains(&DEFAULT_MIN_LEN_1TYPO));
-    debug_assert!((1..=80).contains(&DEFAULT_MIN_LEN_2TYPO));
-    debug_assert!(DEFAULT_MIN_LEN_1TYPO <= DEFAULT_MIN_LEN_2TYPO);
+    debug_assert!((1..=80).contains(&DEFAULT_MIN_LEN_ONE_TYPO));
+    debug_assert!((1..=80).contains(&DEFAULT_MIN_LEN_TWO_TYPOS));
+    debug_assert!(DEFAULT_MIN_LEN_ONE_TYPO <= DEFAULT_MIN_LEN_TWO_TYPOS);
 
     if let Slot::Set(fields) = &raw.fields {
         if fields.len() > MAX_COLUMNS {
@@ -359,12 +365,12 @@ pub(crate) fn validate(
         }
     }
 
-    let min_len_1typo = optional_range::<1, 80>(raw.min_len_1typo)?;
-    let min_len_2typo = optional_range::<1, 80>(raw.min_len_2typo)?;
+    let min_len_one_typo = optional_range::<1, 80>(raw.min_len_one_typo)?;
+    let min_len_two_typos = optional_range::<1, 80>(raw.min_len_two_typos)?;
     // Omitted lengths take 4 and 7 for this check only. The stored slots stay
     // omitted so an explicit default can still count as a change.
-    let one_typo = resolved_len(min_len_1typo, DEFAULT_MIN_LEN_1TYPO);
-    let two_typos = resolved_len(min_len_2typo, DEFAULT_MIN_LEN_2TYPO);
+    let one_typo = resolved_len(min_len_one_typo, DEFAULT_MIN_LEN_ONE_TYPO);
+    let two_typos = resolved_len(min_len_two_typos, DEFAULT_MIN_LEN_TWO_TYPOS);
     if one_typo > two_typos {
         return Err(ErrorKind::TuningLengthOrder);
     }
@@ -386,8 +392,9 @@ pub(crate) fn validate(
     Ok(Tuning {
         matching: raw.matching,
         prefix: raw.prefix,
-        min_len_1typo,
-        min_len_2typo,
+        full_tolerance: raw.full_tolerance,
+        min_len_one_typo,
+        min_len_two_typos,
         max_typos,
         numeric_typos: raw.numeric_typos,
         typo_tokens_threshold,
@@ -450,6 +457,7 @@ fn pack_fields(
         *slot = Some(FieldEntry {
             name,
             prefix: raw.0.prefix,
+            full_tolerance: raw.0.full_tolerance,
             max_typos,
         });
         count = count.checked_add(1).ok_or(ErrorKind::TooManyColumns)?;
