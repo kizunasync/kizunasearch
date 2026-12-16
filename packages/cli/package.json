@@ -53,6 +53,7 @@
     "page.mjs",
     "fragments.mjs",
     "tiers.mjs",
+    "tuning.mjs",
     "lifecycle.mjs",
     "management.mjs",
     "commands.mjs",

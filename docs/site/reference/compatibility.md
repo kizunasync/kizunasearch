@@ -19,6 +19,8 @@ Check the database version and extensions first, especially if you run Supabase 
 
 Use Postgres 16 or later. The generated SQL calls `pg_input_is_valid`, which Postgres added in version 16. The integration tests run on Supabase Postgres 17 with PGroonga in the `extensions` schema. [Check the extension version](/setup/pgroonga) and [compare supported types](/reference/types) before testing typo tolerance.
 
+[Custom search settings](/search/matching#customize-a-table) require UTF-8 and the PostgreSQL `fuzzystrmatch` extension in `extensions`. The migration enables it if available. An existing indexed search can continue to run without it.
+
 Optional location searches expect PostGIS geography points in SRID 4326. For semantic search, use fixed-size vectors with 1 to 2,000 dimensions in pgvector. These extensions must also be in `extensions`.
 
 ## App integration

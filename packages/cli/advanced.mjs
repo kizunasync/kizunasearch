@@ -1,3 +1,4 @@
+import { markJoin, tunedChecks, tunedCTEs, tunedOrder } from './tuning.mjs'
 import { highlightWords, matchingOptions, missingWords, optionChecks, optionColumns, tierOrder, tieredCTEs } from './tiers.mjs'
 
 const qualified = (name, source = 'p') => source + '."' + name + '"'
@@ -7,6 +8,16 @@ export function features(config) {
   const setup = []
   const checks = []
   const indexes = []
+  if (config.tuning) {
+    setup.push('create extension if not exists fuzzystrmatch with schema extensions;')
+    setup.push(`do $tuning$
+begin
+  if current_setting('server_encoding') <> 'UTF8' then raise exception 'Custom search requires a UTF-8 database'; end if;
+  if not exists (select from pg_extension where extname = 'fuzzystrmatch' and extnamespace = 'extensions'::regnamespace)
+  then raise exception 'Install fuzzystrmatch in the extensions schema'; end if;
+end
+$tuning$;`)
+  }
   if (geo) {
     setup.push('create extension if not exists postgis with schema extensions;')
     checks.push(`attname = '${geo}' and atttypid = 'extensions.geography'::regtype
@@ -62,7 +73,7 @@ export function rankedQuery(config, parts, page = false) {
     : 'limit 100'
   const numbers = search.filter(name => ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'].includes(config.types[name]))
   const decimals = numbers.filter(name => config.types[name] === 'numeric')
-  const allowed = ['mode', 'filters', 'ranges', ...matchingOptions, ...(geo ? ['lat','lng','radius_m','sort','viewport'] : []),
+  const allowed = ['mode', 'filters', 'ranges', ...matchingOptions, ...(config.tuning ? ['tuning'] : []), ...(geo ? ['lat','lng','radius_m','sort','viewport'] : []),
     ...(vector ? ['embedding'] : []), ...(proximity ? ['max_gap'] : [])]
   const list = names => names.map(n => "'" + n + "'").join(',')
   const point = 'st_setsrid(st_makepoint(i.lng, i.lat), 4326)::geography'
@@ -88,10 +99,16 @@ export function rankedQuery(config, parts, page = false) {
     scope.push(`(not ($4 ? 'max_gap') or (($4->>'max_gap')::int between 0 and 32 and cardinality(i.tokens) = 2
         and (${tests.join(' or ')})))`)
   }
+  const parameters = { specs, relation, key, scope, weights: config.weights, fragments: config.fragments, table: config.table, target: page ? 'page_size' : '20', match }
+  const hybridScope = vector && config.tuning ? `
+      and (i.mode = 'semantic' or (
+        not exists (select from excluded e where e.pk = ${qualified(key)})
+        and exists (select from masks m where m.required = 0
+          or exists (select from scored s where s.pk = ${qualified(key)}))))` : ''
   const semantic = vector ? `select ${qualified(key)} as pk, row_number() over (order by ${qualified(vector)} <=> i.v, ${qualified(key)}) as pos
     from ${relation} p cross join input i
     where i.mode in ('semantic','hybrid') and ${qualified(vector)} is not null
-      and vector_norm(${qualified(vector)}) > 0 and ${scope.join(' and ')}
+      and vector_norm(${qualified(vector)}) > 0 and ${scope.join(' and ')}${hybridScope}
     order by ${qualified(vector)} <=> i.v, ${qualified(key)} limit 100` :
     `select pk, pos from lexical where false`
   /** The final join checks the fixed conditions again, because a table that inherits from this one later can repeat its primary key. */
@@ -104,7 +121,7 @@ export function rankedQuery(config, parts, page = false) {
       ($4#>>'{viewport,north}')::float8 as north, ($4#>>'{viewport,south}')::float8 as south,
       ${optionColumns()}
       ${vector ? ", ($4->>'embedding')::vector as v" : ''}
-    where ${optionChecks()} and ($4 - array[${list(allowed)}]) = '{}'::jsonb
+    where ${config.tuning ? tunedChecks : optionChecks()} and ($4 - array[${list(allowed)}]) = '{}'::jsonb
       and jsonb_typeof(coalesce($4->'ranges', '{}')) = 'object'
       and jsonb_typeof(coalesce($4->'filters', '{}')) = 'object'
       and char_length(btrim($1)) <= 80
@@ -116,8 +133,8 @@ export function rankedQuery(config, parts, page = false) {
       and (not ($4 ? 'sort') or $4->>'sort' = 'relevance' or ($4->>'sort' = 'distance' and radius_m is not null))
   ), active as (
     select * from input where mode in ('lexical', 'hybrid')
-  ), ${tieredCTEs({ specs, relation, key: key, scope, weights: config.weights, fragments: config.fragments, table: config.table, target: page ? 'page_size' : '20', match })}, lexical as (
-    select pk, row_number() over (order by ${tierOrder()}, pk) as pos, seen from tiered
+  ), ${config.tuning ? tunedCTEs(config, parameters) : tieredCTEs(parameters)}, lexical as (
+    select pk, row_number() over (order by ${config.tuning ? tunedOrder : tierOrder() + ', pk'}) as pos, seen from tiered
     union all
     select ${qualified(key)}, row_number() over (order by ${qualified(key)}), null from ${relation} p cross join input i
     where i.mode = 'browse' and ${scope.join(' and ')}
@@ -130,7 +147,7 @@ export function rankedQuery(config, parts, page = false) {
   )
   select ${qualified(key)}::text, jsonb_build_object(${project}), r.relevance,
     jsonb_build_object(${positions}), ${distance} as distance_m, ${missingWords('coalesce(r.seen, 0)')}
-  from ranks r join ${relation} p on ${qualified(key)} = r.pk cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
+  from ranks r join ${relation} p on ${qualified(key)} = r.pk${markJoin(config)} cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
   order by case when $4->>'sort' = 'distance' then ${distance} end, r.relevance desc, ${qualified(key)}
   ${page ? '' : 'limit 20'}`
 }

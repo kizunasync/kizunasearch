@@ -16,7 +16,9 @@ node tests/acceptance/comparison.mjs
 
 The installer packs the CLI and its client export using npm. The TypeScript runner imports the published entry point with Node’s native type stripping. The tests send the real client requests through a loopback recorder to PostgREST. The recorder compares the arguments, status and response with a direct call and an independent expectation for that case. Its output contains only synthetic data.
 
-The comparison test checks 16 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks matching IDs and the highlight ranges for the example shown on the site. It also checks the direct RPC response, PostgreSQL’s prefix operator and a private row that must stay hidden.
+Run `node --test tests/conformance/tuning.mjs` to check the customizable matcher against Typesense 30.2 and exercise field overrides, invalid settings, role visibility and pagination. The comparison test also verifies 12 pairs of tuning settings against the packaged SDK, direct RPC and first page.
+
+The comparison test checks 24 queries against the same 128 visible products. It compares English Supabase web search with the SDK, both with and without partial words. It checks matching IDs and the highlight ranges for the example shown on the site. It also checks the direct RPC response, PostgreSQL’s prefix operator and a private row that must stay hidden.
 
 ## Replay a Typesense migration
 

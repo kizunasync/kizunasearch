@@ -1,9 +1,11 @@
+const tuningPrefix = 'KizunaSearch:v5 '
 const fragmentPrefix = 'KizunaSearch:v4 '
 const currentPrefix = 'KizunaSearch:v3 '
 const legacyPrefixes = [currentPrefix, 'KizunaSearch:v2 ']
-export const markerPrefixes = [fragmentPrefix, ...legacyPrefixes]
+const fragmentPrefixes = [fragmentPrefix, ...legacyPrefixes]
+export const markerPrefixes = [tuningPrefix, ...fragmentPrefixes]
 export const catalogMarkerPattern = '^(' + markerPrefixes.join('|') + ')'
-export const markerPrefix = config => config.fragments ? fragmentPrefix : currentPrefix
+export const markerPrefix = config => config.tuning ? tuningPrefix : config.fragments ? fragmentPrefix : currentPrefix
 export const signature = () => 'text,text,text,jsonb'
 export const marker = config => markerPrefix(config) + JSON.stringify(config)
 export const tagged = (config, index) => `comment on index public."${index}" is '${marker(config)}';`
@@ -23,14 +25,14 @@ export function removal(previous, advanced) {
   const { table, search } = previous
   const name = 'kizunasearch_' + table
   const rpcs = ['text,text,text', signature()].map(args => `to_regprocedure('public."${name}"(${args})')`).join(', ')
-  const typos = search.some(column => wordColumn(previous.types[column])) && `public."ks_typos_${table}"(text,text)`
+  const typos = !previous.tuning && search.some(column => wordColumn(previous.types[column])) && `public."ks_typos_${table}"(text,text)`
   const page = `public."${name}_page"(text,text,text,jsonb,jsonb)`
   const fragment = `public."ks_fragments_${table}"(text,text)`
   const checks = [
     ...search.map((column, i) => searchIndex(table, i, previous.types[column])),
     ...advanced.indexes
   ]
-  const compatible = previous.fragments ? markerPrefixes : legacyPrefixes
+  const compatible = previous.tuning ? [tuningPrefix] : previous.fragments ? fragmentPrefixes : legacyPrefixes
   const owned = '(' + compatible.map(prefix => `'${prefix + JSON.stringify(previous)}'`).join(', ') + ')'
   return `lock table public."${table}" in share row exclusive mode;
 do $ownership$

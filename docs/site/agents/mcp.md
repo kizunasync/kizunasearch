@@ -50,6 +50,8 @@ To keep the CLI version fixed, replace `kizunasearch` in the arguments with `kiz
 }
 ```
 
+For [custom matching](/search/matching#customize-a-table), send `tuning` as a JSON string to `plan` or `plan_edit`, for example `"tuning": "{\"prefix\":\"last\"}"`. To restore the indexed defaults, send `"tuning": "off"` in an edit. For `search`, put the nested tuning object in the `options` JSON string.
+
 Check `checkedCatalog` in the response. If it’s false, the agent supplied field names without checking them against a schema. Get a fresh export and verify those names before asking for approval. A `true` value confirms that the table and the field names exist in the schema. It doesn’t show that the plan covers the fields the app already searches. When you replace a search the app already runs, [compare the plan with the app’s queries](/agents/start#replace-a-search-the-app-already-runs) too, and ask for approval only after both checks pass.
 
 ## Give an agent one approved change

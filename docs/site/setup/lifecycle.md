@@ -37,6 +37,10 @@ Look at `installed`, `rls` and `columns`. If the installed selection is missing,
 
 ## Change what matches
 
+To enable [custom matching](/search/matching#customize-a-table) on an existing installation, run `npx kizunasearch edit --catalog latest.json --table products --tuning '{"prefix":"last","matching":"drop"}' --out tune.sql`. Review the migration, including the `fuzzystrmatch` extension, and test the same queries with each role. Refresh the export after applying it.
+
+Leaving out `--tuning` preserves the installed settings. When you supply the flag, include every setting you want to keep. The object replaces the saved one. Use `--tuning off` in a new edit to restore the indexed function and remove any `options.tuning` overrides in the app. Restart pagination after deploying either change.
+
 If you already display `brand` beside each product name, you can make it searchable too. In Studio, check **Search** for `brand`, keep both columns in results and review the SQL. In the CLI, include both fields in `--search`.
 
 ::: code-group

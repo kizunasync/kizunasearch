@@ -1,4 +1,6 @@
 <script setup>
+import { tuningDefaults } from '../../generated/tuning.mjs'
+import { wordColumn } from '../../generated/lifecycle.mjs'
 import SchemaImport from './SchemaImport.vue'
 import { readSchema } from './schema-input.mjs'
 import ColumnTip from './ColumnTip.vue'
@@ -90,6 +92,84 @@ const conditionLabel = computed(() => Object.entries(fixed.value)
 const selectedWeights = computed(() => Object.fromEntries(
   search.value.map(name => [name, Object.hasOwn(weights.value, name) ? weights.value[name] : 1])
 ))
+const tuning = ref()
+const wordFields = computed(() => {
+  const columns = active.value?.columns ?? []
+  return search.value.filter(name => {
+    const column = columns.find(item => item.name === name)
+    const kind = column && fieldType(column.type)
+    return wordColumn(kind?.type)
+  })
+})
+const tuningSpecs = [
+  { key: 'matching', label: 'Matching', kind: 'select', help: 'Drop shortens a query when too few rows match. Fill adds partial matches while there’s room. Best keeps the strongest group. All requires every word.', options: [['fill', 'Fill'], ['best', 'Best'], ['all', 'All'], ['drop', 'Drop']] },
+  { key: 'prefix', label: 'Prefix', kind: 'select', help: 'Every word can be a prefix, only the last word can, or each word must be whole. The default is the last word.', options: [['true', 'Every word'], ['false', 'Whole words'], ['last', 'Last word']], parse: raw => raw === 'true' ? true : raw === 'false' ? false : 'last' },
+  { key: 'min_len_1typo', label: 'One-typo length', kind: 'number', min: 1, max: 80, help: 'Shortest word that can have one typo. Use a whole number from 1 to 80. The default is 4, and it cannot exceed the two-typo length.' },
+  { key: 'min_len_2typo', label: 'Two-typo length', kind: 'number', min: 1, max: 80, help: 'Shortest word that can have two typos. Use a whole number from 1 to 80. The default is 7, and it cannot be below the one-typo length.' },
+  { key: 'max_typos', label: 'Max typos', kind: 'select', help: 'Most typos allowed in one word. Choose 0, 1, or 2. The default is 2.', options: [['0', '0'], ['1', '1'], ['2', '2']], parse: raw => Number(raw) },
+  { key: 'numeric_typos', label: 'Numeric typos', kind: 'boolean', help: 'Allow spelling corrections in strings of digits. Numeric columns still use typed comparisons.' },
+  { key: 'typo_tokens_threshold', label: 'When to try corrections', kind: 'number', min: 0, max: 100, help: 'Try a correction when fewer than this many rows match. Zero disables corrections.' },
+  { key: 'drop_tokens_threshold', label: 'Drop token threshold', kind: 'number', min: 0, max: 100, help: 'Words are dropped only when the full query falls short of this count. Use a whole number from 0 to 100. The default is 1.' },
+  { key: 'drop_tokens_mode', label: 'Drop direction', kind: 'select', help: 'Drop words from the right, from the left, or from both ends. The default is right to left.', options: [['right_to_left', 'Right to left'], ['left_to_right', 'Left to right'], ['both_sides', 'Both sides']] },
+  { key: 'split_join', label: 'Split and join', kind: 'select', help: 'Off skips joined and split words. Fallback tries them when nothing matches every word. Always tries them even when the query already matches. The default is fallback.', options: [['off', 'Off'], ['fallback', 'Fallback'], ['always', 'Always']] },
+  { key: 'punctuation', label: 'Punctuation', kind: 'select', help: 'Join removes punctuation. Split treats it as a space. Keep requires the symbol to match.', options: [['join', 'Join'], ['split', 'Split'], ['keep', 'Keep']] },
+  { key: 'accents', label: 'Accents', kind: 'select', help: 'Fold matches letters with or without accents. Preserve keeps them different. The default is fold.', options: [['fold', 'Fold'], ['preserve', 'Preserve']] },
+  { key: 'operators', label: 'Operators', kind: 'boolean', help: 'Allow an exact quoted phrase and a whole-word exclusion. The default is on.' },
+  { key: 'highlights', label: 'Highlights', kind: 'select', help: 'Literal marks the typed text, token marks the matched word, and off returns empty ranges. The default is token.', options: [['literal', 'Literal'], ['token', 'Token'], ['off', 'Off']] },
+  { key: 'tie_break', label: 'Tie break', kind: 'select', help: 'When scores tie, sort the primary key ascending or descending. The default is ascending.', options: [['asc', 'Ascending'], ['desc', 'Descending']] },
+  { key: 'max_candidates', label: 'Max candidates', kind: 'number', min: 0, max: 100, help: 'Limit the number of distinct prefix and typo spellings per word. Zero keeps all spellings.' },
+]
+function payloadTuning() {
+  const settings = tuning.value
+  if (!settings?.fields) return settings
+  const fields = Object.fromEntries(Object.entries(settings.fields).filter(([name]) => wordFields.value.includes(name)))
+  return { ...settings, fields }
+}
+function shownTuning(spec) {
+  const value = tuning.value?.[spec.key] ?? tuningDefaults[spec.key]
+  return spec.kind === 'select' ? String(value) : value
+}
+function setTuning(spec, event) {
+  if (tuning.value === undefined) return
+  const raw = spec.kind === 'boolean' ? event.target.checked : event.target.value
+  let value = raw
+  if (spec.kind === 'number') {
+    const parsed = Number(raw)
+    if (raw === '' || !Number.isInteger(parsed) || parsed < spec.min || parsed > spec.max) {
+      event.target.value = shownTuning(spec)
+      return
+    }
+    value = parsed
+  } else if (spec.parse) value = spec.parse(raw)
+  tuning.value = { ...tuning.value, [spec.key]: value }
+}
+function fieldShown(name, prop) {
+  return String(tuning.value?.fields?.[name]?.[prop] ?? '')
+}
+function setField(name, prop, raw) {
+  if (tuning.value === undefined) return
+  const saved = { ...(tuning.value.fields ?? {}) }
+  const entry = { ...(saved[name] ?? {}) }
+  if (raw === '') delete entry[prop]
+  else if (prop === 'prefix') entry.prefix = raw === 'true' ? true : raw === 'false' ? false : 'last'
+  else entry.max_typos = Number(raw)
+  if (Object.keys(entry).length) saved[name] = entry
+  else delete saved[name]
+  const next = { ...tuning.value }
+  if (Object.keys(saved).length) next.fields = saved
+  else delete next.fields
+  tuning.value = next
+}
+function toggleTuning(on) {
+  tuning.value = on ? (tuning.value ?? {}) : undefined
+}
+function clearTuning() {
+  tuning.value = undefined
+}
+const tuningLabel = computed(() => {
+  if (!tuning.value) return 'Off'
+  return Object.keys(payloadTuning()).length ? 'Custom' : 'Defaults'
+})
 const fields = ref([])
 const roles = ref(['authenticated'])
 const review = ref(false)
@@ -112,10 +192,17 @@ const draft = computed(() => {
   }
   try {
     const types = Object.fromEntries(active.value.columns.map(c => [c.name, c.type]))
+    const explicitTuning = payloadTuning()
     return plan({ table: active.value.name, key: key.value, search: search.value, weights: selectedWeights.value, where: fixed.value, types, return: fields.value, roles: roles.value,
-      geo: geo.value || undefined, vector: vector.value || undefined, filters: filters.value, fragments: fragments.value, proximity: proximity.value },
+      geo: geo.value || undefined, vector: vector.value || undefined, filters: filters.value, fragments: fragments.value, proximity: proximity.value,
+      ...(explicitTuning !== undefined ? { tuning: explicitTuning } : {}) },
       action.value, active.value.installed)
   } catch (e) { return { error: e.message } }
+})
+const reviewedTuningText = computed(() => {
+  const settings = draft.value.config?.tuning
+  if (!settings) return ''
+  return Object.keys(settings).length ? JSON.stringify(settings) : 'Defaults'
 })
 
 const drafts = new Map()
@@ -125,7 +212,8 @@ function choose(t) {
   if (selected.value) {
     drafts.set(selected.value, {
       key:key.value, search:[...search.value], weights:selectedWeights.value, where:fixed.value, return:[...fields.value], roles:[...roles.value],
-      geo:geo.value, vector:vector.value, filters:filters.value, fragments:fragments.value, proximity:proximity.value
+      geo:geo.value, vector:vector.value, filters:filters.value, fragments:fragments.value, proximity:proximity.value,
+      tuning: tuning.value
     })
   }
   selected.value = t.name
@@ -135,6 +223,7 @@ function choose(t) {
   fields.value = [...(config?.return ?? [])]
   search.value = [...(config?.search ?? [])]
   weights.value = { ...config?.weights }
+  tuning.value = config?.tuning
   conditions.value = { ...config?.where }
   roles.value = [...(config?.roles ?? ['authenticated'])]
   geo.value = config?.geo ?? ''
@@ -380,6 +469,52 @@ watch(draft, () => { copied.value = '' })
             </div>
             <button class="subtle" @click="weights={}">Reset weights</button>
           </details>
+          <details class="access" :key="'tuning-'+active.name">
+            <summary>Search settings <small>{{ tuningLabel }}</small></summary>
+            <p>Choose how this table matches words. Leave this off to keep the indexed search. <a href="/search/matching#customize-a-table">How to customize a table</a></p>
+            <label class="tuning-enable"><input type="checkbox" :checked="tuning !== undefined" @change="toggleTuning($event.target.checked)">Customize matching</label>
+            <p v-if="tuning !== undefined" class="notice">Custom matching requires fuzzystrmatch and can scan visible text. Measure latency on your table before using it in production.</p>
+            <div v-if="tuning !== undefined" class="tuning-settings">
+              <div v-for="spec in tuningSpecs" :key="spec.key" class="tuning-option">
+                <label v-if="spec.kind === 'boolean'" class="tuning-check">
+                  <input :id="'tuning-' + spec.key" type="checkbox" :aria-describedby="'tuning-help-' + spec.key" :checked="shownTuning(spec)" @change="setTuning(spec, $event)">
+                  {{ spec.label }}
+                </label>
+                <template v-else>
+                  <label :for="'tuning-' + spec.key">{{ spec.label }}</label>
+                  <select v-if="spec.kind === 'select'" :id="'tuning-' + spec.key" :aria-describedby="'tuning-help-' + spec.key" :value="shownTuning(spec)" @change="setTuning(spec, $event)">
+                    <option v-for="[value, label] in spec.options" :key="value" :value="value">{{ label }}</option>
+                  </select>
+                  <input v-else :id="'tuning-' + spec.key" type="number" :min="spec.min" :max="spec.max" step="1" inputmode="numeric" :aria-describedby="'tuning-help-' + spec.key" :value="shownTuning(spec)" @change="setTuning(spec, $event)">
+                </template>
+                <p class="tuning-help" :id="'tuning-help-' + spec.key">{{ spec.help }}</p>
+              </div>
+              <fieldset v-if="wordFields.length" class="tuning-fields">
+                <legend>Field overrides</legend>
+                <p class="tuning-help">Set prefix and typos on a searched text field. Inherit uses the table setting.</p>
+                <div v-for="name in wordFields" :key="name" class="tuning-field">
+                  <span class="tuning-field-name">{{ name }}</span>
+                  <label>Prefix
+                    <select :aria-label="'Prefix for ' + name" :value="fieldShown(name, 'prefix')" @change="setField(name, 'prefix', $event.target.value)">
+                      <option value="">Inherit</option>
+                      <option value="true">Every word</option>
+                      <option value="false">Whole words</option>
+                      <option value="last">Last word</option>
+                    </select>
+                  </label>
+                  <label>Typos
+                    <select :aria-label="'Max typos for ' + name" :value="fieldShown(name, 'max_typos')" @change="setField(name, 'max_typos', $event.target.value)">
+                      <option value="">Inherit</option>
+                      <option value="0">0</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <button type="button" class="subtle" @click="clearTuning">Reset tuning</button>
+            </div>
+          </details>
           <details class="access" :key="'features-'+active.name">
             <summary>Partial words, location, vectors and filters</summary>
             <label><input type="checkbox" v-model="fragments">Match partial words on short labels</label>
@@ -422,10 +557,11 @@ watch(draft, () => { copied.value = '' })
           <p>{{ source }} · public.{{ active.name }} · {{ search.length }} {{ search.length === 1 ? 'index' : 'indexes' }} · {{ roles.join(', ') }}</p>
           <p v-if="conditionLabel && action!=='delete'">Only rows where {{ conditionLabel }}</p>
           <p v-if="draft.config?.weights && action!=='delete'">Field weights · {{ Object.entries(selectedWeights).map(([field, weight]) => field + ' × ' + weight).join(', ') }}</p>
+          <p style="overflow-wrap:anywhere" v-if="reviewedTuningText && action!=='delete'">Search settings · {{ reviewedTuningText }}</p>
           <p class="notice">Check the project, read policies and returned data. Building an index can block writes. Run this once in a staging project before production.</p>
           <div class="actions">
             <button :disabled="locked" @click="review=false"><ArrowLeft :size="15"/>Edit fields</button>
-            <button v-if="action!=='delete'" @click="download('kizunasearch.json',JSON.stringify(draft.config,null,2))">Save config</button>
+            <button v-if="action!=='delete'" @click="download('kizunasearch.json',JSON.stringify(draft.config, null, 2))">Save config</button>
             <button @click="download(draft.rpc+'.sql',draft.sql)"><Download :size="15"/>Download SQL</button>
             <button class="primary" @click="copy(draft.sql,'sql')"><Copy :size="15"/>{{ copied==='sql'?'Copied':'Copy SQL' }}</button>
           </div>
@@ -448,3 +584,58 @@ watch(draft, () => { copied.value = '' })
   </div>
 </template>
 <style scoped src="./studio.css"></style>
+<style scoped>
+.access .tuning-enable,
+.access .tuning-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-weight: 690;
+}
+.tuning-settings {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 12px;
+  min-width: 0;
+}
+.tuning-option { display: grid; gap: 6px; min-width: 0; }
+.access .tuning-option > label,
+.access .tuning-field label {
+  display: grid;
+  margin: 0;
+  gap: 6px;
+  min-width: 0;
+  justify-content: stretch;
+  font-weight: 690;
+}
+.tuning-settings select,
+.tuning-settings input[type="number"] {
+  width: 100%;
+  max-width: 28rem;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--ks-field);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--ks-panel);
+  font: inherit;
+  font-weight: 500;
+}
+.tuning-help { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.45; }
+.tuning-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tuning-fields legend { font-weight: 760; margin-bottom: 8px; }
+.tuning-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+.tuning-field-name { font-weight: 690; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .tuning-field { grid-template-columns: minmax(0, 1fr); }
+  .tuning-settings select,
+  .tuning-settings input[type="number"] { font-size: 16px; max-width: none; }
+}
+</style>

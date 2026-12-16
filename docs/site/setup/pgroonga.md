@@ -19,6 +19,8 @@ from pg_extension where extname = 'pgroonga';
 
 If the first query returns no rows, check whether your Postgres installation includes PGroonga. If only the second query returns no rows, the migration tries to enable PGroonga in `extensions`. If it’s already installed in a different schema, read the [Supabase PGroonga guide](https://supabase.com/docs/guides/database/extensions/pgroonga) before you change it.
 
+If you enable [custom search settings](/search/matching#customize-a-table), repeat both checks with `fuzzystrmatch`. The configurable path compares normalized words from rows the caller can read. The PGroonga text indexes alone cannot answer these comparisons. Test response times for misses and common prefixes on a representative table.
+
 ## Inspect what was created
 
 For the products example, this read-only query shows the index definition and whether Postgres considers it valid.

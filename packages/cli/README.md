@@ -15,6 +15,8 @@ To select columns in your browser, run `npx kizunasearch studio`. If the project
 
 To index other types, pass a list such as `--search 'name,price:float8,tags:text[]'`. You can also save a configuration in [Studio](https://search.kizunasync.com/studio) and run `npx kizunasearch plan --config kizunasearch.json`.
 
+For [custom search settings](https://search.kizunasync.com/search/matching#customize-a-table), add `--tuning '{"prefix":"last","matching":"drop"}'` to the plan. The generated function requires `fuzzystrmatch` and can scan visible text. Test performance before applying it to a busy table. Once installed, a call can override individual settings with `options.tuning`.
+
 ## Query your table
 
 Use the Supabase client that holds the current user’s session. In a new Vite app, set the two public values in `.env.local` and initialize the client once.

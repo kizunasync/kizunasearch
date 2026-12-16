@@ -3,12 +3,13 @@ import { computed, ref } from 'vue'
 import {
   ArrowRight, ArrowUpRight, Check, ChevronDown, CodeXml, EqualNot, Search, SlidersHorizontal,
 } from '@lucide/vue'
-import { features, groups, guide, observations, overview, support } from '../../shared/comparison.mjs'
+import { features, groups, guide, observations, overview, support, tuningExamples } from '../../shared/comparison.mjs'
 import catalog from '../../generated/products.mjs'
 
 defineProps({ compact: Boolean })
 const mode = ref('All features')
 const selected = ref(0)
+const tuningIndex = ref(0)
 const fragments = ref(true)
 const more = ref(false)
 const initialQueries = 6
@@ -30,18 +31,39 @@ const examples = computed(() => columns.map(column => {
   const fallback = column.id === 'sdk' && !fragments.value
   const ids = fallback ? item.value.standard : item.value[column.id]
   if (!ids.length) return { ...column, total: 0, parts: [] }
-  const title = catalog.find(product => String(product.id) === ids[0]).name
+  const first = column.id === 'sdk' ? item.value.lead ?? ids[0] : ids[0]
+  const title = catalog.find(product => String(product.id) === first).name
   const offsets = column.id === 'basic' ? [] : fallback ? item.value.standardMarks : item.value.marks
+  return { ...column, total: ids.length, parts: markedParts(title, offsets) }
+}))
+const currentTuning = computed(() => tuningExamples[tuningIndex.value])
+const tuningSides = computed(() => {
+  const example = currentTuning.value
+  return ['before', 'after'].map(key => {
+    const side = example[key]
+    const id = side.ids[0]
+    const title = id ? catalog.find(product => String(product.id) === id).name : ''
+    return {
+      name: side.title,
+      total: side.ids.length,
+      parts: id ? markedParts(title, side.marks) : [],
+      json: JSON.stringify(side.tuning).replaceAll(',', ', '),
+    }
+  })
+})
+
+function markedParts(title, ranges) {
+  const chars = Array.from(title)
   const parts = []
   let offset = 0
-  for (const [start, length] of offsets) {
-    if (start > offset) parts.push({ text: title.slice(offset, start) })
-    parts.push({ text: title.slice(start, start + length), marked: true })
+  for (const [start, length] of ranges) {
+    if (start > offset) parts.push({ text: chars.slice(offset, start).join('') })
+    parts.push({ text: chars.slice(start, start + length).join(''), marked: true })
     offset = start + length
   }
-  if (offset < title.length) parts.push({ text: title.slice(offset) })
-  return { ...column, total: ids.length, parts }
-}))
+  if (offset < chars.length) parts.push({ text: chars.slice(offset).join('') })
+  return parts
+}
 
 function toggleQueries() {
   more.value = !more.value
@@ -95,7 +117,39 @@ function changeFilter(next) {
     <div class="basis">
       Recorded on the same 128 products using <a :href="guide">Supabase web search</a> in English
       and KizunaSearch with <a href="/search/matching">partial words</a> on and off.
+      Both installations use the standard matching rules.
     </div>
+
+    <section class="tuning" aria-label="How settings change the results">
+      <div class="tuning-intro">
+        <h3 class="tuning-title">How settings change the results</h3>
+        <a href="/search/matching#customize-a-table">Customize a table</a>
+      </div>
+      <div class="tuning-bar" role="group" aria-label="Settings examples">
+        <button
+          v-for="(example, index) in tuningExamples" :key="example.label" type="button"
+          :aria-pressed="tuningIndex === index" @click="tuningIndex = index"
+        >{{ example.label }}</button>
+      </div>
+      <div aria-live="polite">
+        <p class="tuning-query"><span>Query</span> <code>{{ currentTuning.q }}</code></p>
+        <div class="tuning-sides">
+          <div v-for="side in tuningSides" :key="side.name" class="tuning-side">
+            <div class="tuning-meta">
+              <strong>{{ side.name }}</strong>
+              <span>{{ side.total }} {{ side.total === 1 ? 'match' : 'matches' }}</span>
+            </div>
+            <div class="tuning-name" v-if="side.total">
+              <span><template v-for="(part, index) of side.parts" :key="index"><mark v-if="part.marked">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
+            </div>
+            <div class="tuning-name tuning-empty" v-else>No matching products</div>
+            <pre class="tuning-json">{{ side.json }}</pre>
+          </div>
+        </div>
+        <p class="tuning-why">{{ currentTuning.why }}</p>
+      </div>
+      <p class="tuning-note">We enabled custom matching on the same 128 products. Each search overrides only the settings shown in options.tuning.</p>
+    </section>
 
     <template v-if="!compact">
       <div class="compare-tabs" role="group" aria-label="Filter comparison rows">
@@ -279,6 +333,66 @@ function changeFilter(next) {
 .sample-name mark { padding: 0; border-radius: 3px; background: var(--ks-highlight); color: var(--ks-highlight-text) }
 .explanation { padding: 13px var(--pad); border-top: var(--divider); font-size: 14px; font-weight: 550 }
 .basis { color: var(--ks-muted); line-height: 1.6; margin-top: 7px; font-size: 13px }
+.tuning {
+  margin-top: 22px;
+  border: var(--divider);
+  border-radius: 16px;
+  background: var(--ks-panel);
+  overflow: clip;
+  min-width: 0;
+}
+.tuning-intro, .tuning-bar, .tuning-meta, .tuning-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tuning-intro { justify-content: space-between; gap: 8px 16px; padding: 14px var(--pad) 0 }
+.tuning-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 760; color: var(--ks-text) }
+.tuning-intro a { font-size: 14px }
+.tuning-bar { gap: 8px; padding: 12px var(--pad); border-bottom: var(--divider) }
+.tuning-bar button {
+  font: 500 13px/1.4 inherit;
+  min-height: 35px;
+  background: var(--ks-subtle);
+  border: var(--divider);
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+.tuning-bar button:hover { color: var(--ks-link); background: var(--ks-tint-soft) }
+.tuning-bar button[aria-pressed=true] {
+  border-color: var(--ks-button);
+  background: var(--ks-button);
+  color: white;
+}
+.tuning-query { margin: 0; padding: 12px var(--pad) 0; font-size: 14px; color: var(--ks-muted) }
+.tuning-query code {
+  font: 500 13px/1.4 Geist, monospace;
+  color: var(--ks-text);
+  overflow-wrap: anywhere;
+}
+.tuning-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.tuning-side { min-width: 0; padding: 14px var(--pad) 16px }
+.tuning-side + .tuning-side { border-left: var(--divider) }
+.tuning-meta { justify-content: space-between; gap: 8px; color: var(--ks-muted); font-size: 14px; margin-bottom: 8px }
+.tuning-meta strong { color: var(--ks-text); font-weight: 720 }
+.tuning-meta span { font: 500 12px/1.5 Geist, monospace }
+.tuning-name { font-weight: 760; font-size: clamp(18px, 2.4cqi, 22px); line-height: 1.4; letter-spacing: -.03em; overflow-wrap: anywhere }
+.tuning-empty { color: var(--ks-muted); font-weight: 540 }
+.tuning-name mark { padding: 0; border-radius: 3px; background: var(--ks-highlight); color: var(--ks-highlight-text) }
+.tuning-json {
+  margin: 10px 0 0;
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 500 12px/1.45 Geist, monospace;
+  color: var(--ks-text);
+  background: var(--ks-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.tuning-why { margin: 0; padding: 12px var(--pad); border-top: var(--divider); font-size: 14px; font-weight: 550 }
+.tuning-note { margin: 0; padding: 0 var(--pad) 14px; color: var(--ks-muted); font-size: 13px; line-height: 1.5 }
 .compare-tabs { gap: 6px; margin-top: 28px }
 .compare-tabs button {
   font-size: 14px;
@@ -348,8 +462,8 @@ function changeFilter(next) {
   .compare-legend { gap: 6px 14px }
 }
 @container (max-width: 610px) {
-  .samples { grid-template-columns: minmax(0, 1fr) }
-  .result.sdk { border-left: 0; border-top: var(--divider) }
+  .samples, .tuning-sides { grid-template-columns: minmax(0, 1fr) }
+  .result.sdk, .tuning-side + .tuning-side { border-left: 0; border-top: var(--divider) }
   .result { padding-block: 13px 15px }
   .sample-head { flex-direction: row; align-items: center; margin-bottom: 7px; gap: 4px 10px }
   .sample-head strong { font-size: 13px }
@@ -364,7 +478,7 @@ function changeFilter(next) {
   .disclosure { padding-block: 15px 10px; font-size: 15px !important }
   .phone-label { display: block; margin-bottom: 2px; font-size: 12px; color: var(--ks-muted) }
   .sdk .phone-label { color: var(--ks-link) }
-  .query-bar button { padding: 6px 9px; font-size: 12px }
+  .query-bar button, .tuning-bar button { padding: 6px 9px; font-size: 12px }
   .comparison-tools { font-size: 13px }
   .compare-legend { font-size: 12px; margin-top: 14px }
   .matrix-end { font-size: 13px }

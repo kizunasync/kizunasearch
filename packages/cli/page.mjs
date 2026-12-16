@@ -1,3 +1,4 @@
+import { tuningVars, validateRequest } from './tuning.mjs'
 import { rankedQuery } from './advanced.mjs'
 import { marker, searchFunctionAccess } from './lifecycle.mjs'
 
@@ -32,7 +33,7 @@ export function pageSQL(config, parts) {
 language plpgsql stable security invoker
 set search_path = pg_catalog, extensions
 as $page$
-declare
+declare${tuningVars(config)}
   page_size integer;
   grouped text := $5->>'group_by';
   sort_name text := $5->>'sort_by';
@@ -41,7 +42,7 @@ declare
   fingerprint text;
   response jsonb;
   saved text := current_setting('pgroonga.match_escalation_threshold', true);
-begin
+begin${validateRequest(config, parts.specs)}
   if $5 is null or jsonb_typeof($5) <> 'object' then
     raise exception 'Invalid page settings';
   end if;

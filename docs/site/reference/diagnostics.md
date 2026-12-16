@@ -60,7 +60,7 @@ Use an [authorized connection](/setup/connected-changes). Add `--config products
 | Check | If it fails |
 | --- | --- |
 | `installed` | Compare the function's recorded settings with the configuration. Refresh the export. |
-| `extension` | Check PGroonga and any requested PostGIS or vector extensions in the `extensions` schema. |
+| `extension` | Check PGroonga, `fuzzystrmatch` for custom matching and any requested PostGIS or vector extensions in the `extensions` schema. |
 | `index` | Inspect the index name, method, validity and ownership marker. |
 | `function` | Check the exact argument types, invoker privileges, search path and configuration marker. |
 | `execute` | Compare the anonymous and signed-in roles to the roles in the migration. |

@@ -13,7 +13,7 @@ const selections = {
   }],
   search: ['Query and rank results', {
     'reference/rpc': ['Arguments', 'Result fields'],
-    'search/matching': ['How your function matches', 'Typos', 'Choose how many words must match', 'Read the words a hit missed',
+    'search/matching': ['Customize a table', 'Override one request', 'What changes in the results', 'How your function matches', 'Typos', 'Choose how many words must match', 'Read the words a hit missed',
       'Choose the fields to search', 'Match partial words', 'Require literal words'],
     'search/highlights': ['Handle corrected spellings'],
     'search/ranking': ['How results are ordered', 'Give one column more weight'],

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { observations } from '../../docs/shared/comparison.mjs'
+import { observations, tuningExamples } from '../../docs/shared/comparison.mjs'
 import { plan } from '../../packages/cli/planner.mjs'
 import { database } from './fixture.mjs'
 import { workspace } from './setup.mjs'
@@ -13,6 +13,7 @@ const { withSearch } = await import(pathToFileURL(consumer.resolve('kizunasearch
 const plain = plan({
   table: 'plain_products', key: 'id', search: ['name'], return: ['name'], roles: ['anon'],
 })
+const tuned = plan({ ...plain.config, table: 'tuned_products', tuning: {} })
 const { target, anonToken } = await database(`
   create table public.plain_products (id integer primary key, name text not null, published boolean not null);
   insert into public.plain_products select id, name, published from public.products;
@@ -20,7 +21,13 @@ const { target, anonToken } = await database(`
   create policy visible on public.plain_products for select to anon using (published);
   revoke all on public.plain_products from public, anon, authenticated;
   grant select on public.plain_products to anon;
-`, plain.sql)
+  create table public.tuned_products (like public.plain_products including all);
+  insert into public.tuned_products select * from public.plain_products;
+  alter table public.tuned_products enable row level security;
+  create policy visible on public.tuned_products for select to anon using (published);
+  revoke all on public.tuned_products from public, anon, authenticated;
+  grant select on public.tuned_products to anon;
+`, plain.sql, tuned.sql)
 const supabase = createClient(target, anonToken(), {
   auth: { persistSession: false, autoRefreshToken: false },
   global: {
@@ -55,13 +62,34 @@ async function compare(query) {
   return { basic: names(data), hits, standard }
 }
 
+const tunedProducts = search.from('tuned_products')
+for (const { q, before, after } of tuningExamples) {
+  for (const { tuning, ids, marks } of [before, after]) {
+    const options = { tuning }
+    const result = await tunedProducts.search(q, { field: 'name', options })
+    const direct = await supabase.rpc('kizunasearch_tuned_products', { q, search_field: 'name', options })
+    assert.equal(direct.error, null)
+    assert.deepEqual(result, direct.data)
+    assert.deepEqual(result.map(row => row.id), ids, q + ' ' + JSON.stringify(tuning))
+    assert.deepEqual(result[0]?.positions.name ?? [], marks, q + ' highlights')
+    const page = await tunedProducts.page(q, { field: 'name', options, page: { limit: 20 } })
+    assert.equal(page.total, ids.length)
+    assert.deepEqual(page.hits.map(hit => hit.id), ids)
+    const first = await tunedProducts.page(q, { field: 'name', options, page: { limit: 1 } })
+    assert.equal(first.total, tuning.matching === 'fill' ? 1 : ids.length)
+    assert.equal(first.hits[0]?.id, ids[0])
+  }
+}
+assert.deepEqual(await tunedProducts.search('Prototype'), [])
+
 for (const item of observations) {
   const { basic, hits, standard } = await compare(item.q)
   assert.deepEqual(basic, item.basic, 'Supabase ' + item.q)
   for (const [mode, rows, offsets] of [['sdk', hits, item.marks], ['standard', standard, item.standardMarks]]) {
     assert.deepEqual(names(rows), item[mode], mode + ' ' + item.q)
     if (rows.length === 0) continue
-    const example = rows.find(hit => hit.id === item[mode][0])
+    if (item.lead) assert.equal(rows[0].id, item.lead, mode + ' first for ' + item.q)
+    const example = rows.find(hit => hit.id === (item.lead ?? item[mode][0]))
     assert.deepEqual(example.positions.name, offsets, mode + ' highlight ranges for ' + item.q)
   }
   console.log(item.q, basic.length, standard.length, hits.length)

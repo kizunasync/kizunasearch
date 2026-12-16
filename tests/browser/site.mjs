@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { AxeBuilder } from '@axe-core/playwright'
+import { assertTuning } from './tuning.mjs'
 import { writeFile } from 'node:fs/promises'
 import { observations } from '../../docs/shared/comparison.mjs'
 
@@ -166,7 +167,7 @@ try {
   await fragmentToggle.click()
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Headp', 'ones'])
   await click('.more-queries')
-  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 16)
+  assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 24)
   await selectQuery('wir less')
   assert.deepEqual(await page.locator('.sample-name mark').allTextContents(), ['Wir', 'less'])
   const matchCount = hits => hits.length + (hits.length === 1 ? ' match' : ' matches')
@@ -177,6 +178,7 @@ try {
       assert.deepEqual(await totals(), [matchCount(item.basic), matchCount(enabled ? item.sdk : item.standard)], item.q)
     }
   }
+  await assertTuning(page)
   await click('.more-queries')
   assert.equal(await page.locator('.query-bar [aria-pressed]').count(), 6)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -198,6 +200,7 @@ try {
   await page.waitForURL(origin + '/compare')
   await page.locator('#compare-features').waitFor()
   assert.equal(await rows.count(), 24)
+  await assertTuning(page)
   assert.deepEqual(await firstFeatures(), ['columns', 'index', 'weights'])
   await selectQuery('wireless -headphones')
   assert.deepEqual(await totals(), ['2 matches', '6 matches'])

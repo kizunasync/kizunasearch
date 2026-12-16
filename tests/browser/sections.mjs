@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { assertTuning, assertStudio } from './tuning.mjs'
 import { bridge } from '../../packages/cli/bridge.mjs'
 
 const dist = process.argv[2]
@@ -117,6 +118,10 @@ async function checkSections(width) {
   await go('/faq#how-do-i-change-or-remove-search-later')
   await landed('how-do-i-change-or-remove-search-later')
 
+  await go('/compare')
+  await assertTuning(page)
+  await go('/studio')
+  await assertStudio(page)
   await page.goto(reader.origin + '/clients/react', { waitUntil: 'networkidle' })
   await scroll('run-your-first-query')
   await page.reload({ waitUntil: 'networkidle' })

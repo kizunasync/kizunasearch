@@ -1,7 +1,7 @@
 import wasm from './wasm.mjs'
 let instance
-function normalized({ table, key, search, types, return: fields, roles, weights, geo, vector, filters, proximity, fragments, where }) {
-  return { table, key, search, types, return: fields, roles, weights, geo, vector, filters, proximity, fragments, where }
+function normalized({ table, key, search, types, return: fields, roles, weights, geo, vector, filters, proximity, fragments, where, tuning }) {
+  return { table, key, search, types, return: fields, roles, weights, geo, vector, filters, proximity, fragments, where, tuning }
 }
 
 export function compile(config, previous) {

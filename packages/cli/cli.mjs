@@ -50,6 +50,7 @@ Migration options
   --proximity          Enable ordered word gaps (--no-proximity to disable)
   --where LIST         Require boolean values, e.g. published:true,archived:false
   --weights LIST       Set field weights, e.g. title:5,body:1 or off
+  --tuning JSON        Set search tuning as JSON, or off to remove it. Omit the flag to keep the saved tuning.
   --filters            Enable exact column filters (--no-filters to disable)
   --out FILE           Save SQL to a new file
   --save-plan FILE     Save one connected preview for owner review
@@ -71,7 +72,7 @@ Migration options
 Search reads SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and optional SUPABASE_USER_JWT.
 Use --options JSON for matching, typos, prefixes, location or ranking and --page JSON for facets and pagination. Use docs read reference/cli for examples.
 Plan is an alias for setup. Only an explicit apply changes a database.`
-const strings = 'catalog config table key search weights where return roles out save-config sha256 project confirm page geo vector agent query options field comparison model text platform client revision eligible limit workdir remote output-format operation plan save-plan'.split(' ')
+const strings = 'catalog config table key search weights tuning where return roles out save-config sha256 project confirm page geo vector agent query options field comparison model text platform client revision eligible limit workdir remote output-format operation plan save-plan'.split(' ')
 const switches = 'json management filters no-filters fragments no-fragments proximity no-proximity apply allow-apply yes version embed interpret no-color dry-run'.split(' ')
 const options = Object.fromEntries([...strings.map(k => [k,{type:'string'}]),...switches.map(k => [k,{type:'boolean'}])])
 const args = process.argv.slice(2).map(value => value === '--remote' ? '--remote=:linked:' : value)

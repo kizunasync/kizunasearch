@@ -913,3 +913,476 @@ fn fixed_conditions_are_boolean_and_independent_of_map_order() {
         ErrorKind::InvalidConfig
     );
 }
+
+const TUNING_RANGE: &str = "Use typo lengths from 1 to 80, typo counts from 0 to 2, thresholds from 0 to 100 and candidate limits from 0 to 100.";
+const TUNING_ORDER: &str =
+    "Keep the one-typo length at or below the two-typo length. Omitted lengths use 4 and 7.";
+const TUNING_FIELD: &str =
+    "Override prefix and typo limits only on searched text, varchar, or text[] columns.";
+const TUNING_WORD: &str = "Tuning requires a searched text, varchar, or text[] column.";
+const INVALID: &str = "Invalid configuration.";
+
+fn with_tuning(config: &str, tuning: &str) -> String {
+    config.replacen('{', &format!(r#"{{"tuning":{tuning},"#), 1)
+}
+
+#[test]
+fn tuning_does_not_change_the_plan_response() {
+    let plain = envelope(&base(), None);
+    let tuned = envelope(
+        &with_tuning(
+            &base(),
+            r#"{"highlights":"off","tie_break":"desc","matching":"all","prefix":"last"}"#,
+        ),
+        None,
+    );
+    let json = response_json(tuned.as_bytes());
+    assert_eq!(json, response_json(plain.as_bytes()));
+    assert!(!json.contains("tuning"));
+    let value = plan_ok(&tuned);
+    assert_eq!(strs(value.highlights()), vec!["name"]);
+    assert!(value.changed());
+}
+
+#[test]
+fn omitted_tuning_differs_from_an_empty_object() {
+    let omitted = base();
+    let empty = with_tuning(&omitted, "{}");
+    let value = plan_ok(&envelope(&empty, Some(&omitted)));
+    assert!(value.changed());
+    assert!(value.added().is_empty());
+    assert!(value.removed().is_empty());
+    assert!(!plan_ok(&envelope(&empty, Some(&empty))).changed());
+    assert!(!plan_ok(&envelope(&omitted, Some(&omitted))).changed());
+}
+
+#[test]
+fn explicit_tuning_defaults_differ_from_omitted_keys() {
+    let empty = with_tuning(&base(), "{}");
+    for tuning in [
+        r#"{"matching":"drop"}"#,
+        r#"{"prefix":"last"}"#,
+        r#"{"prefix":true}"#,
+        r#"{"prefix":false}"#,
+        r#"{"min_len_1typo":4}"#,
+        r#"{"min_len_2typo":7}"#,
+        r#"{"max_typos":2}"#,
+        r#"{"numeric_typos":true}"#,
+        r#"{"typo_tokens_threshold":1}"#,
+        r#"{"drop_tokens_threshold":1}"#,
+        r#"{"drop_tokens_mode":"right_to_left"}"#,
+        r#"{"split_join":"fallback"}"#,
+        r#"{"punctuation":"join"}"#,
+        r#"{"accents":"fold"}"#,
+        r#"{"operators":true}"#,
+        r#"{"highlights":"token"}"#,
+        r#"{"tie_break":"asc"}"#,
+        r#"{"max_candidates":0}"#,
+        r#"{"fields":{}}"#,
+        r#"{"fields":{"name":{}}}"#,
+        r#"{"fields":{"name":{"max_typos":2}}}"#,
+        r#"{"fields":{"name":{"prefix":"last"}}}"#,
+    ] {
+        let explicit = with_tuning(&base(), tuning);
+        assert!(
+            plan_ok(&envelope(&explicit, Some(&empty))).changed(),
+            "{tuning}"
+        );
+        assert!(
+            !plan_ok(&envelope(&explicit, Some(&explicit))).changed(),
+            "{tuning}"
+        );
+    }
+    let bare_override = with_tuning(&base(), r#"{"fields":{"name":{}}}"#);
+    let explicit_limit = with_tuning(&base(), r#"{"fields":{"name":{"max_typos":2}}}"#);
+    assert!(plan_ok(&envelope(&explicit_limit, Some(&bare_override))).changed());
+}
+
+#[test]
+fn reordered_tuning_keys_are_not_a_change() {
+    let columns = products(
+        "products",
+        "id",
+        r#"["name","body"]"#,
+        r#"{"body":"text","name":"varchar"}"#,
+        r#"["body","name"]"#,
+        r#"["authenticated"]"#,
+    );
+    let forward = with_tuning(
+        &columns,
+        r#"{"matching":"best","prefix":true,"min_len_1typo":5,"min_len_2typo":8,"max_typos":1,"numeric_typos":false,"typo_tokens_threshold":0,"drop_tokens_threshold":100,"drop_tokens_mode":"left_to_right","split_join":"off","punctuation":"split","accents":"preserve","operators":false,"highlights":"off","tie_break":"desc","max_candidates":10,"fields":{"body":{"prefix":"last","max_typos":0},"name":{"max_typos":2,"prefix":false}}}"#,
+    );
+    let reversed = with_tuning(
+        &columns,
+        r#"{"fields":{"name":{"prefix":false,"max_typos":2},"body":{"max_typos":0,"prefix":"last"}},"max_candidates":10,"tie_break":"desc","highlights":"off","operators":false,"accents":"preserve","punctuation":"split","split_join":"off","drop_tokens_mode":"left_to_right","drop_tokens_threshold":100,"typo_tokens_threshold":0,"numeric_typos":false,"max_typos":1,"min_len_2typo":8,"min_len_1typo":5,"prefix":true,"matching":"best"}"#,
+    );
+    let value = plan_ok(&envelope(&forward, Some(&reversed)));
+    assert!(!value.changed());
+    assert!(value.added().is_empty() && value.removed().is_empty());
+    assert_eq!(strs(value.highlights()), vec!["name", "body"]);
+    let partial = with_tuning(&columns, r#"{"tie_break":"desc","min_len_2typo":9}"#);
+    let partial_reversed = with_tuning(&columns, r#"{"min_len_2typo":9,"tie_break":"desc"}"#);
+    assert!(!plan_ok(&envelope(&partial, Some(&partial_reversed))).changed());
+    assert!(plan_ok(&envelope(&forward, Some(&partial))).changed());
+}
+
+#[test]
+fn tuning_bounds_use_defaults_when_one_length_is_omitted() {
+    for tuning in [
+        r#"{"min_len_1typo":1,"min_len_2typo":1}"#,
+        r#"{"min_len_1typo":80,"min_len_2typo":80}"#,
+        r#"{"min_len_1typo":8,"min_len_2typo":8}"#,
+        r#"{"min_len_1typo":4}"#,
+        r#"{"min_len_1typo":7}"#,
+        r#"{"min_len_2typo":4}"#,
+        r#"{"min_len_2typo":80}"#,
+        r#"{"max_typos":0}"#,
+        r#"{"max_typos":2}"#,
+        r#"{"typo_tokens_threshold":0}"#,
+        r#"{"typo_tokens_threshold":100}"#,
+        r#"{"drop_tokens_threshold":0}"#,
+        r#"{"drop_tokens_threshold":100}"#,
+        r#"{"max_candidates":0}"#,
+        r#"{"max_candidates":100}"#,
+        r#"{"prefix":true}"#,
+        r#"{"prefix":false}"#,
+        r#"{"prefix":"last"}"#,
+        r#"{"matching":"fill"}"#,
+        r#"{"matching":"best"}"#,
+        r#"{"matching":"all"}"#,
+        r#"{"matching":"drop"}"#,
+        r#"{"drop_tokens_mode":"both_sides"}"#,
+        r#"{"split_join":"always"}"#,
+        r#"{"punctuation":"keep"}"#,
+        r#"{"accents":"preserve"}"#,
+        r#"{"highlights":"literal"}"#,
+        r#"{"numeric_typos":false}"#,
+        r#"{"operators":false}"#,
+    ] {
+        assert!(
+            plan(envelope(&with_tuning(&base(), tuning), None).as_bytes()).is_ok(),
+            "{tuning}"
+        );
+    }
+    for tuning in [
+        r#"{"min_len_1typo":0}"#,
+        r#"{"min_len_1typo":81}"#,
+        r#"{"min_len_1typo":255}"#,
+        r#"{"min_len_2typo":0}"#,
+        r#"{"min_len_2typo":81}"#,
+        r#"{"min_len_1typo":81,"min_len_2typo":3}"#,
+        r#"{"max_typos":3}"#,
+        r#"{"typo_tokens_threshold":101}"#,
+        r#"{"drop_tokens_threshold":101}"#,
+        r#"{"max_candidates":101}"#,
+        r#"{"fields":{"name":{"max_typos":3}}}"#,
+    ] {
+        assert_current(
+            &envelope(&with_tuning(&base(), tuning), None),
+            ErrorKind::TuningOutOfRange,
+            TUNING_RANGE,
+        );
+    }
+    for tuning in [
+        r#"{"min_len_1typo":8}"#,
+        r#"{"min_len_2typo":3}"#,
+        r#"{"min_len_1typo":6,"min_len_2typo":5}"#,
+        r#"{"min_len_1typo":9,"min_len_2typo":8}"#,
+    ] {
+        assert_current(
+            &envelope(&with_tuning(&base(), tuning), None),
+            ErrorKind::TuningLengthOrder,
+            TUNING_ORDER,
+        );
+    }
+}
+
+#[test]
+fn wrong_tuning_keys_and_types_are_rejected() {
+    for tuning in [
+        "null",
+        "[]",
+        r#""off""#,
+        "false",
+        "1",
+        r#"{"typo_tolerance":false}"#,
+        r#"{"drop table":true}"#,
+        r#"{"matching":"max"}"#,
+        r#"{"matching":1}"#,
+        r#"{"matching":null}"#,
+        r#"{"prefix":"first"}"#,
+        r#"{"prefix":"LAST"}"#,
+        r#"{"prefix":1}"#,
+        r#"{"prefix":null}"#,
+        r#"{"min_len_1typo":"4"}"#,
+        r#"{"min_len_1typo":4.5}"#,
+        r#"{"min_len_1typo":true}"#,
+        r#"{"min_len_1typo":null}"#,
+        r#"{"min_len_1typo":-1}"#,
+        r#"{"min_len_1typo":256}"#,
+        r#"{"max_typos":"2"}"#,
+        r#"{"max_typos":2.0}"#,
+        r#"{"numeric_typos":"true"}"#,
+        r#"{"numeric_typos":1}"#,
+        r#"{"numeric_typos":null}"#,
+        r#"{"operators":"false"}"#,
+        r#"{"operators":null}"#,
+        r#"{"highlights":"tokens"}"#,
+        r#"{"tie_break":"ASC"}"#,
+        r#"{"drop_tokens_mode":"rtl"}"#,
+        r#"{"split_join":"on"}"#,
+        r#"{"punctuation":1}"#,
+        r#"{"accents":null}"#,
+        r#"{"max_candidates":"0"}"#,
+        r#"{"max_candidates":null}"#,
+        r#"{"typo_tokens_threshold":"1"}"#,
+        r#"{"fields":null}"#,
+    ] {
+        let input = envelope(&with_tuning(&base(), tuning), None);
+        assert_current(&input, ErrorKind::InvalidConfig, INVALID);
+        assert!(!response_json(input.as_bytes()).contains("drop table"));
+    }
+}
+
+#[test]
+fn malformed_tuning_fields_are_rejected() {
+    for tuning in [
+        r#"{"fields":[]}"#,
+        r#"{"fields":"name"}"#,
+        r#"{"fields":{"name":[]}}"#,
+        r#"{"fields":{"name":"text"}}"#,
+        r#"{"fields":{"name":null}}"#,
+        r#"{"fields":{"name":{"weight":1}}}"#,
+        r#"{"fields":{"name":{"max_typos":"0"}}}"#,
+        r#"{"fields":{"name":{"prefix":"LAST"}}}"#,
+        r#"{"fields":{"name":{"prefix":null}}}"#,
+        r#"{"fields":{"name":{"max_typos":null}}}"#,
+    ] {
+        assert_current(
+            &envelope(&with_tuning(&base(), tuning), None),
+            ErrorKind::InvalidConfig,
+            INVALID,
+        );
+    }
+    for tuning in [
+        r#"{"fields":{"Name":{}}}"#,
+        r#"{"fields":{"":{}}}"#,
+        r#"{"fields":{"n-1":{}}}"#,
+    ] {
+        assert_current(
+            &envelope(&with_tuning(&base(), tuning), None),
+            ErrorKind::Identifier { limit: 48 },
+            IDENT_48,
+        );
+    }
+    assert_current(
+        &envelope(
+            &with_tuning(&base(), r#"{"fields":{"id":{"prefix":true}}}"#),
+            None,
+        ),
+        ErrorKind::InvalidTuningField,
+        TUNING_FIELD,
+    );
+    assert_current(
+        &envelope(&with_tuning(&base(), r#"{"fields":{"brand":{}}}"#), None),
+        ErrorKind::InvalidTuningField,
+        TUNING_FIELD,
+    );
+}
+
+#[test]
+fn tuning_requires_a_word_field_and_keeps_mixed_fragments() {
+    let int_only = products(
+        "products",
+        "id",
+        r#"["qty"]"#,
+        r#"{"qty":"int4"}"#,
+        r#"["qty"]"#,
+        r#"["authenticated"]"#,
+    );
+    assert!(plan(envelope(&int_only, None).as_bytes()).is_ok());
+    assert_current(
+        &envelope(&with_tuning(&int_only, "{}"), None),
+        ErrorKind::MissingWordField,
+        TUNING_WORD,
+    );
+    let labels = products(
+        "products",
+        "id",
+        r#"["labels"]"#,
+        r#"{"labels":"character varying(8)[]"}"#,
+        r#"["labels"]"#,
+        r#"["authenticated"]"#,
+    );
+    assert_current(
+        &envelope(&with_tuning(&labels, r#"{"matching":"all"}"#), None),
+        ErrorKind::MissingWordField,
+        TUNING_WORD,
+    );
+
+    let tags = products(
+        "products",
+        "id",
+        r#"["tags"]"#,
+        r#"{"tags":"_text"}"#,
+        r#"["tags"]"#,
+        r#"["authenticated"]"#,
+    );
+    let tagged = plan_ok(&envelope(
+        &with_tuning(&tags, r#"{"fields":{"tags":{"prefix":"last"}}}"#),
+        None,
+    ));
+    assert!(tagged.highlights().is_empty());
+    assert_eq!(tagged.indexes()[0].data_type(), PgType::TextArray);
+
+    let varying = products(
+        "products",
+        "id",
+        r#"["name"]"#,
+        r#"{"name":"character varying(12)"}"#,
+        r#"["name"]"#,
+        r#"["authenticated"]"#,
+    );
+    assert!(plan(envelope(&with_tuning(&varying, "{}"), None).as_bytes()).is_ok());
+
+    let mixed = products(
+        "products",
+        "id",
+        r#"["name","qty","tags","labels"]"#,
+        r#"{"name":"text","qty":"int4","tags":"text[]","labels":"varchar[]"}"#,
+        r#"["name","qty","tags","labels"]"#,
+        r#"["anon"]"#,
+    );
+    let tuned = with_tuning(
+        &mixed,
+        r#"{"prefix":false,"fields":{"name":{"prefix":true},"tags":{"max_typos":1}}}"#,
+    )
+    .replacen('{', r#"{"fragments":true,"#, 1);
+    let value = plan_ok(&envelope(&tuned, None));
+    assert_eq!(value.indexes().len(), 4);
+    assert_eq!(strs(value.highlights()), vec!["name"]);
+    assert_eq!(strs(value.fields()), vec!["name", "qty", "tags", "labels"]);
+    for tuning in [
+        r#"{"fields":{"labels":{"prefix":false}}}"#,
+        r#"{"fields":{"qty":{"max_typos":0}}}"#,
+    ] {
+        assert_current(
+            &envelope(&with_tuning(&mixed, tuning), None),
+            ErrorKind::InvalidTuningField,
+            TUNING_FIELD,
+        );
+    }
+}
+
+#[test]
+fn sixteen_tuning_fields_fit_and_seventeen_do_not() {
+    let names = n_names(16);
+    let overrides = names
+        .iter()
+        .map(|name| format!(r#""{name}":{{"prefix":false}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let config = products(
+        "products",
+        "id",
+        &json_strings(&names),
+        &types_object(&names, "varchar"),
+        &json_strings(&names),
+        r#"["authenticated"]"#,
+    );
+    let input = envelope(
+        &with_tuning(&config, &format!(r#"{{"fields":{{{overrides}}}}}"#)),
+        None,
+    );
+    assert!(input.len() <= MAX_INPUT_BYTES);
+    let value = plan_ok(&input);
+    assert_eq!(value.indexes().len(), 16);
+    assert_eq!(value.highlights().len(), 16);
+    let json = response_json(input.as_bytes());
+    assert!(json.len() <= MAX_RESPONSE_BYTES);
+    assert!(!json.contains("tuning"));
+    assert!(!json.contains("prefix"));
+
+    let extra = n_names(17);
+    let too_many = extra
+        .iter()
+        .map(|name| format!(r#""{name}":{{}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_current(
+        &envelope(
+            &with_tuning(&base(), &format!(r#"{{"fields":{{{too_many}}}}}"#)),
+            None,
+        ),
+        ErrorKind::TooManyColumns,
+        COLUMNS,
+    );
+}
+
+#[test]
+fn tuned_input_respects_the_request_ceiling() {
+    let mut input = envelope(&with_tuning(&base(), r#"{"prefix":true}"#), None);
+    while input.len() < MAX_INPUT_BYTES {
+        input.push(' ');
+    }
+    assert_eq!(input.len(), MAX_INPUT_BYTES);
+    assert!(plan(input.as_bytes()).is_ok());
+    input.push(' ');
+    assert_eq!(
+        plan(input.as_bytes()).expect_err("oversize").kind(),
+        ErrorKind::InputTooLarge
+    );
+}
+
+#[test]
+fn previous_tuning_errors_are_prefixed() {
+    let current = base();
+    let previous = with_tuning(&current, r#"{"max_typos":3}"#);
+    let error = plan_err(&envelope(&current, Some(&previous)));
+    assert!(error.is_previous());
+    assert_eq!(error.kind(), ErrorKind::TuningOutOfRange);
+    assert_eq!(error.to_string(), format!("Previous: {TUNING_RANGE}"));
+
+    let previous = with_tuning(&current, r#"{"min_len_2typo":3}"#);
+    let error = plan_err(&envelope(&current, Some(&previous)));
+    assert!(error.is_previous());
+    assert_eq!(error.kind(), ErrorKind::TuningLengthOrder);
+    assert_eq!(error.to_string(), format!("Previous: {TUNING_ORDER}"));
+
+    let previous = with_tuning(&current, "null");
+    let error = plan_err(&envelope(&current, Some(&previous)));
+    assert!(error.is_previous());
+    assert_eq!(error.kind(), ErrorKind::InvalidConfig);
+    assert_eq!(error.to_string(), format!("Previous: {INVALID}"));
+
+    let previous = with_tuning(&current, r#"{"fields":{"id":{}}}"#);
+    let error = plan_err(&envelope(&current, Some(&previous)));
+    assert!(error.is_previous());
+    assert_eq!(error.kind(), ErrorKind::InvalidTuningField);
+    assert_eq!(error.to_string(), format!("Previous: {TUNING_FIELD}"));
+
+    let previous = products(
+        "products",
+        "id",
+        r#"["qty"]"#,
+        r#"{"qty":"int4"}"#,
+        r#"["qty"]"#,
+        r#"["authenticated"]"#,
+    );
+    let error = plan_err(&envelope(
+        &current,
+        Some(&with_tuning(&previous, r#"{"prefix":false}"#)),
+    ));
+    assert!(error.is_previous());
+    assert_eq!(error.kind(), ErrorKind::MissingWordField);
+    assert!(
+        !response_json(
+            envelope(
+                &current,
+                Some(&with_tuning(&current, r#"{"secret":"token"}"#))
+            )
+            .as_bytes()
+        )
+        .contains("token")
+    );
+}

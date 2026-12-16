@@ -59,7 +59,7 @@ Keep the ID as a string. Use [character positions](/search/highlights) to mark t
 
 ## Choose how words match
 
-Each call can set its own matching rules in `options`. A command palette can keep the default, which fills the list with the closest partial matches, while a form that looks up one record can require every word.
+Each call can set its own matching rules in `options`. A command palette can use `fill` to include the closest partial matches, while a form that looks up one record can require every word.
 
 ```js
 const exact = await products.search('wireless headphones', {
@@ -69,6 +69,15 @@ const exact = await products.search('wireless headphones', {
 ```
 
 Each hit’s `missing` array lists the typed words it didn’t match. The [matching guide](/search/matching#require-literal-words) describes `matching`, `typo_tolerance` and `prefix`.
+
+If the table has [custom settings](/search/matching#customize-a-table), send a `SearchTuning` object under `options.tuning`. This picker requires all words and lets only the last word be unfinished. Both `search` and `page` accept the same settings.
+
+```js
+const matches = await products.page('wireless head', {
+  options: { tuning: { matching: 'all', prefix: 'last', max_typos: 0 } },
+  page: { limit: 5 },
+})
+```
 
 ## Handle session changes
 

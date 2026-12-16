@@ -23,6 +23,21 @@ Switch tabs to compare the two calls. Both search `products` for `headphones` wi
 
 You can change tabs later without changing the database. Try the two calls with [a filtered catalog](/examples/playground) or [a map search](/examples/places). Both examples update the request when you change a filter.
 
+## Use the same settings across clients
+
+A [customized table](/search/matching#customize-a-table) stores its defaults in Postgres. Every client uses them when it omits overrides. To change just one search, send the following `options` value as an object through your SDK or direct RPC. This example requires every word and turns off corrections for the `sku` text field.
+
+```json
+{
+  "tuning": {
+    "matching": "all",
+    "fields": { "sku": { "prefix": false, "max_typos": 0 } }
+  }
+}
+```
+
+Use the field name from your installation. For a typed request, preserve the nested object, boolean and number types. The [JavaScript guide](/sdk/javascript) shows the call. Installing a new client leaves the existing SQL in place.
+
 ## Pick your framework
 
 Pick a guide to see how to initialize Supabase and run your first query. Each guide includes a complete example you can adapt to your app.

@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::error::{ErrorKind, FALLBACK_JSON, PlanError};
 use crate::name::{ColumnName, TableName};
 use crate::pgtype::{PgType, canonical_type};
+use crate::tuning::{self, RawTuning, Slot};
 use crate::{MAX_COLUMNS, MAX_INPUT_BYTES, MAX_NESTING_DEPTH, MAX_RESPONSE_BYTES};
 
 /// One search index in search-column order.
@@ -96,7 +97,9 @@ impl Plan {
     /// Whether this draft differs from the previous one.
     ///
     /// This is true when there is no previous draft. Role order and PostgreSQL
-    /// aliases alone do not count as a change.
+    /// aliases alone do not count as a change. An omitted tuning object differs
+    /// from an empty one, and an explicit tuning value differs from an omitted
+    /// one. Reordered tuning keys do not.
     #[must_use]
     pub fn changed(&self) -> bool {
         self.changed
@@ -135,6 +138,8 @@ struct RawConfig {
     fragments: bool,
     #[serde(default)]
     filters: bool,
+    #[serde(default)]
+    tuning: Slot<RawTuning>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -151,6 +156,7 @@ struct Options {
     proximity: bool,
     fragments: bool,
     filters: bool,
+    tuning: Option<tuning::Tuning>,
 }
 
 struct Validated {
@@ -192,12 +198,14 @@ struct SuccessBody<'a> {
 /// `types`, `return`, and `roles`. Optional `weights` map search columns to
 /// integers from 1 to 100. `geo`, `vector`, `proximity`, `fragments` and `filters`
 /// are part of the diff. The optional `where` map holds fixed boolean conditions.
+/// Optional `tuning` selects configurable matching. Omitting it differs from `{}`.
+/// A missing tuning key differs from an explicit default. JSON null is rejected.
 ///
 /// # Errors
 ///
 /// Returns [`PlanError`] when the document is too large, not UTF-8, too deeply
-/// nested, not the expected JSON shape, or fails a name, type, role, count, or
-/// previous-table check.
+/// nested, not the expected JSON shape, or fails a name, type, role, count,
+/// tuning, or previous-table check.
 ///
 /// # Panics
 ///
@@ -389,6 +397,10 @@ fn validate_config(raw: &RawConfig) -> Result<Validated, ErrorKind> {
         }
         conditions.push((name, *value));
     }
+    let tuning = match &raw.tuning {
+        Slot::Omitted => None,
+        Slot::Set(raw_tuning) => Some(tuning::validate(raw_tuning, &search, &types)?),
+    };
     let options = Options {
         conditions,
         geo,
@@ -396,6 +408,7 @@ fn validate_config(raw: &RawConfig) -> Result<Validated, ErrorKind> {
         fragments: raw.fragments,
         proximity: raw.proximity,
         filters: raw.filters,
+        tuning,
     };
     debug_assert_eq!(search.len(), types.len());
     Ok(Validated {

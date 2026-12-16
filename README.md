@@ -52,6 +52,8 @@ Open [Studio](https://search.kizunasync.com/studio), [connect your project](http
 | `name` | ✓ | ✓ | Find a product by name and see which letters matched. |
 | `brand` | | ✓ | See the brand beside each match. |
 
+For project-specific typo limits, final-word prefixes, punctuation and word dropping, [customize the table](https://search.kizunasync.com/search/matching#customize-a-table). The [comparison](https://search.kizunasync.com/compare) shows which products each setting adds or removes. Existing installations keep their behavior until you apply a reviewed migration.
+
 To let shoppers search by brand too, check **Search** for `brand`. For queries like `wispeker`, open **Partial words, location, vectors and filters** and enable **Match partial words on short labels**. [Check response times](https://search.kizunasync.com/search/matching#match-partial-words) on your own data before enabling this in production.
 
 Prefer the terminal? Run the [interactive CLI](https://search.kizunasync.com/setup/cli) with Node.js 20.12 or later.

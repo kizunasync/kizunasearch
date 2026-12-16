@@ -44,6 +44,19 @@ function ranking(text, search, previous) {
   }))
 }
 
+export function parseTuning(text) {
+  if (text === 'off') return undefined
+  if (typeof text !== 'string' || !text.trim()) throw Error('Use --tuning JSON or off.')
+  let value
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw Error('Tuning JSON is malformed. Use an object such as {"matching":"all"} or off.')
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Tuning must be a JSON object.')
+  return value
+}
+
 export function prepare(operation, flags, table, config) {
   if (table && config && table.name !== config.table) throw Error('Choose the same table as the configuration.')
   if (flags.client !== undefined && (!flags.platform || !['sdk', 'supabase'].includes(flags.client))) {
@@ -80,6 +93,7 @@ export function prepare(operation, flags, table, config) {
     where: fixedConditions(flags.where, base?.where),
     weights: flags.weights === undefined && !flags.search ? base?.weights :
       ranking(flags.weights, columns.search, base?.weights),
+    tuning: flags.tuning === undefined ? base?.tuning : parseTuning(flags.tuning),
     return: flags.return === undefined ? base?.return : split(flags.return),
     roles: flags.roles === undefined ? base?.roles : split(flags.roles),
     geo: flags.geo === 'off' ? undefined : flags.geo ?? base?.geo,
@@ -110,7 +124,7 @@ export function prepare(operation, flags, table, config) {
 
 export async function execute(operation, flags) {
   const config = flags.config ? await readJSON(flags.config) : null
-  if (config && (flags.table && flags.table !== config.table || operation === 'setup' && ['key','roles','search','return','weights','where'].some(k => k in flags))) {
+  if (config && (flags.table && flags.table !== config.table || operation === 'setup' && ['key','roles','search','return','weights','tuning','where'].some(k => k in flags))) {
     throw Error('Use --config on its own or edit the saved configuration.')
   }
   if (flags.apply && !flags.sha256) throw Error('Applying a migration requires --sha256 with the reviewed digest.')

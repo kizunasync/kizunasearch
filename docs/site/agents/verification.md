@@ -15,6 +15,8 @@ Read the CLI’s `version` and `config`. Confirm that every indexed field and ev
 
 After deployment, check the [function signature and indexes](/setup/deployment). Search with two accounts. Both should find a shared row, and only one should find a private row. If the old search gave roles different collections, search with one account for each of those roles and compare the results with what that role could find before. Repeat the search from each call site the agent switched, and list the call sites that still use the old engine. Then sign out and check what a visitor can see. Run at least one query for each indexed type. Also search for words that sit in different fields of one record, a misspelled word, the start of a word and an abbreviation typed without its punctuation, such as `srl` for S.R.L. A record that matched only some of the words lists the others in `missing`. If the app replaced another search, run the same queries on the old engine with the same account and write each difference in the report.
 
+For a [customized function](/search/matching#customize-a-table), compare the installed defaults with each screen’s overrides. Test a word just below and at each typo threshold, a prefix in the first and last position, an unknown trailing word and a quoted exclusion. Compare ordered IDs, totals at two page sizes, highlights and `missing` with the previous search. Record any differences even when the first result agrees.
+
 Run [the keyboard checks](/recipes/testing#repeat-the-ui-checks) if the application includes a picker. Check that old results disappear on sign-out.
 
 ## Report the outcome

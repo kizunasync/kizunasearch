@@ -255,6 +255,7 @@ By default, the CLI prints or saves SQL. After reviewing the plan, reconnect wit
 | --- | --- |
 | `--table`, `--key` | The public table and single primary key. |
 | `--where` | Require [fixed boolean conditions](/setup/permissions#keep-drafts-out-of-search) before ranking, such as `published:true,archived:false`. Use `off` to remove them during an edit. |
+| `--tuning` | Enable [custom search settings](/search/matching#customize-a-table) with a JSON object such as `'{"matching":"drop","prefix":"last"}'`. An edit replaces the entire object. Omit the flag to retain it or use `off` to restore indexed defaults. |
 | `--weights` | Set [field weights](/search/ranking#give-one-column-more-weight), for example `title:5,body:1`. On edit, `off` restores the default ranking. |
 | `--search` | Comma-separated column names with optional [types](/reference/types). On edit, the list replaces the installed one, so include every field you keep. |
 | `--return` | The exact values in `fields`. Omit it on setup to show the searched columns, or on edit to keep the installed list. Pass an empty string for IDs only. Include each field used for sorting, grouping or facets. |

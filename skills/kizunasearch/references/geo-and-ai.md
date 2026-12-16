@@ -128,6 +128,8 @@ if (error) throw error
 
 Use `semantic` for cosine similarity alone. Omit the options for a keyword search. In `hybrid` mode, the function considers up to 100 matches from each list after applying row policies and filters. The [`matching` option](https://search.kizunasync.com/search/matching#choose-how-many-words-must-match) shapes only the keyword list, so the semantic list can still add records that share no typed word. Each of those hits lists every typed word in `missing`.
 
+On a [customized table](https://search.kizunasync.com/search/matching#customize-a-table) with operators enabled, quoted phrases and exclusions also constrain the vector candidates in hybrid mode. A semantic-only request uses the embedding without parsing words.
+
 KizunaSearch combines the lists using reciprocal rank fusion. Each result gets `1 / (60 + rank)` for each list it appears in. For example, a product ranked first by keyword and third by meaning scores `1 / 61 + 1 / 63`.
 
 A missing or zero query vector produces no semantic matches. If the vector has the wrong number of dimensions, Postgres can return an error.

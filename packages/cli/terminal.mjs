@@ -2,7 +2,7 @@ import * as ui from '@clack/prompts'
 import { spawnSync } from 'node:child_process'
 import { catalogSQL, fromCatalog, inspect, fieldType } from './planner.mjs'
 import { management, safeText } from './management.mjs'
-import { catalog, prepare, save } from './commands.mjs'
+import { catalog, prepare, save, parseTuning } from './commands.mjs'
 
 import { refreshPlan } from './refresh.mjs'
 import { selfHosted } from './session.mjs'
@@ -65,7 +65,28 @@ async function connect(flags) {
   return {tables:parse(value)}
 }
 
-async function configure(table) {
+async function askTuning(current, flags) {
+  const cliTuning = flags?.tuning
+  const installedText = current?.tuning === undefined ? '' : JSON.stringify(current.tuning)
+  const initial = cliTuning !== undefined ? cliTuning : installedText
+  const entered = await ask(ui.text({
+    message: 'Search tuning JSON. Leave blank to keep the current settings, or enter off to remove them.',
+    initialValue: initial,
+    placeholder: 'JSON or off',
+    validate: value => {
+      const text = (value ?? '').trim()
+      if (!text || text === 'off' || text === initial.trim()) return
+      try { parseTuning(text) } catch (error) { return error.message }
+    },
+  }))
+  const text = (entered ?? '').trim()
+  if (text === 'off') return 'off'
+  if (cliTuning !== undefined && (!text || text === initial.trim())) return cliTuning
+  if (!text || text === initial.trim()) return
+  return text
+}
+
+async function configure(table, flags = {}) {
   const current = table.installed
   const cols = table.columns.filter(c => /^[a-z][a-z0-9_]{0,47}$/.test(c.name))
   const searchable = cols.filter(c => fieldType(c.type))
@@ -115,7 +136,7 @@ async function configure(table) {
     }
     settings.where = conditions.join(',')
   } else if (booleans.length) settings.where = 'off'
-  if (await ask(ui.confirm({message:'Configure partial words, location, vectors or filters?',initialValue:false}))) {
+  if (await ask(ui.confirm({message:'Configure partial words, location, vectors, filters or tuning?',initialValue:false}))) {
     for (const [name,type] of [['geo',/geography/i],['vector',/^(extensions[.])?vector/i]]) {
       const found = cols.filter(c=>type.test(c.type))
       if (found.length) settings[name] = await ask(ui.select({message:name === 'geo' ? 'Location' : 'Embeddings',
@@ -125,7 +146,9 @@ async function configure(table) {
       const selected = await ask(ui.confirm({message:name === 'filters' ? 'Enable exact filters?' : name === 'fragments' ? 'Match partial words on short labels? This can scan rows.' : 'Enable word proximity?',initialValue:current?.[name] ?? false}))
       settings[selected ? name : 'no-' + name] = true
     }
-  }
+    const chosen = await askTuning(current, flags)
+    if (chosen !== undefined) settings.tuning = chosen
+  } else if (flags.tuning !== undefined) settings.tuning = flags.tuning
   return settings
 }
 
@@ -189,7 +212,7 @@ export async function terminal(flags, version) {
       } else if (op === 'info') {
         ui.note(JSON.stringify(clean(prepare(op, {}, table)),null,2),'Table details')
       } else {
-        const settings = op === 'delete' ? {} : await configure(table)
+        const settings = op === 'delete' ? {} : await configure(table, flags)
         const result = prepare(op, settings, table)
         console.log(result.sql)
         const choice = await pick('Review the migration above', {

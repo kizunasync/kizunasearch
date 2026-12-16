@@ -11,7 +11,7 @@ For counts, custom sorting or a longer list, use [the page function](/search/pag
 
 ## How results are ordered
 
-The function sorts the matching records by these criteria, in order.
+The default indexed function sorts the matching records by these criteria, in order.
 
 1. The number of typed words the record matched, in any field. More words come first.
 2. How closely the words matched. A record whose words all matched as typed ranks first, and the last word may be the start of a longer word. Next comes a record that needed the start of an earlier word, then one that needed a [near spelling](/search/matching#typos).
@@ -21,6 +21,8 @@ The function sorts the matching records by these criteria, in order.
 6. The primary key.
 
 The basic function reports this order in `score`. A higher score means an earlier position, and the number only compares hits within one response. The page function and the functions with location, vector, filter or proximity settings return a reciprocal rank instead, as [hybrid ranking](/search/hybrid#combine-two-result-lists) explains. To keep only the records that matched every word, pass `matching: 'all'` in [the options](/search/matching#choose-how-many-words-must-match).
+
+On a [customized table](/search/matching#customize-a-table), the lexical order starts with coverage, then the edits required, field weights and the number of exact words. The primary key breaks ties directly. Choose `tie_break: 'desc'` to put higher keys first. For example, three equally ranked Wireless products switch from Headphones first to Earbuds first in the [comparison](/compare). A page sort by a returned field still takes priority.
 
 ## Give one column more weight
 

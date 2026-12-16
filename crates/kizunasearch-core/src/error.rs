@@ -46,6 +46,14 @@ pub enum ErrorKind {
     InvalidCondition,
     /// An option needs a scalar text field.
     MissingTextField,
+    /// A tuning number is outside the range for that setting.
+    TuningOutOfRange,
+    /// The one-typo length is above the two-typo length once omitted defaults apply.
+    TuningLengthOrder,
+    /// A tuning field override does not name a searched text, varchar, or text[] column.
+    InvalidTuningField,
+    /// Tuning is present but no searched column is text, varchar, or text[].
+    MissingWordField,
     /// A search column had no entry in `types`.
     MissingType {
         /// Search column that lacks a type.
@@ -171,6 +179,17 @@ impl fmt::Display for PlanError {
             }
             ErrorKind::MissingTextField => formatter
                 .write_str("Partial words and proximity require a text or varchar search column."),
+            ErrorKind::TuningOutOfRange => formatter.write_str(
+                "Use typo lengths from 1 to 80, typo counts from 0 to 2, thresholds from 0 to 100 and candidate limits from 0 to 100.",
+            ),
+            ErrorKind::TuningLengthOrder => formatter.write_str(
+                "Keep the one-typo length at or below the two-typo length. Omitted lengths use 4 and 7.",
+            ),
+            ErrorKind::InvalidTuningField => formatter.write_str(
+                "Override prefix and typo limits only on searched text, varchar, or text[] columns.",
+            ),
+            ErrorKind::MissingWordField => formatter
+                .write_str("Tuning requires a searched text, varchar, or text[] column."),
             ErrorKind::UnknownTypeField => formatter.write_str("Unknown field in the types map."),
             ErrorKind::MissingType { field } => {
                 write!(formatter, "Missing PostgreSQL type for {}.", field.as_str())

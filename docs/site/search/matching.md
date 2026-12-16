@@ -1,13 +1,88 @@
 ---
 title: "Typos and prefixes"
-description: "See how a search matches several words across fields, unfinished words, typos and dotted abbreviations, and how to make one call stricter."
+description: "Choose typo limits, prefixes, punctuation and fallback rules for a table. Override them in one search and compare the resulting hits."
 ---
 
 # Typos and prefixes
 
 Search for `headphones`, then try `headpones` with the same account. If the correct spelling finds Wireless Headphones, you know the row is visible. Now you can test how the search handles the missing h.
 
+Use the indexed defaults below if they suit your project. To change how Postgres reads a query, [customize a table](#customize-a-table). The [comparison](/compare#compare-features) shows how the same products move in or out of the results.
+
+## Customize a table
+
+In [Studio](/studio), open **Search settings** and select **Customize matching**. You can also pass `--tuning` to the CLI. For an existing installation, [edit its saved configuration](/setup/lifecycle#change-what-matches) and review the migration. An SDK update alone leaves the installed function unchanged.
+
+This example lets shoppers finish typing the last word. It allows two edits in a word of seven letters, disables prefixes and typos on the SKU and drops a trailing word only when the full query finds nothing.
+
+```sh
+npx kizunasearch plan --table products --key id --search name,sku --return name,sku \
+  --tuning '{"prefix":"last","min_len_2typo":7,"matching":"drop","fields":{"sku":{"prefix":false,"max_typos":0}}}' \
+  --out search.sql
+```
+
+Use the same object for `tuning` in a saved configuration. Pass `{}` to select the defaults in this table. Omitting `tuning` on a new installation keeps the [indexed behavior](#how-your-function-matches). The configurable function compares normalized tokens across visible text and can scan rows. It requires UTF-8 and [fuzzystrmatch](https://www.postgresql.org/docs/17/fuzzystrmatch.html) in the `extensions` schema. Measure common queries, misses and broad prefixes on a staging copy before rollout.
+
+| Setting | Default with tuning enabled | Effect |
+| --- | --- | --- |
+| `matching` | `"drop"` | Try a shorter query when too few rows match. Choose `"all"` for every word, `"best"` for the strongest group or `"fill"` to add partial groups while the first page has room. |
+| `prefix` | `"last"` | Accept the start of the last positive word. Use `true` for every word or `false` for whole words. |
+| `min_len_1typo`, `min_len_2typo` | `4`, `7` | Minimum normalized lengths for one and two edits. Both accept integers from 1 to 80. The first cannot exceed the second. |
+| `max_typos` | `2` | Cap the number of insertions, deletions or substitutions at 0, 1 or 2 per word. An adjacent swap costs two edits. |
+| `numeric_typos` | `true` | Set to `false` for exact digits in text. A separate prefix rule still applies. Typed numeric columns keep their [comparison rules](/reference/types). |
+| `typo_tokens_threshold` | `1` | If fewer rows cover the query, allow one edit, then two if still needed. Use 0 to disable correction. |
+| `drop_tokens_threshold` | `1` | Stop shortening the query when it reaches this many rows. Use 0 to require all words in `drop` mode. |
+| `drop_tokens_mode` | `"right_to_left"` | Remove trailing terms first. `"left_to_right"` removes leading terms. `"both_sides"` combines the prefix and suffix of each length. |
+| `split_join` | `"fallback"` | Compare a word with two adjacent words in the same value, or two typed words with one stored word, after a miss. Use `"always"` or `"off"` to change when this runs. |
+| `punctuation` | `"join"` | Remove punctuation inside each word. `"split"` treats it as a boundary and `"keep"` keeps it in the token. |
+| `accents` | `"fold"` | Ignore combining accents in the U+0300–U+036F range after decomposition. Use `"preserve"` to distinguish them. Both modes ignore case. |
+| `operators` | `true` | Require a quoted word or adjacent phrase and exclude an exact word or phrase after `-`. Set to `false` to process these characters as ordinary punctuation. |
+| `highlights` | `"token"` | Mark whole matching tokens in the original value. `"literal"` looks for the typed spelling. `"off"` returns empty ranges. |
+| `tie_break` | `"asc"` | Use `"desc"` to reverse the primary key order among equally ranked lexical hits. |
+| `max_candidates` | `0` | Limit the distinct prefix and corrected spellings per term. Zero keeps them all. Exact spellings remain eligible. |
+| `fields` | `{}` | Override `prefix` and `max_typos` by searched `text`, `varchar` or `text[]` column name. |
+
+Both thresholds and `max_candidates` accept integers from 0 to 100. They count visible matches or spellings before pagination. Candidate selection favors fewer edits, then spellings found in more rows and finally the spelling itself. If no shorter query reaches the drop threshold, the largest nonempty result wins, with the longer query winning ties.
+
+### Choose settings for a project
+
+Start with the words users actually type. Keep a few examples where the correct result is an empty list.
+
+| Project | Starting settings | What to verify |
+| --- | --- | --- |
+| Company directory | `{"punctuation":"join","accents":"fold","min_len_2typo":7,"matching":"drop"}` | `sas` finds `S.A.S.` and an unknown last word does not remove a good company match. |
+| Email lookup | `{"punctuation":"split","max_typos":0,"split_join":"off"}` | A domain can match by itself. If that exposes information your users should not discover, exclude the email column. |
+| Product picker | `{"matching":"all","prefix":"last","fields":{"sku":{"prefix":false,"max_typos":0}}}` | A name can be unfinished while the SKU must match a whole token. Use a typed equality filter for exact column equality. |
+| Command palette | `{"matching":"fill","prefix":true,"highlights":"token"}` | A partial hit lists the missing terms and marks the matched word. Check how the total changes with the page size. |
+
+Callers can change these search preferences. Keep access restrictions in [row policies and grants](/setup/permissions).
+
+## Override one request
+
+Send only the settings this screen changes. The function merges `options.tuning` into the installed defaults, including individual properties inside `fields`. An explicit top-level `options.prefix` applies across all fields. Top-level `options.matching` overrides the nested mode, and `options.typo_tolerance: false` disables spelling correction and the optional fragment pass.
+
+```js
+const options = {
+  tuning: { matching: 'all', prefix: false, max_typos: 0, split_join: 'off' },
+}
+const result = await products.page('wireless headphones', {
+  field: 'name', options, page: { limit: 5 },
+})
+```
+
+For a direct RPC, send that same `options` object. Invalid nested settings raise `Invalid search tuning`. Check the installed configuration first. An older function can return an empty list for an unknown option.
+
+## What changes in the results
+
+With `drop`, `wireless headphones` returns the one product that matches both words in the [example catalog](/compare). With `fill`, the same request returns six. For `wireless zzzzz`, dropping the last word leaves three products. The earlier word keeps its original prefix rule. A value such as `SMART SQUAD` can match `smartsquad` when joining is enabled. Two fields or separate elements of an array never form a joined token.
+
+With `join`, `S.A.S.` becomes `sas` and `hello@sample.invalid` becomes one token. A search for `sample` misses that address. Choose `split` if the domain should match. For accent-sensitive searches, disable typo correction too if a missing accent should rule out a hit.
+
+Quotes require a complete normalized phrase in one field. `wireless -headphones` excludes Headphones even after fallback. An exclusion alone returns no lexical hits. The configurable path accepts up to ten distinct positive terms, counting a quoted phrase as one. Longer queries return no matches. It keeps the 80-character input limit.
+
 ## How your function matches
+
+The following sections describe an installation without `tuning`.
 
 The function splits the query at spaces and looks for each word in every field you selected under **Search**. A record that contains all the words comes first, even when they sit in different fields. In a contacts table that searches `first_name`, `last_name`, `company` and `office`, `ada neri sart` puts Ada Neri of Sartori SpA at the top, because `ada` matches the first name, `neri` the last name and `sart` the start of the company name.
 
@@ -37,12 +112,13 @@ The migration adds a helper function, `ks_typos_products` for the `products` tab
 
 ## Choose how many words must match
 
-By default, `matching` is `fill`. The function first returns the records that matched every word. If there are fewer of them than the list can hold, it adds the records that matched fewer words, or matched them less closely, one group at a time while the list has room. Someone who misremembers one word still finds the right person near the top.
+On the standard installation, `matching` defaults to `fill`. [Custom matching](#customize-a-table) defaults to `drop`. The function first returns the records that matched every word. If there are fewer of them than the list can hold, it adds the records that matched fewer words, or matched them less closely, one group at a time while the list has room. Someone who misremembers one word still finds the right person near the top.
 
 | `matching` | What the function returns |
 | --- | --- |
-| `fill` | The records that matched every word, then the closest partial matches until the list is full. This is the default. |
+| `fill` | The records that matched every word, then the closest partial matches until the list is full. |
 | `best` | Only the records tied with the best match. |
+| `drop` | On a customized table, shorten the query until enough rows match. The page size does not affect that decision. |
 | `all` | Only the records that matched every word, in any field and at any level. |
 
 In a [hybrid search](/search/hybrid), `matching` decides only which keyword matches count. The search by meaning can still add records that share no typed word with the query.

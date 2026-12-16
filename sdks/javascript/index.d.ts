@@ -7,6 +7,29 @@ export type Hit<T> = {
   missing?: string[]
 }
 
+export type SearchTuning = {
+  matching?: 'fill' | 'best' | 'all' | 'drop'
+  prefix?: boolean | 'last'
+  min_len_1typo?: number
+  min_len_2typo?: number
+  max_typos?: 0 | 1 | 2
+  numeric_typos?: boolean
+  typo_tokens_threshold?: number
+  drop_tokens_threshold?: number
+  drop_tokens_mode?: 'right_to_left' | 'left_to_right' | 'both_sides'
+  split_join?: 'off' | 'fallback' | 'always'
+  punctuation?: 'join' | 'split' | 'keep'
+  accents?: 'fold' | 'preserve'
+  operators?: boolean
+  highlights?: 'literal' | 'token' | 'off'
+  tie_break?: 'asc' | 'desc'
+  max_candidates?: number
+  fields?: Record<string, {
+    prefix?: boolean | 'last'
+    max_typos?: 0 | 1 | 2
+  }>
+}
+
 export type SearchOptions = {
   mode?: 'lexical' | 'semantic' | 'hybrid'
   embedding?: number[]
@@ -18,8 +41,9 @@ export type SearchOptions = {
   filters?: Record<string, unknown>
   max_gap?: number
   typo_tolerance?: boolean
-  prefix?: boolean
-  matching?: 'fill' | 'best' | 'all'
+  prefix?: boolean | 'last'
+  matching?: 'fill' | 'best' | 'all' | 'drop'
+  tuning?: SearchTuning
   ranges?: Record<string, { gte?: number | string; lte?: number | string }>
 }
 

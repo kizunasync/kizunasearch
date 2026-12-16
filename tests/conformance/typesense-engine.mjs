@@ -24,7 +24,7 @@ export function success(reply, label) {
   return reply.body
 }
 
-export async function startTypesense(t) {
+export async function startTypesense(t, fixtures = collections) {
   const adminKey = randomBytes(32).toString('hex')
   const container = execFileSync('docker', [
     'run', '--detach', '--rm', '--publish', '127.0.0.1::8108', '--tmpfs', '/data',
@@ -52,7 +52,7 @@ export async function startTypesense(t) {
     await sleep(200)
   }
   assert(ready, 'The disposable Typesense server did not start')
-  for (const [name, fixture] of Object.entries(collections)) {
+  for (const [name, fixture] of Object.entries(fixtures)) {
     const fields = Object.entries(fieldsWithScope(fixture.fields)).map(([name, type]) => ({
       name, type, facet: true, optional: true,
     }))

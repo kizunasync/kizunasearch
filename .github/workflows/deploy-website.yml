@@ -97,7 +97,7 @@ jobs:
           python3 -B -m unittest discover -s sdks/python
           node packages/cli/test-postgres.mjs
       - name: Replay Typesense search and access cases
-        run: node --test tests/conformance/typesense.mjs
+        run: node --test tests/conformance/typesense.mjs tests/conformance/tuning.mjs
       - name: Exercise the packaged client and browser examples
         run: |
           KS_WORK=$(mktemp -d)

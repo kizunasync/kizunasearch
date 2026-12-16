@@ -15,7 +15,7 @@ Try `headpones` in the [product catalog](/examples/playground?q=headpones). Wire
 
 <SearchFlow />
 
-If you already use `textSearch()`, [compare the results](/compare) for the same 16 queries. You can see which searches work with Supabase alone and where partial words make a difference.
+If you already use `textSearch()`, [compare the results](/compare) for the same 24 queries. You can see which searches work with Supabase alone, where partial words change the list, and how a tuning object changes a result.
 
 ## Choose how to set it up
 

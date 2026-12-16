@@ -25,6 +25,20 @@ Sign out and repeat both searches. By default, visitors can’t call the functio
 3. For an ID, number or time, supply `search_field` and a [typed value](/reference/types). Check a boundary value before and after changing `lte` to `lt`.
 4. In a disposable test record you control, edit the searchable value through the application. Once the write commits, search for the new term. Verify that a second account still sees only permitted rows.
 
+## Compare search settings
+
+Start with an unchanged query and session. Record the ordered IDs, total, `positions` and `missing`. Change one [setting](/search/matching#customize-a-table) at a time. The [catalog comparison](/compare#compare-features) gives you examples to repeat with your own labels.
+
+| Try this | What to check |
+| --- | --- |
+| Two substitutions in a seven-letter word | Moving `min_len_2typo` from eight to seven admits the correction when the first pass misses. |
+| A dotted abbreviation and a domain inside an email address | Compare `join`, `keep` and `split` with typo correction disabled. |
+| One full match plus many partial matches | Check totals at page sizes 5 and 20. With `drop` and threshold 1, only the full match should remain. |
+| A hidden exact result and a visible typo | The hidden row must never suppress the correction for a caller who cannot see it. |
+| A quoted phrase and a word preceded by a minus sign | With operators enabled, even a fallback hit must contain the phrase and omit the excluded word. |
+
+Measure the time to handle common prefixes and queries with no results, using the same filters, roles and data volume as the app. Keep the indexed defaults if the extra work exceeds your latency budget.
+
 ## Repeat the UI checks
 
 Enter two queries quickly. Check that the list shows the latest matches even when the first response arrives last. Press Enter on the second of two rows with the same label and confirm the selected ID. Try a blank input, no results and a failed request. Sign out and check that the results disappear before anyone else can select them.

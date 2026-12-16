@@ -55,17 +55,17 @@ export const groups = [
       row('typos', 'Misspelled words',
         custom('Add a similarity rule, often with pg_trgm.'),
         included('PGroonga checks for close spellings.'),
-        'Fuzzy matching depends on the token and its length. KizunaSearch allows one typo in a word of 4 to 7 characters and two in a longer word, and tries near spellings only when too few records match as typed. Neither path guarantees a match for every typo.',
+        'By default, KizunaSearch allows one typo at four characters and two at eight. In Search settings, you can change both lengths, limit corrections by field and choose how many results are enough to skip corrections.',
         '/search/matching', trigrams),
       row('fragments', 'Missing letters',
         custom('Write a rule for shortened labels.'),
         configure('Enable partial words for short names.'),
-        'Partial words can match “wire hdpones” against Wireless Headphones. This check skips labels with more than 32 parts in the first 256 characters. It can scan rows, so measure query time on your table.',
+        'Partial words can match “wire hdpones” against Wireless Headphones. This check skips labels with more than 32 parts in the first 256 characters. It can scan rows, so measure query time on your table. To handle a missing space, enable split_join in Search settings.',
         '/search/matching'),
       row('prefix', 'Search as you type',
         included('Use the :* prefix operator in a tsquery.'),
         included('Type the start of any word.'),
-        'For a prefix such as headph, a raw PostgreSQL query can use headph:*. The websearch mode in our test treats headph as a word. KizunaSearch accepts the start of any typed word and ranks a whole earlier word above its start. A prefix option can require whole words.',
+        'For a prefix such as headph, a raw PostgreSQL query can use headph:*. The websearch mode in our test treats headph as a word. KizunaSearch accepts the start of any typed word and ranks a whole earlier word above its start. A prefix option can require whole words. In Search settings, you can restrict prefixes to the last word.',
         '/search/matching'),
       row('proximity', 'Words near each other',
         included('Use phrase or exact-distance operators.'),
@@ -75,7 +75,7 @@ export const groups = [
       row('words', 'Word matching',
         included('Match terms with the selected language rules.'),
         included('Match terms and prefixes in text fields.'),
-        'The engines split and normalize text differently. KizunaSearch matches srl to S.R.L. and other dotted abbreviations. Test punctuation, accents and real names in each language your users type.',
+        'The engines split and normalize text differently. KizunaSearch matches srl to S.R.L. and other dotted abbreviations. Test punctuation, accents and real names in each language your users type. In Search settings, you can preserve accents and decide whether a dot separates words, disappears or stays in the text.',
         '/search/matching'),
       row('operators', 'Spaces, AND and OR',
         included('Use spaces for AND in web search or type OR.'),
@@ -89,9 +89,9 @@ export const groups = [
         '/search/matching', controls),
       row('syntax', 'Quotes and exclusions',
         included('Web search accepts quotes and a minus sign.'),
-        different('Quotes and a minus sign are part of the word.'),
-        'If people type quoted phrases or exclude terms with a minus sign, Supabase web search is a strong starting point. KizunaSearch matches the words without the quotes or the minus sign, so wireless -headphones ranks Wireless Headphones first.',
-        '/search/proximity', controls),
+        different('Enable phrase and exclusion operators in Search settings.'),
+        'The default search ignores the minus sign in wireless -headphones and ranks Wireless Headphones first. Enable custom matching to exclude that product or to require a quoted phrase.',
+        '/search/matching', controls),
     ],
   },
   {
@@ -100,12 +100,12 @@ export const groups = [
       row('rank', 'Relevance order',
         configure('Sort by ts_rank or ts_rank_cd in SQL.'),
         included('Get ranked hits from the first request.'),
-        'A basic textSearch filter selects rows. Add a ranking expression to order them by relevance. The basic KizunaSearch function ranks records by how many typed words they match and how closely, then by field weights and the PGroonga score, with the primary key breaking ties.',
+        'A basic textSearch filter selects rows. Add a ranking expression to order them by relevance. The basic KizunaSearch function ranks records by how many typed words they match and how closely, then by field weights and the PGroonga score, with the primary key breaking ties. In Search settings, choose ascending or descending key order for tied hits.',
         '/search/ranking'),
       row('highlight', 'Match highlights',
         configure('Use ts_headline for marked excerpts.'),
         included('Receive matching positions by field.'),
-        'Postgres can return a marked snippet. KizunaSearch returns offsets and lengths in Unicode code points for supported visible fields. A fuzzy hit, or a word matched without its inner punctuation, can lack literal positions. Render the original text safely in both cases.',
+        'Postgres can return a marked snippet. KizunaSearch returns offsets and lengths in Unicode code points for supported visible fields. A fuzzy hit, or a word matched without its inner punctuation, can lack literal positions. Render the original text safely in both cases. Choose token highlights in Search settings to mark a word even when its spelling differs.',
         '/search/highlights', controls),
       row('facets', 'Facets and groups',
         custom('Aggregate the matching rows in SQL.'),
@@ -229,18 +229,103 @@ export const observations = [
     standard: wireless, standardMarks: [[0, 3], [13, 6]],
     without: 'Without partial words, wir matches the start of all three Wireless products, and each hit lists phones as missing. The highlight still marks phones inside Headphones.',
     why: 'The start of Wireless and the end of Headphones identify Wireless Headphones, which comes first. The other two Wireless products follow without phones.' },
+  { q: 'wireless', basic: ['1', '4', '7'], sdk: ['1', '4', '7'], marks: [[0, 8]],
+    why: 'Both calls match the whole word Wireless on the three published products. Partial words do not change the list.' },
+  { q: 'speaker', basic: ['115', '116', '117', '118', '119', '4', '6', '83'], sdk: ['115', '116', '117', '118', '119', '4', '6', '83'], marks: [[10, 7]],
+    why: 'Both calls match Speaker on eight products, including Bluetooth Speaker. Partial words do not change the list.' },
+  { q: 'wireless speaker', lead: '4', basic: ['4'], sdk: ['1', '115', '116', '117', '118', '119', '4', '6', '7', '83'], marks: [[0, 8], [9, 7]],
+    why: 'Supabase returns Wireless Speaker. KizunaSearch ranks it first and adds nine products that match just one word.' },
+  { q: 'wireless earbuds', lead: '7', basic: ['7'], sdk: ['1', '4', '7'], marks: [[0, 8], [9, 7]],
+    why: 'Supabase web search requires both words and returns Wireless Earbuds. KizunaSearch keeps that product and the other two Wireless products, which leave earbuds unmatched.' },
+  { q: 'wireless zzzzz', basic: [], sdk: ['1', '4', '7'], marks: [[0, 8]],
+    why: 'Supabase web search requires both words, so zzzzz removes every row. KizunaSearch keeps the three Wireless products and leaves zzzzz unmatched.' },
+  { q: 'wire headphones', basic: [], sdk: ['1', '2', '3', '4', '7', '8'], marks: [[0, 4], [9, 10]],
+    why: 'Web search looks for the whole word wire and returns nothing. KizunaSearch matches wire at the start of Wireless and headphones as a whole word, then keeps products that match only one of those words.' },
+  { q: 'wirelessheadphones', basic: [], sdk: ['1'], marks: [[0, 8], [9, 10]],
+    standard: [], standardMarks: [],
+    without: 'Neither search found a match. Turn on partial words to split the joined name.',
+    why: 'The fragment pass splits wirelessheadphones into the two words of Wireless Headphones.' },
+  { q: '"headphones"', basic: ['1', '2', '3', '8'], sdk: ['1', '2', '3', '8'], marks: [[9, 10]],
+    why: 'Supabase web search treats the quotes as a phrase and still matches Headphones. KizunaSearch reads the quotes as ordinary characters and returns the same four products.' },
 ].map(item => ({
   standard: item.sdk, standardMarks: item.marks, without: item.why, ...item,
 }))
 
+const tuningPair = (label, q, why, before, after) => ({ label, q, why, before, after })
+
+const speakers = ['4', '6', '83', '115', '116', '117', '118', '119']
+
+export const tuningExamples = [
+  tuningPair('Two typos', 'speekir',
+    '“Speekir” differs from “speaker” in two places. Lowering the cutoff by one letter brings back all eight speakers.',
+    { title: 'From eight letters', tuning: { min_len_2typo: 8 }, ids: [], marks: [] },
+    { title: 'From seven letters', tuning: { min_len_2typo: 7 }, ids: speakers, marks: [[9, 7]] }),
+  tuningPair('Earlier prefix', 'wire headphones',
+    'Both words must match. When only the last word can be unfinished, “wire” is too short to match “Wireless”.',
+    { title: 'Last word only', tuning: { prefix: 'last', matching: 'all', max_typos: 0, split_join: 'off' }, ids: [], marks: [] },
+    { title: 'Any word', tuning: { prefix: true, matching: 'all', max_typos: 0, split_join: 'off' }, ids: ['1'], marks: [[0, 8], [9, 10]] }),
+  tuningPair('Partial matches', 'wireless headphones',
+    'One product matches both words. Filling the page adds five products that match just one.',
+    { title: 'Fill the page', tuning: { matching: 'fill' }, ids: ['1', '2', '3', '4', '7', '8'], marks: [[0, 8], [9, 10]] },
+    { title: 'Drop only after a miss', tuning: { matching: 'drop' }, ids: ['1'], marks: [[0, 8], [9, 10]] }),
+  tuningPair('Unknown word', 'wireless zzzzz',
+    'No product contains “zzzzz”. Dropping the last word after a miss recovers the three Wireless products.',
+    { title: 'Keep every word', tuning: { drop_tokens_threshold: 0 }, ids: [], marks: [] },
+    { title: 'Drop after a miss', tuning: { drop_tokens_threshold: 1 }, ids: ['1', '4', '7'], marks: [[0, 8]] }),
+  tuningPair('Minus sign', 'wireless -headphones',
+    'The minus sign removes Wireless Headphones and leaves Wireless Speaker and Wireless Earbuds.',
+    { title: 'Ignore the sign', tuning: { operators: false }, ids: ['1'], marks: [[0, 8], [9, 10]] },
+    { title: 'Exclude headphones', tuning: { operators: true }, ids: ['4', '7'], marks: [[0, 8]] }),
+  tuningPair('Quotes', '"head"',
+    'Quotes require the whole word “head”. Without that rule, the same letters match the beginning of “Headphones”.',
+    { title: 'Require a whole word', tuning: { operators: true }, ids: [], marks: [] },
+    { title: 'Ignore quotes', tuning: { operators: false }, ids: ['1', '2', '3', '8'], marks: [[9, 10]] }),
+  tuningPair('Punctuation', 'w.i.r.e.l.e.s.s.',
+    'The catalog spells “Wireless” without dots. Removing the dots before matching gives the same results as typing “wireless”.',
+    { title: 'Keep the dots', tuning: { punctuation: 'keep' }, ids: [], marks: [] },
+    { title: 'Remove the dots', tuning: { punctuation: 'join' }, ids: ['1', '4', '7'], marks: [[0, 8]] }),
+  tuningPair('Accents', 'spéaker',
+    'With typo correction off, “é” matches “e” only when the search ignores accents.',
+    { title: 'Keep accents', tuning: { accents: 'preserve', max_typos: 0 }, ids: [], marks: [] },
+    { title: 'Ignore accents', tuning: { accents: 'fold', max_typos: 0 }, ids: speakers, marks: [[9, 7]] }),
+  tuningPair('Joined word', 'wirelessheadphones',
+    'The shopper left out a space. Joining adjacent words in the name recovers Wireless Headphones.',
+    { title: 'Keep words separate', tuning: { split_join: 'off', max_typos: 0 }, ids: [], marks: [] },
+    { title: 'Try joining words', tuning: { split_join: 'fallback', max_typos: 0 }, ids: ['1'], marks: [[0, 19]] }),
+  tuningPair('One typo', 'headpones',
+    'The missing “h” rules out all four headphone products until the search allows one edit.',
+    { title: 'Exact spelling', tuning: { max_typos: 0 }, ids: [], marks: [] },
+    { title: 'Allow one typo', tuning: { max_typos: 1 }, ids: ['1', '2', '3', '8'], marks: [[9, 10]] }),
+  tuningPair('Corrected word', 'headpones',
+    'The same four products match both times. Only the second setting marks “Headphones” when the shopper types “headpones”.',
+    { title: 'Highlight typed text', tuning: { highlights: 'literal' }, ids: ['1', '2', '3', '8'], marks: [] },
+    { title: 'Highlight matched word', tuning: { highlights: 'token' }, ids: ['1', '2', '3', '8'], marks: [[9, 10]] }),
+  tuningPair('Equal scores', 'wireless',
+    'The three products tie on relevance. Reversing the order of their IDs puts Wireless Earbuds first.',
+    { title: 'Lowest ID first', tuning: { tie_break: 'asc' }, ids: ['1', '4', '7'], marks: [[0, 8]] },
+    { title: 'Highest ID first', tuning: { tie_break: 'desc' }, ids: ['7', '4', '1'], marks: [[0, 8]] }),
+]
+
 export function comparisonMarkdown(short = false) {
   const selected = short ? [{ label: 'Key differences', rows: overview }] : groups
   const lines = [
-    'These recorded calls searched the name field of the same 128 public products. Supabase used English web search. We tested the same KizunaSearch request with partial words off and on. KizunaSearch counts include the products that matched only some of the words, listed after the full matches.',
+    'These recorded calls searched the name field of the same 128 public products without custom matching. Supabase used English web search. The same KizunaSearch request was run with partial words off and on. KizunaSearch counts include products that matched only some of the words.',
     '', '| Query | Supabase web search | KizunaSearch | KizunaSearch with partial words |', '| --- | ---: | ---: | ---: |',
     ...observations.map(item => '| `' + item.q + '` | ' + item.basic.length + ' | ' + item.standard.length + ' | ' + item.sdk.length + ' |'),
     '', 'A native tsquery using `headph:*` also returned four rows. For `headpones`, PGroonga matched four rows even with partial words off. The optional pass adds the highlight ranges.',
+    '', '**How settings change the results**',
+    '', 'For these pairs, we installed custom matching with its defaults on the same 128 products. Each search overrides only the settings shown. See [Customize a table](/search/matching#customize-a-table).',
+    '',
   ]
+  for (const example of tuningExamples) {
+    lines.push('**' + example.label + '** (' + '`' + example.q + '`)', '', example.why, '')
+    for (const side of [example.before, example.after]) {
+      const count = side.ids.length
+      const lead = '- ' + side.title + ' (`' + JSON.stringify(side.tuning) + '`) returned ' + count + (count === 1 ? ' match' : ' matches')
+      lines.push(count ? lead + ', starting at id ' + side.ids[0] + ' with ranges ' + JSON.stringify(side.marks) + '.' : lead + '.')
+    }
+    lines.push('')
+  }
   for (const group of selected) {
     lines.push('', '**' + group.label + '**', '', '| Feature | Basic Supabase search | KizunaSearch SDK |', '| --- | --- | --- |')
     for (const item of group.rows) {

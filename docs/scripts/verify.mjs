@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { loadLocalSearchIndex } from 'vitepress/dist/client/theme-default/support/local-search.js'
 import config from '../.vitepress/config.mjs'
 import { platforms } from '../generated/snippets.mjs'
-import { features, observations } from '../shared/comparison.mjs'
+import { features, observations, tuningExamples } from '../shared/comparison.mjs'
 import { homeFaq } from '../shared/home-faq.mjs'
 import { pages, origin, productDescription } from '../navigation.mjs'
 import assert from 'node:assert/strict'
@@ -120,7 +120,14 @@ for (const page of index.pages) {
     assert.deepEqual([...html.matchAll(/data-feature="([^"]+)"/g)].map(match => match[1]), expected.map(row => row.id))
     if (page.id === 'compare') {
       assert.equal(features.length, 24)
-      assert.equal(observations.length, 16)
+      assert.equal(observations.length, 24)
+      assert.equal(tuningExamples.length, 12)
+      assert.equal(new Set(tuningExamples.map(example => example.label)).size, tuningExamples.length)
+      for (const example of tuningExamples) {
+        assert(md.includes(example.why), example.label)
+        for (const side of [example.before, example.after]) assert(md.includes(JSON.stringify(side.tuning)), side.title)
+      }
+      assert(md.includes('How settings change the results'))
       assert.equal(new Set(features.map(row => row.id)).size, features.length)
       for (const feature of features) {
         assert(md.includes(feature.source), feature.source)

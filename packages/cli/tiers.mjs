@@ -172,11 +172,11 @@ export const tierScore = (alias = 'r.') => `((${alias}matched * 3 + 2 - ${alias}
  * A function-level SET fails at create time when the library is not loaded yet, so the body
  * switches escalation off at run time and restores the caller's value afterwards.
  */
-export function strictBody(statement) {
+export function strictBody(statement, variables = '', validation = '') {
   return `#variable_conflict use_column
-declare
+declare${variables}
   saved text := current_setting('pgroonga.match_escalation_threshold', true);
-begin
+begin${validation}
   perform set_config('pgroonga.match_escalation_threshold', '-1', true);
   return query
 ${statement};

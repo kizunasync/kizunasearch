@@ -26,6 +26,8 @@ If the same word appears in the title of one story and the body of another, use 
 
 Studio uses the column type to choose how to match it. Text supports prefixes and spelling corrections. A UUID needs a complete ID. A timestamp can match a point in time or a range. For exact decimals, KizunaSearch uses a Postgres B-tree index. [Check how each type matches](/reference/types), including arrays and JSONB.
 
+Open **Search settings** to [customize a table](/search/matching#customize-a-table). For example, keep spelling correction for a product name and disable it for its SKU. The settings affect how the function finds matches. Keep using row policies for access.
+
 ## Decide what can leave the database
 
 The response includes the primary key in `id` and the columns you select under **In results** in `fields`. Leave internal notes and personal data out of both selections. Even if you hide the value, a match can reveal that a row contains the phrase someone searched for. If the app’s current search already uses one of these fields, note which screen sends it and why you’re leaving it out, and let the owner decide. Leaving it out without a note changes what that screen can find.

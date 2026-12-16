@@ -31,6 +31,8 @@ Call `renderMatches(label, hit.fields.name, hit.positions.name)` with a DOM elem
 
 [PGroonga’s position function](https://pgroonga.github.io/reference/functions/pgroonga-match-positions-character.html) looks for literal keywords. A corrected spelling can match a row and still give you an empty list of positions, and so can a word matched without its inner punctuation, such as `srl` in `S.R.L.`. Show the original label in that case. Quotes and other punctuation around a typed word don’t affect its positions, so `"wireless headphones"` still marks both words. For short names, [partial words](/search/matching#match-partial-words) can recover the letters the user typed.
 
+With [search settings enabled](/search/matching#customize-a-table), `highlights: 'token'` marks the entire source token, including a matched prefix or a corrected spelling. For `headpones` in Wireless Headphones, the range is `[9, 10]`. A joined match for `wirelessheadphones` spans both words and the space. Choose `'literal'` for typed spelling only or `'off'` for empty ranges. The function only returns positions for searchable scalar text fields you also return.
+
 ## Follow a match across words
 
 With `--fragments` enabled, a search for `wispeker` returns `[[0, 2], [9, 3], [13, 3]]` for <mark>Wi</mark>reless <mark>Spe</mark>a<mark>ker</mark>. Keep the full label and highlight only those three ranges.

@@ -89,6 +89,8 @@ For a keyword search, `count_scope` is `matches` and `total` counts all visible 
 
 The [`matching` option](/search/matching#choose-how-many-words-must-match) decides which records count. With the default `fill`, the function adds groups of partial matches only while the first page has room, and keeps every record of the groups it added. `total` counts all of them. Pass `matching: 'all'` to count only the records that matched every word, and read each hit’s `missing` list to see which words a partial match lacks. The room on the first page is counted in records before `group_by` keeps one hit per value, so a grouped first page can show fewer hits than `limit` when several of the closest records share a value.
 
+On a [customized table](/search/matching#customize-a-table), `matching: 'drop'` uses fixed thresholds. Switching from five to twenty hits per page keeps the same total for an unchanged query, caller and dataset. Start a fresh cursor sequence whenever you change the settings or page size. In `fill` mode, a larger page can admit another group of partial matches and change the total.
+
 ## Browse without a query
 
 By default, an empty query returns no hits. To show a catalog before anyone starts typing, pass an empty `q` and set `options.mode` to `browse` on the page function. Leave `search_field` unset. The same row policies and filters apply.

@@ -31,7 +31,7 @@ export function diagnosticSQL(input) {
   const match = marker(config)
   const expressions = []
   const condition = (id, sql) => expressions.push(`('${id}', coalesce((${sql}),false))`)
-  for (const ext of ['pgroonga', ...(config.geo ? ['postgis'] : []), ...(config.vector ? ['vector'] : [])]) {
+  for (const ext of ['pgroonga', ...(config.tuning ? ['fuzzystrmatch'] : []), ...(config.geo ? ['postgis'] : []), ...(config.vector ? ['vector'] : [])]) {
     condition('extension.' + ext, `exists (select from pg_extension e
       join pg_namespace n on n.oid = e.extnamespace
       where e.extname = '${ext}' and n.nspname = 'extensions')`)
@@ -39,7 +39,7 @@ export function diagnosticSQL(input) {
   const functions = [
     [rpc, signature()], [rpc + '_page', 'text,text,text,jsonb,jsonb'],
     ...(config.fragments ? [['ks_fragments_' + config.table, 'text,text']] : []),
-    ...(config.search.some(name => wordColumn(config.types[name])) ? [['ks_typos_' + config.table, 'text,text']] : []),
+    ...(!config.tuning && config.search.some(name => wordColumn(config.types[name])) ? [['ks_typos_' + config.table, 'text,text']] : []),
   ]
   for (const [name, args] of functions) {
     const path = name.startsWith('ks_fragments_') ? 'pg_catalog' : 'pg_catalog, extensions'

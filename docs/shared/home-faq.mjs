@@ -47,7 +47,7 @@ export const homeFaq = selected.map(({ id, question, answer }) => ({
 }))
 
 export const homeFaqMarkdown = [
-  '[Check the complete comparison](/compare) for 16 example queries and a breakdown of 24 features.',
+  '[Check the complete comparison](/compare) for 24 example queries and a breakdown of 24 features.',
   '## FAQ',
   ...selected.map(({ question, answer }) => '### ' + question + '\n\n' + answer),
   '[Read the full FAQ](/faq)',

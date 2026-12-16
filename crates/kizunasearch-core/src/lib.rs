@@ -10,7 +10,8 @@
 //! Allocation-conscious. Input larger than [`MAX_INPUT_BYTES`] is rejected
 //! before parsing. Nesting deeper than [`MAX_NESTING_DEPTH`] is rejected
 //! before `serde_json` builds a document. Each name list holds at most
-//! [`MAX_COLUMNS`] validated names. Errors are [`Copy`] and do not own strings.
+//! [`MAX_COLUMNS`] validated names. Tuning overrides are packed into a fixed
+//! list of that same size. Errors are [`Copy`] and do not own strings.
 //! Parsing then allocates in proportion to the accepted input, which cannot
 //! exceed 64 KiB.
 //!
@@ -25,9 +26,11 @@
 //! `changed` is false when a previous draft has the same key, ordered search
 //! columns, canonical types, field weights, ordered result fields, roles and
 //! search options. Options include location and vector columns, proximity,
-//! fragments, filters and fixed row conditions. Reordering roles or conditions,
-//! using equivalent PostgreSQL type names or making a default weight explicit
-//! leaves the plan unchanged. A different table is an error.
+//! fragments, filters, fixed row conditions and tuning. Reordering roles,
+//! conditions or tuning keys, using equivalent PostgreSQL type names or making
+//! a default weight explicit leaves the plan unchanged. Omitting tuning differs
+//! from an empty tuning object, and an explicit tuning value differs from an
+//! omitted one. A different table is an error.
 //!
 //! # Panics
 //!
@@ -42,6 +45,7 @@ mod error;
 mod name;
 mod pgtype;
 mod plan;
+mod tuning;
 
 pub use error::{ErrorKind, PlanError};
 pub use name::ColumnName;

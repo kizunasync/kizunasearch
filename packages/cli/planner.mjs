@@ -1,3 +1,4 @@
+import { canonicalTuning, markJoin, tunedChecks, tunedCTEs, tunedOrder, tunedPositions, tuningVars, validateRequest } from './tuning.mjs'
 import { snippets } from './snippets.mjs'
 import { fragmentSQL } from './fragments.mjs'
 import { pageSQL } from './page.mjs'
@@ -227,6 +228,7 @@ function canonical(input) {
   for (const prop of ['proximity', 'filters', 'fragments']) {
     if (input[prop] === true) config[prop] = true
   }
+  if (input.tuning !== undefined) config.tuning = canonicalTuning(input.tuning, specs)
   return {config, specs, rpc, relation, col}
 }
 
@@ -269,29 +271,31 @@ export function plan(input, operation = 'setup', previous = null) {
   ).join(', ')
   const project = projection(true)
   const positions = specs.filter(s => highlights.includes(s.name)).map(({ name }) =>
-    `'${name}', case when $2 is null or $2 = '${name}' then
+    config.tuning ? `'${name}', ${tunedPositions(name)}` : `'${name}', case when $2 is null or $2 = '${name}' then
         ${config.fragments ? 'coalesce(case when (select bare from gate) and i.prefix then ' + fragment(name) + ' end, ' : ''}pgroonga_match_positions_character(coalesce(${col(name)}::text, ''), i.keywords)${config.fragments ? ')' : ''}
         else array[]::integer[] end`
   ).join(',\n      ')
   const parts = { specs, match: sqlMatch, fixed, project, positions, relation, words: extra.words, decimals, pageProject: projection(false) }
   /** The final join checks the fixed conditions again, because a table that inherits from this one later can repeat its primary key. */
+  const parameters = { specs, relation, key, scope: fixed, weights: config.weights, fragments: config.fragments, table, target: '20', match: sqlMatch }
+  const allowed = config.tuning ? [...matchingOptions, 'tuning'] : matchingOptions
   const plain = `  with input as (
     select btrim($1) as raw, pgroonga_query_escape(btrim($1)) as term, ${highlightWords('btrim($1)')} as keywords,
       ${optionColumns()}
-    where ${optionChecks()}
-      and ($4 - array[${matchingOptions.map(n => "'" + n + "'").join(',')}]) = '{}'::jsonb
+    where ${config.tuning ? tunedChecks : optionChecks()}
+      and ($4 - array[${allowed.map(n => "'" + n + "'").join(',')}]) = '{}'::jsonb
       and char_length(btrim($1)) between 1 and 80
   ), active as (
     select * from input
-  ), ${tieredCTEs({ specs, relation, key, scope: fixed, weights: config.weights, fragments: config.fragments, table, target: '20', match: sqlMatch })}, top as (
-    select * from tiered order by ${tierOrder()}, pk limit 20
+  ), ${config.tuning ? tunedCTEs(config, parameters) : tieredCTEs(parameters)}, top as (
+    select *${config.tuning ? ', row_number() over (order by ' + tunedOrder + ') as result_order' : ''} from tiered order by ${config.tuning ? tunedOrder : tierOrder() + ', pk'} limit 20
   )
   select ${col(key)}::text, jsonb_build_object(${project}), ${tierScore()},
     jsonb_build_object(
       ${positions}
     ), ${missingWords('r.seen')}
-  from top r join ${relation} p on ${col(key)} = r.pk cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
-  order by ${tierOrder('r.')}, ${col(key)}
+  from top r join ${relation} p on ${col(key)} = r.pk${markJoin(config)} cross join input i${fixed.length ? '\n  where ' + fixed.join(' and ') : ''}
+  order by ${config.tuning ? 'r.result_order' : tierOrder('r.') + ', ' + col(key)}
   limit 20`
   /** PL/pgSQL resolves column names only when the function runs, so the migration checks returned columns up front. */
   const returned = fields.filter(name => !search.includes(name))
@@ -340,14 +344,14 @@ ${names}
 
 ${indexes.join('\n')}
 ${fragmentSQL(config)}
-${typoSQL(config, specs)}
+${config.tuning ? '' : typoSQL(config, specs)}
 
 create function public."${rpc}"(q text, search_field text default null, comparison text default 'match', options jsonb default '{}'::jsonb)
 returns table (id text, fields jsonb, score double precision, positions jsonb${extra.enabled ? ', distance_m double precision' : ''}, missing text[])
 language plpgsql stable security invoker
 set search_path = pg_catalog, extensions
 as $search$
-${strictBody(extra.enabled ? rankedQuery(config, parts) : plain)}
+${strictBody(extra.enabled ? rankedQuery(config, parts) : plain, tuningVars(config), validateRequest(config, specs))}
 $search$;
 ${searchFunctionAccess(config, `public."${rpc}"(${args})`)}
 
