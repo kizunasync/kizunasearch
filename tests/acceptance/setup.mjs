@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const fixture = fileURLToPath(new URL('./clients/', import.meta.url))
 const version = JSON.parse(readFileSync(root + 'packages/cli/package.json')).version
+const supabaseJS = JSON.parse(readFileSync(root + 'examples/cmdk/package.json')).dependencies['@supabase/supabase-js']
+const supabaseSwift = readFileSync(root + 'sdks/swift/Package.swift', 'utf8').match(/supabase-swift\.git", from: "([^"]+)"/)?.[1]
+if (!supabaseJS || !supabaseSwift) throw Error('Check the Supabase versions in the example and Swift package.')
 const kotlinVersion = readFileSync(root + 'sdks/kotlin/build.gradle', 'utf8').match(/^version = '([^']+)'$/m)?.[1]
 const swiftVersion = readFileSync(root + 'sdks/swift/README.md', 'utf8').match(/exact: "([^"]+)"/)?.[1]
 if (!kotlinVersion || !swiftVersion) throw Error('Pin the Kotlin version in sdks/kotlin/build.gradle and the Swift version in sdks/swift/README.md.')
@@ -86,7 +89,7 @@ export async function setup(name) {
     const candidate = registry ? 'kizunasearch@' + version : './kizunasearch-' + version + '.tgz'
     await execute(cwd, 'npm', [
       'install', '--no-audit', '--no-fund', '--ignore-scripts', '--no-save',
-      '@supabase/supabase-js@2.120.0', candidate,
+      '@supabase/supabase-js@' + supabaseJS, candidate,
     ])
   } else if (name === 'python' || name === 'python-async') {
     put('python.py', 'python/run.py')
@@ -136,7 +139,7 @@ let package = Package(
     name: "RemoteConsumer", platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/kizunasync/kizunasearch-swift.git", exact: "${swiftVersion}"),
-        .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.55.8")
+        .package(url: "https://github.com/supabase/supabase-swift.git", from: "${supabaseSwift}")
     ],
     targets: [.testTarget(name: "LiveTests", dependencies: [
         .product(name: "KizunaSearch", package: "kizunasearch-swift"),

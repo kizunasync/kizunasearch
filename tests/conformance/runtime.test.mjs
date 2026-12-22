@@ -4,6 +4,24 @@ import { spawnSync } from 'node:child_process'
 import { compile } from '../../packages/cli/core.mjs'
 
 const base = {table:'products',key:'id',search:['name','price'],return:['name','brand'],types:{name:'text',price:'int4'},roles:['authenticated']}
+
+test('the WebAssembly bridge counts UTF-8 bytes and isolates previews after overflow', () => {
+  const expected = compile(base)
+  const config = { ...base, key: '🎵'.repeat(16000) }
+  config.key += 'a'.repeat(64 * 1024 - Buffer.byteLength(JSON.stringify({ config })))
+  const input = JSON.stringify({ config })
+  assert.equal(Buffer.byteLength(input), 64 * 1024)
+  const native = spawnSync('target/debug/kizunasearch-core', [], { input, encoding: 'utf8', timeout: 5000 })
+  assert.equal(native.status, 0)
+  const { error } = JSON.parse(native.stdout)
+  assert(error)
+  assert.throws(() => compile(config), { message: error })
+  for (const suffix of ['a', '🎵']) {
+    assert.throws(() => compile({ ...config, key: config.key + suffix }), /exceeds the planner limit/)
+    assert.deepEqual(compile(base), expected)
+  }
+})
+
 for (const [name,config] of [
   ['projected text and numbers',base],
   ['fixed boolean conditions',{...base,where:{published:true,archived:false}}],

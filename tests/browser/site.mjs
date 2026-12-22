@@ -10,11 +10,16 @@ const local = 'http://127.0.0.1:64420'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 }, colorScheme: 'light', serviceWorkers: 'block',
+  timezoneId: 'Europe/Rome',
 })
 const analytics = []
 const external = []
 const failures = []
 const page = await context.newPage()
+await page.addInitScript(() => {
+  Object.defineProperty(navigator, 'globalPrivacyControl', { value: false })
+  Object.defineProperty(navigator, 'doNotTrack', { value: null })
+})
 page.setDefaultTimeout(7500)
 page.on('pageerror', err => failures.push(err.message))
 page.on('console', message => {
@@ -72,6 +77,14 @@ async function checkPaletteFooter() {
 }
 
 try {
+  const privatePage = await context.newPage()
+  await privatePage.addInitScript(() =>
+    Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
+  await privatePage.goto(origin + '/', { waitUntil: 'networkidle' })
+  assert.equal(await privatePage.locator('.cookie-choice, #ks-analytics').count(), 0)
+  assert.equal(analytics.length, 0)
+  await privatePage.close()
+
   await go('/')
   await page.locator('.cookie-choice').waitFor()
   const contact = '.legal-links a[href="mailto:team@smartsquad.io"]'
@@ -97,10 +110,32 @@ try {
   await go('/privacy')
   assert.equal(analytics.length, 2)
   await click('.legal-links button')
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = write
+      throw new DOMException('Storage is read only', 'QuotaExceededError')
+    }
+  })
+  await click('#ks-reject')
+  await page.getByRole('alert').filter({ hasText: 'Analytics is off on this page' }).waitFor()
+  assert.equal(await page.evaluate(() => window.dataLayer.at(-1)[2].analytics_storage), 'denied')
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), click('#ks-reject')])
   assert.equal(await page.evaluate(() => window.ksTestTag), undefined)
   assert.equal(analytics.length, 2)
   console.log('Consent, private routes and withdrawal passed')
+
+  await go('/setup/schema')
+  const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.endsWith('.js')).map(entry => new URL(entry.name).pathname))
+  assert(scripts.length > 0)
+  assert(!scripts.some(name => /\/(?:QuickExamples|FullExamples|SearchComparison|HomeExamples|Studio)\./.test(name)))
+  assert.equal(await page.locator('link[rel="prefetch"]').count(), 0)
+  await page.setViewportSize({ width: 320, height: 740 })
+  const brand = page.locator('.VPNavBarTitle .title span')
+  assert(await brand.evaluate(label => label.scrollWidth <= label.clientWidth + 1))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  console.log('Guide assets and small-screen navigation passed')
 
   await go('/')
   await accessibility('home-light')
@@ -462,7 +497,10 @@ try {
   await page.locator('summary').filter({ hasText: 'Matching mode' }).click()
   await page.getByLabel('Enable custom matching').check()
   await accessibility('studio-settings')
-  console.log('Linked map and result hover, Studio import and column editor passed')
+  await page.getByRole('button', { name: 'Review SQL' }).click()
+  await page.getByRole('region', { name: 'Generated migration SQL' }).waitFor()
+  await accessibility('studio-review')
+  console.log('Linked map and result hover, Studio import, column editor and migration review passed')
 
   await page.setViewportSize({ width: 390, height: 844 })
   for (const route of ['/', '/compare', '/faq', '/studio', '/intro', '/clients/swift', '/examples/playground', '/examples/places', '/examples/cmdk', '/demos/cmdk']) {

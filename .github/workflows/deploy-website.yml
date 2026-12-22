@@ -62,14 +62,14 @@ jobs:
   verify:
     if: github.event_name != 'workflow_run'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -92,8 +92,11 @@ jobs:
           npm --prefix packages/cli ci --ignore-scripts --no-fund --no-audit
           npm --prefix docs ci --ignore-scripts --no-fund --no-audit
           NODE_ENV=production npm --prefix docs run build:studio
+          cargo fmt --all -- --check
           cargo test --workspace --locked
-          node --test packages/cli/*.test.mjs sdks/javascript/*.test.mjs tests/conformance/*.test.mjs
+          cargo test --workspace --profile release-assertions --locked
+          cargo test --workspace --release --locked
+          node --test docs/tests/agents.test.mjs packages/cli/*.test.mjs sdks/javascript/*.test.mjs tests/conformance/*.test.mjs
           python3 -B -m unittest discover -s sdks/python
           node packages/cli/test-postgres.mjs
       - name: Replay Typesense search and access cases
@@ -112,6 +115,16 @@ jobs:
           node tests/acceptance/run.mjs cli javascript typescript
           node tests/acceptance/comparison.mjs
           node tests/browser/apps.mjs
+      - name: Test accessibility and interactions on the staged site
+        run: |
+          CHROMIUM=$(command -v google-chrome)
+          export CHROMIUM
+          export KIZUNASEARCH_PREVIEW_DIST="$RUNNER_TEMP/site/.vitepress/dist"
+          node docs/scripts/preview.mjs --database &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true; wait "$preview" || true' EXIT
+          curl --fail --silent --show-error --retry 45 --retry-delay 1 --retry-connrefused http://127.0.0.1:64420/ >/dev/null
+          node tests/browser/site.mjs
       - name: Check the downloadable example
         run: |
           unzip -q docs/site/public/downloads/kizunasearch-cmdk.zip -d "$RUNNER_TEMP/example"
@@ -121,7 +134,7 @@ jobs:
           npm run verify:demo
       - name: Save the tested npm tarball
         if: inputs.save_npm_tarball
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-release
           path: ${{ env.KS_WORK }}/node/kizunasearch-*.tgz
@@ -153,7 +166,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -168,8 +181,8 @@ jobs:
           npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
           npm --prefix docs run prepare:example
           node docs/scripts/stage.mjs "$RUNNER_TEMP/site"
-          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit vercel@68.9.0
-          npm install --prefix "$RUNNER_TEMP/builder" --no-fund --no-audit vercel@59.1.3
+          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit vercel@69.5.1
+          npm install --prefix "$RUNNER_TEMP/builder" --no-fund --no-audit vercel@59.26.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Authenticate for this job
         uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0

@@ -32,7 +32,7 @@ export function trackSections(root, { initial = true } = {}) {
   const selector = root.id === 'main'
     ? 'section[id]:not(#playground), #faq'
     : 'h2[id], h3[id], #map, #catalog'
-  const sections = [...root.querySelectorAll(selector)]
+  let sections = [...root.querySelectorAll(selector)]
   const events = new AbortController()
   const { signal } = events
   let frame
@@ -74,7 +74,13 @@ export function trackSections(root, { initial = true } = {}) {
     }
   }
 
-  function navigate() {
+  function alignLanding() {
+    if (!landing || location.pathname !== path || landing !== fragmentTarget() || !root.contains(landing)) return
+    landing.scrollIntoView({ block: 'start', behavior: 'instant' })
+    if (settledY !== undefined) settledY = scrollY
+  }
+
+  function navigate(event) {
     cancelAnimationFrame(frame)
     frame = undefined
     resume()
@@ -82,15 +88,22 @@ export function trackSections(root, { initial = true } = {}) {
       history.replaceState(history.state, '', '#apply-a-fixed-filter')
     }
     landing = fragmentTarget()
-    if (landing) onScroll()
+    if (!landing) return
+    onScroll()
+    // A previous route can restore its scroll position after a quick Back and Forward.
+    if (event?.type === 'hashchange' && !history.state?.scrollPosition) {
+      frame = requestAnimationFrame(() => {
+        frame = undefined
+        alignLanding()
+      })
+    }
   }
 
   function onResize() {
+    // A client-side navigation can mount the demos after the document shell.
+    sections = [...root.querySelectorAll(selector)]
     // Late search results can shift a heading long after the initial jump settles.
-    if (landing && landing === fragmentTarget() && root.contains(landing) && (initial || !history.state?.scrollPosition)) {
-      landing.scrollIntoView({ block: 'start', behavior: 'instant' })
-      if (settledY !== undefined) settledY = scrollY
-    }
+    if (initial || !history.state?.scrollPosition) alignLanding()
     onScroll()
   }
 

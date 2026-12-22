@@ -54,10 +54,13 @@ test('replacement, edit and switch guidance reaches every agent entry point', ()
   for (const [name, text] of Object.entries({ start, skill, lifecycle, verification })) {
     assert.match(text, /diff\.unindexed/, name)
     assert.match(text, /diff\.removed/, name)
+    assert.match(text, /diff\.returnAdded/, name)
+    assert.match(text, /diff\.returnRemoved/, name)
   }
   assert.match(skill, /^description: .*replace a search the app already runs/m)
   assert.match(appPrompt, /replace every call site/)
   assert.match(reviewPrompt, /For an edit, fail it/)
+  for (const text of [setupPrompt, reviewPrompt]) assert.match(text, /diff\.returnRemoved/)
   assert.match(verification, /call sites that still use the old engine/)
   for (const [name, text] of Object.entries({ start, skill })) {
     assert.match(text, /Ask the owner before you leave any collection on the old engine/, name)

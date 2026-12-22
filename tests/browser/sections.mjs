@@ -70,10 +70,14 @@ async function checkSections(width) {
     await landed('cli')
     assert.equal(page.url(), origin + '/?pm=pnpm#cli')
     assert.equal(await length(), initial + 1)
-    await page.goBack()
-    await landed('cmdk')
-    await page.goForward()
-    await landed('cli')
+    for (let visit = 0; visit < 3; visit++) {
+      await page.goBack()
+      await landed('cmdk')
+      await page.goForward()
+      // Allow the previous route's queued scroll to run before checking the final position.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await landed('cli')
+    }
     await page.locator('#cli .cli-intro a').click()
     await page.waitForURL(origin + '/setup/cli')
     await scroll('_1-start-the-cli')

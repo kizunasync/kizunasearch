@@ -103,7 +103,9 @@ bunx kizunasearch plan --catalog tables.json --table products --search name --re
 
 :::
 
-Read `config`, `diff`, `rpc`, `sql`, `sha256` and `snippet` from the JSON response. If the table already has search, inspect it with `info` and use `edit`. The `--search` and `--return` lists replace the installed ones, so pass every field you keep, then check that `diff.unindexed` and `diff.removed` name only the fields the owner asked to remove. `diff.removed` only lists a field that leaves both lists, so also compare `config.return` with the installed `return` list to find a field the app would stop receiving. Stop when you find missing columns, unsupported types, disabled RLS, an audience the owner did not request, a field from the app’s current search that the plan neither selects nor excludes in writing, or an installed field that an edit drops without the owner’s request.
+Read `config`, `diff`, `rpc`, `sql`, `sha256` and `snippet` from the JSON response. If the table already has search, inspect it with `info` and use `edit`. The `--search` and `--return` lists replace the installed ones, so pass every field you keep, then [review the field changes](/setup/lifecycle#change-what-matches). Check `diff.unindexed` for fields that stop matching, `diff.returnRemoved` for fields the app stops receiving and `diff.removed` for fields that leave both lists. Check `diff.returnAdded` for newly exposed values. If the CLI lacks the return changes, compare `config.return` with the installed `return` list.
+
+Stop when you find missing columns, unsupported types, disabled RLS, an audience the owner did not request, a field from the app’s current search that the plan neither selects nor excludes in writing, or an installed field that an edit drops without the owner’s request.
 
 If `info` returns `"outdated": true`, [rebuild the search](/setup/lifecycle#upgrade-an-earlier-installation). An `edit` without `--search` or `--return` rebuilds it with the installed fields.
 

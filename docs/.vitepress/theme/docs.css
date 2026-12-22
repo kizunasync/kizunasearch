@@ -104,6 +104,7 @@
 @media(max-width:580px){ .doc-toolbar{column-gap:12px} .doc-toolbar > span{display:none} }
 
 @media (max-width: 374px) {
+  .VPNavBar .wrapper > .container { max-width: 100% }
   .VPNavBarTitle .title { font-size:16px }
   .VPNavBarTitle .title .logo { height:24px; margin-inline-end:6px }
   .vp-doc .vp-code-group .tabs label { padding-inline:7px; font-size:12px }

@@ -45,7 +45,7 @@ async function startDatabase(scripts, roles) {
   const db = start(
     '--tmpfs', '/var/lib/postgresql/data', '--publish', '127.0.0.1::3000',
     '-e', 'POSTGRES_PASSWORD=' + randomBytes(32).toString('hex'), '-e', 'POSTGRES_DB=postgres',
-    'supabase/postgres:17.6.1.136', 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf',
+    'supabase/postgres:17.12.0.012', 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf',
   )
   await waitFor('Postgres', () => {
     try { return docker(['exec', db, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).includes('accepting connections') }
@@ -56,7 +56,7 @@ async function startDatabase(scripts, roles) {
     "'; grant " + roles.join(', ') + " to cmdk_api;")
   start('--network', 'container:' + db,
     '-e', 'PGRST_DB_URI=postgres://cmdk_api:' + password + '@127.0.0.1:5432/postgres',
-    '-e', 'PGRST_DB_ANON_ROLE=anon', '-e', 'PGRST_JWT_SECRET=' + secret, 'postgrest/postgrest:v14.18')
+    '-e', 'PGRST_DB_ANON_ROLE=anon', '-e', 'PGRST_JWT_SECRET=' + secret, 'postgrest/postgrest:v16.8')
 
   const target = 'http://' + docker(['port', db, '3000/tcp'])
   await waitFor('PostgREST', async () => {

@@ -13,6 +13,7 @@ docs/generated/
 .DS_Store
 __pycache__/
 /target/
+/docs/kizunasearch/reference/rust-probe/target/
 /packages/cli/wasm.mjs
 /packages/cli/studio/
 /packages/cli/manual.json

@@ -1,6 +1,6 @@
 import * as ui from '@clack/prompts'
 import { spawnSync } from 'node:child_process'
-import { catalogSQL, fromCatalog, inspect, fieldType } from './planner.mjs'
+import { catalogSQL, fromCatalog, inspect, fieldType, isGeography, isVector } from './planner.mjs'
 import { management, safeText } from './management.mjs'
 import { catalog, prepare, save, parseTuning } from './commands.mjs'
 
@@ -137,9 +137,9 @@ async function configure(table, flags = {}) {
     settings.where = conditions.join(',')
   } else if (booleans.length) settings.where = 'off'
   if (await ask(ui.confirm({message:'Configure partial words, location, vectors, filters or tuning?',initialValue:false}))) {
-    for (const [name,type] of [['geo',/geography/i],['vector',/^(extensions[.])?vector/i]]) {
-      const found = cols.filter(c=>type.test(c.type))
-      if (found.length) settings[name] = await ask(ui.select({message:name === 'geo' ? 'Location' : 'Embeddings',
+    for (const [name, matches] of [['geo', isGeography], ['vector', isVector]]) {
+      const found = cols.filter(c => matches(c.type))
+      if (found.length || current?.[name]) settings[name] = await ask(ui.select({message:name === 'geo' ? 'Location' : 'Embeddings',
         options:[{value:'off',label:'Off'},...found.map(c=>option(c.name))], initialValue:current?.[name] ?? 'off'}))
     }
     for (const name of ['filters','proximity','fragments']) {
@@ -215,6 +215,11 @@ export async function terminal(flags, version) {
         const settings = op === 'delete' ? {} : await configure(table, flags)
         const result = prepare(op, settings, table)
         console.log(result.sql)
+        const changes = [
+          ['Search added', result.diff.indexed], ['Search removed', result.diff.unindexed],
+          ['Results added', result.diff.returnAdded], ['Results removed', result.diff.returnRemoved],
+        ].filter(([, names]) => names.length)
+        if (changes.length) ui.note(changes.map(([label, names]) => label + ' · ' + names.join(', ')).join('\n'), 'Field changes')
         const choice = await pick('Review the migration above', {
           save:'Save SQL to a new file',config:'Save the configuration',copy:'Copy SQL',
           ...(session.client ? {apply:'Apply to ' + session.ref} : {}),back:'Discard this draft'

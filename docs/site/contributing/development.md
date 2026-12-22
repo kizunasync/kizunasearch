@@ -23,7 +23,9 @@ npm --prefix docs test
 npm --prefix docs run dev
 ```
 
-Rust builds the WebAssembly module that Studio uses. The preparation step copies the migration generator and collects the public sample rows. Repeat it after changing the package or example. VitePress serves the site on your computer. If the example API is unavailable, the browser searches the sample data itself.
+Rust builds the WebAssembly planner. The CLI serves its copy at `/assets/wasm.js` for offline Studio. The public site bundles its own copy.
+
+Run `prepare:example` again after changing the package or example. It copies the migration generator and collects the public sample rows. VitePress serves the site on your computer. If the example API is unavailable, the browser searches the sample data itself.
 
 ## Test the database paths
 

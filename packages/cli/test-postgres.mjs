@@ -12,7 +12,7 @@ const docker = (args, input) => execFileSync('docker', args, {
 }).trim()
 const container = docker(['run', '--detach', '--rm', '--tmpfs', '/var/lib/postgresql/data',
   '-e', 'POSTGRES_PASSWORD=' + randomBytes(32).toString('hex'),
-  '-e', 'POSTGRES_DB=postgres', 'supabase/postgres:17.6.1.136',
+  '-e', 'POSTGRES_DB=postgres', 'supabase/postgres:17.12.0.012',
   'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf'])
 const sql = text => docker(['exec', '-i', container, 'psql', '-XqAt', '-U', 'postgres', '-d', 'postgres',
   '-v', 'ON_ERROR_STOP=1'], text)

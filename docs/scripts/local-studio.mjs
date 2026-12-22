@@ -6,6 +6,7 @@ import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 import { pages } from '../navigation.mjs'
 
 const target = '../packages/cli/studio'
+const planner = resolve('generated/wasm.mjs')
 await build({
   root: 'local',
   publicDir: false,
@@ -15,7 +16,9 @@ await build({
     emptyOutDir: false,
     rolldownOptions: {
       input: { index: resolve('local/index.html'), reader: resolve('local/reader.js') },
+      external: [planner],
       output: {
+        paths: { [planner]: './assets/wasm.js' },
         entryFileNames: chunk => chunk.name === 'reader' ? 'assets/reader.js' : 'assets/studio.js',
         assetFileNames: 'assets/[name][extname]',
       },

@@ -22,6 +22,8 @@
 //! search order. Added columns follow the current projection order. Removed
 //! columns follow the previous projection order. Projection order is the
 //! search list, then return columns that are not searched.
+//! Search and return changes also have independent lists. Additions follow
+//! each current list and removals follow its previous order.
 //!
 //! `changed` is false when a previous draft has the same key, ordered search
 //! columns, canonical types, field weights, ordered result fields, roles and

@@ -115,7 +115,7 @@ fn projects_return_order_and_omits_hidden_highlights() {
     assert_eq!(value.indexes()[2].data_type().as_str(), "int4");
     assert_eq!(
         response_json(input.as_bytes()),
-        r#"{"ok":true,"indexes":[{"column":"name","type":"text"},{"column":"secret","type":"varchar"},{"column":"rank","type":"int4"}],"fields":["rank","name"],"highlights":["name"],"added":["name","secret","rank"],"removed":[],"changed":true}"#
+        r#"{"ok":true,"indexes":[{"column":"name","type":"text"},{"column":"secret","type":"varchar"},{"column":"rank","type":"int4"}],"fields":["rank","name"],"highlights":["name"],"added":["name","secret","rank"],"removed":[],"indexed":["name","secret","rank"],"unindexed":[],"returnAdded":["rank","name"],"returnRemoved":[],"changed":true}"#
     );
 }
 
@@ -199,7 +199,7 @@ fn unchanged_previous_is_not_a_diff() {
     assert_eq!(strs(value.highlights()), vec!["name"]);
     assert_eq!(
         response_json(input.as_bytes()),
-        r#"{"ok":true,"indexes":[{"column":"name","type":"text"}],"fields":["name"],"highlights":["name"],"added":[],"removed":[],"changed":false}"#
+        r#"{"ok":true,"indexes":[{"column":"name","type":"text"}],"fields":["name"],"highlights":["name"],"added":[],"removed":[],"indexed":[],"unindexed":[],"returnAdded":[],"returnRemoved":[],"changed":false}"#
     );
 }
 
@@ -263,6 +263,34 @@ fn reports_added_and_removed_projection_columns() {
     assert!(value.changed());
     assert_eq!(strs(value.highlights()), vec!["name"]);
     assert_eq!(strs(value.fields()), vec!["name"]);
+}
+
+#[test]
+fn reports_membership_changes_even_when_the_projection_is_unchanged() {
+    let previous = products(
+        "products",
+        "id",
+        r#"["name","brand","sku"]"#,
+        r#"{"name":"text","brand":"text","sku":"text"}"#,
+        r#"["brand","name","label"]"#,
+        r#"["authenticated"]"#,
+    );
+    let current = products(
+        "products",
+        "id",
+        r#"["label","name","sku"]"#,
+        r#"{"label":"text","name":"text","sku":"text"}"#,
+        r#"["sku","brand"]"#,
+        r#"["authenticated"]"#,
+    );
+    let value = plan_ok(&envelope(&current, Some(&previous)));
+    assert!(value.changed());
+    assert!(value.added().is_empty() && value.removed().is_empty());
+    assert_eq!(strs(value.indexed()), vec!["label"]);
+    assert_eq!(strs(value.unindexed()), vec!["brand"]);
+    assert_eq!(strs(value.return_added()), vec!["sku"]);
+    assert_eq!(strs(value.return_removed()), vec!["name", "label"]);
+    assert_eq!(strs(value.highlights()), vec!["sku"]);
 }
 
 #[test]
@@ -731,6 +759,10 @@ fn largest_names_fit_the_response_bound() {
     let value = plan_ok(&input);
     assert_eq!(value.added().len(), 16);
     assert_eq!(value.removed().len(), 16);
+    assert_eq!(value.indexed().len(), 16);
+    assert_eq!(value.unindexed().len(), 16);
+    assert_eq!(value.return_added().len(), 16);
+    assert_eq!(value.return_removed().len(), 16);
     assert_eq!(value.highlights().len(), 16);
     assert!(value.changed());
     let json = response_json(input.as_bytes());

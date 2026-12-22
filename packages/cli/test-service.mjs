@@ -14,7 +14,7 @@ const docker = (...args) => execFileSync('docker', args, {
 }).trim()
 const container = docker('run', '--detach', '--rm', '--tmpfs', '/var/lib/postgresql/data',
   '-p', '127.0.0.1::5432', '-e', 'POSTGRES_PASSWORD', '-e', 'POSTGRES_DB=postgres',
-  'supabase/postgres:17.6.1.136', 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf',
+  'supabase/postgres:17.12.0.012', 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf',
   '-c', 'listen_addresses=*')
 try {
   for (let i = 0; i < 120; i++) {

@@ -173,6 +173,24 @@ test('GTM needs opt-in, initializes once and is disabled on withdrawal', () => {
   assert.equal(b.navigation.at(-1), 'reload')
 })
 
+test('declining with read-only storage overrides an old grant without reloading into it', () => {
+  const b = browser('/intro')
+  assert(saveChoice(b, true))
+  syncAnalytics(b)
+  const original = b.localStorage.setItem
+  b.localStorage.setItem = () => { throw Error('Storage is read only') }
+  assert.equal(saveChoice(b, false), false)
+  syncAnalytics(b)
+  assert.equal(readChoice(b), false)
+  assert.equal(b.dataLayer.at(-1)[2].analytics_storage, 'denied')
+  assert.deepEqual(b.navigation, [])
+  b.localStorage.setItem = original
+  assert(saveChoice(b, true))
+  assert.equal(readChoice(b), true)
+  syncAnalytics(b)
+  assert.deepEqual(b.navigation, ['reload'])
+})
+
 test('analytics stays off for browser privacy signals, expired choices and blocked storage', () => {
   for (const settings of [{globalPrivacyControl: true}, {doNotTrack: '1'}]) {
     const b = browser()

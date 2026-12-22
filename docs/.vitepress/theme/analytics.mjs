@@ -1,6 +1,7 @@
 import { origin, pages } from '../../navigation.mjs'
 
 const key = 'kizunasearch:analytics:v1'
+const temporaryDeclines = new WeakSet()
 const expiry = 180 * 24 * 60 * 60
 const container = 'GTM-W2QCD4RM'
 const measurement = 'G-TS25NJHNXS'
@@ -13,7 +14,7 @@ export function publicPage(url) {
     (!url.hash || /^#[a-z0-9-]+$/i.test(url.hash))
 }
 
-export function readChoice(browser) {
+function storedChoice(browser) {
   try {
     const saved = JSON.parse(browser.localStorage.getItem(key))
     const remaining = saved?.until - Date.now()
@@ -24,14 +25,22 @@ export function readChoice(browser) {
   return null
 }
 
+export function readChoice(browser) {
+  return temporaryDeclines.has(browser) ? false : storedChoice(browser)
+}
+
 export function saveChoice(browser, accepted) {
   try {
     const until = Date.now() + expiry * 1000
     browser.localStorage.setItem(key, JSON.stringify({ accepted, until }))
-    return readChoice(browser) === accepted
-  } catch {
-    return false
-  }
+    if (storedChoice(browser) === accepted) {
+      temporaryDeclines.delete(browser)
+      return true
+    }
+  } catch {}
+  // A read-only store can still contain an older grant.
+  if (!accepted) temporaryDeclines.add(browser)
+  return false
 }
 
 export function analyticsAllowed(browser) {
@@ -57,11 +66,14 @@ export function syncAnalytics(browser) {
     if (loaded) {
       browser['ga-disable-' + measurement] = true
       browser.gtag('consent', 'update', { analytics_storage: 'denied' })
-      location.reload()
+      if (!temporaryDeclines.has(browser)) location.reload()
     }
     return
   }
-  if (loaded) return
+  if (loaded) {
+    if (browser['ga-disable-' + measurement]) location.reload()
+    return
+  }
   const layer = browser.dataLayer ??= []
   browser.gtag = function () { layer.push(arguments) }
   browser.gtag('consent', 'default', {

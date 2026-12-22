@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { plan, fromCatalog } from './planner.mjs'
+import { prepare } from './commands.mjs'
 import { management } from './management.mjs'
 import { handle, docs } from './agent.mjs'
 import { run } from './intelligence.mjs'
@@ -17,6 +18,40 @@ const product = {table:'products',key:'id',search:['name'],return:['brand']}
 const table = {name:'products',key:'id',rls:true,columns:[{name:'id',type:'int4'},{name:'name',type:'text'},{name:'brand',type:'text'}]}
 const cli = (...args) => spawnSync(process.execPath,[fileURLToPath(new URL('./cli.mjs',import.meta.url)),...args],{timeout:12000,encoding:'utf8'})
 const tmp = mkdtempSync(join(tmpdir(),'ks-test-'))
+test('column checks cover aliases, explicit types, configs and extension fields', () => {
+  const columns = [...table.columns, { name: 'price', type: 'numeric(15,2)' },
+    { name: 'point', type: 'extensions.geography(Point,4326)' }, { name: 'embedding', type: 'vector(2000)' }]
+  const source = { ...table, columns }
+  const valid = { ...product, search: ['price'], types: { price: 'decimal' }, geo: 'point', vector: 'embedding' }
+  const draft = prepare('setup', {}, source, valid)
+  assert.equal(draft.config.types.price, 'numeric')
+  assert.throws(() => prepare('setup', {}, source, { ...valid, types: { price: 'int4' } }), /type for price/)
+  assert.throws(() => prepare('setup', { search: 'name:int4' }, source), /type for name/)
+  assert.throws(() => prepare('setup', { search: 'name', return: 'missing' }, source), /no column named missing/)
+  assert.throws(() => prepare('setup', { search: 'name', where: 'brand:true' }, source), /boolean column/)
+  for (const [name, type] of [['point', 'geography(Polygon,4326)'], ['point', 'geometry'], ['embedding', 'vector(2001)'], ['embedding', 'varchar']]) {
+    const changed = columns.map(c => c.name === name ? { name, type } : c)
+    assert.throws(() => prepare('edit', {}, { ...table, columns: changed, installed: draft.config }), /Choose a (vector|geography)/)
+  }
+  assert.throws(() => fromCatalog([source, source]), /repeats/)
+  assert.throws(() => fromCatalog([{ ...source, columns: [...columns, columns[0]] }]), /repeats/)
+})
+
+test('the CLI reports return changes even when every field stays searchable', () => {
+  const file = join(tmp, 'return-changes.json')
+  const installed = { ...product, search: ['name', 'brand'] }
+  writeFileSync(file, JSON.stringify([{ ...table, installed }]))
+  const run = (...args) => cli('edit', '--table', 'products', '--catalog', file, '--json', ...args)
+  const result = run('--return', 'name')
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout).diff, {
+    added: [], removed: [], indexed: [], unindexed: [], returnAdded: ['name'], returnRemoved: ['brand'], changed: true,
+  })
+  const conflict = run('--search', 'name:int4')
+  assert.equal(conflict.status, 1)
+  assert.equal(conflict.stdout, '')
+  assert.match(conflict.stderr, /type for name/)
+})
 test('setup, info, edit and removal work without prompts and respect ownership',()=>{
   const file = join(tmp,'tables.json')
   writeFileSync(file,JSON.stringify([table]))
@@ -81,6 +116,24 @@ test('management uses a read-only inspection, fails closed on drift and verifies
   assert.equal(calls.filter(c=>c.read_only===false).length,1)
   assert.equal(calls.at(-1).read_only,undefined)
 })
+test('MCP counts UTF-8 bytes, accepts CRLF and recovers after an invalid request', () => {
+  const ping = id => JSON.stringify({ jsonrpc: '2.0', id, method: 'ping' })
+  const sized = ping('🎵')
+  const exact = sized.padEnd(1024 * 1024 - Buffer.byteLength(sized) + sized.length)
+  const input = Buffer.concat([
+    Buffer.from(exact + '\r\n' + exact + ' \n' + ping(2) + '\n'),
+    Buffer.from('{"jsonrpc":"2.0","method":"ping","id":"'),
+    Buffer.from([0xff]),
+    Buffer.from('"}\n' + 'x'.repeat(2 * 1024 * 1024) + '\n' + ping(3)),
+  ])
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./cli.mjs', import.meta.url)), 'mcp'], {
+    input, encoding: 'utf8', timeout: 12000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const replies = result.stdout.trimEnd().split('\n').map(line => JSON.parse(line))
+  assert.deepEqual(replies.map(r => r.error?.code ?? r.id), ['🎵', -32700, 2, -32700, -32700, 3])
+})
+
 test('MCP exposes only bounded read operations and indexes local Markdown',async()=>{
   const call = (method,params,id=1) => handle({jsonrpc:'2.0',id,method,params},'test',{})
   assert.equal((await call('initialize',{})).result.serverInfo.name,'kizunasearch')
@@ -230,7 +283,8 @@ test('agent drafts check the bound schema, client and installation ownership', a
   assert.match(draft.snippet, /supabase\.rpc\('kizunasearch_products'/)
   assert.match(draft.sha256, /^[a-f0-9]{64}$/)
   assert.equal((await call('plan', { ...args, fragments: 'false' })).error.code, -32602)
-  for (const change of [{ table: 'missing' }, { key: 'name' }, { search: 'missing' }, { client: 'wrong' }]) {
+  for (const change of [{ table: 'missing' }, { key: 'name' }, { search: 'missing' }, { search: 'name:int4' },
+    { return: 'absent' }, { geo: 'brand' }, { vector: 'name' }, { client: 'wrong' }]) {
     assert.equal((await call('plan', { ...args, ...change })).result.isError, true)
   }
   const installed = { table: 'products' }
@@ -241,8 +295,15 @@ test('agent drafts check the bound schema, client and installation ownership', a
   const edit = data(await call('plan_edit', { ...installed, search: 'name,brand', fragments: false }))
   assert.deepEqual(edit.config.search, ['name', 'brand'])
   assert.ok(!edit.config.fragments)
+  const summary = data(await call('plan_edit', { ...installed, return: 'brand', summary: true }))
+  assert.deepEqual(summary.diff.returnRemoved, ['name'])
+  assert.deepEqual(summary.diff.returnAdded, ['brand'])
+  assert.deepEqual(summary.diff.removed, [])
+  assert.equal(summary.sql, undefined)
   const removal = data(await call('plan_remove', installed))
   assert.equal(removal.operation, 'delete')
+  assert.deepEqual(removal.diff.returnRemoved, ['name'])
+  assert.deepEqual(removal.diff.returnAdded, [])
   assert.doesNotMatch(removal.sql, /drop table/i)
   assert.equal(data(await call('info', installed)).installed.fragments, true)
 })

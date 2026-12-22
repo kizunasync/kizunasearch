@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createInterface } from 'node:readline'
+import { once } from 'node:events'
 import { catalog, prepare, readJSON, inspectCommand } from './commands.mjs'
 import { platforms } from './snippets.mjs'
 import { catalogSQL } from './planner.mjs'
@@ -169,15 +169,42 @@ export async function handle(message, version, flags) {
     return reply({isError:true,content:[{type:'text',text:failure(e, version).message}]})
   }
 }
-export async function serve(version,flags) {
-  const lines = createInterface({input:process.stdin,crlfDelay:Infinity})
-  for await (const line of lines) {
-    try {
-      if (line.length > 1048576) throw Error()
-      const result = await handle(JSON.parse(line),version,flags)
-      if (result) console.log(JSON.stringify(result))
-    } catch {
-      console.log(JSON.stringify({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid message'}}))
+async function* frames(input) {
+  const limit = 1024 * 1024
+  // Reserve one byte for CR in a split CRLF. Discard overflow until the next newline.
+  const buffer = Buffer.alloc(limit + 1)
+  let size = 0
+  for await (const chunk of input) {
+    let start = 0
+    while (start < chunk.length) {
+      const newline = chunk.indexOf(10, start)
+      const end = newline < 0 ? chunk.length : newline
+      if (size + end - start <= buffer.length) {
+        chunk.copy(buffer, size, start, end)
+        size += end - start
+      } else {
+        size = buffer.length + 1
+      }
+      if (newline < 0) break
+      if (buffer[size - 1] === 13) size--
+      yield size > limit ? null : buffer.subarray(0, size)
+      size = 0
+      start = newline + 1
     }
+  }
+  if (size) yield size > limit ? null : buffer.subarray(0, size)
+}
+
+export async function serve(version, flags) {
+  const utf8 = new TextDecoder('utf-8', { fatal: true })
+  for await (const frame of frames(process.stdin)) {
+    let result
+    try {
+      if (frame === null) throw Error()
+      result = await handle(JSON.parse(utf8.decode(frame)), version, flags)
+    } catch {
+      result = { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Invalid message' } }
+    }
+    if (result && !process.stdout.write(JSON.stringify(result) + '\n')) await once(process.stdout, 'drain')
   }
 }

@@ -64,6 +64,8 @@ export default defineConfig({
   description: productDescription,
   srcDir: 'site',
   cleanUrls: true,
+  // Prefetching each visible sidebar link downloads dozens of unrelated guides.
+  router: { prefetchLinks: false },
   appearance: false,
   vue: { template: { compilerOptions: { isCustomElement: tag => tag === 'ks-appearance' } } },
   themeConfig: {

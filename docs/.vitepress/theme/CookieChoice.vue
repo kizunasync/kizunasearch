@@ -9,7 +9,7 @@ const visible = ref(false)
 const stored = ref(null)
 const automatic = ref(false)
 const limited = ref(false)
-const unavailable = ref(false)
+const unavailable = ref('')
 let trigger
 
 function refresh() {
@@ -24,20 +24,24 @@ function refresh() {
 function open(event) {
   trigger = event.target
   visible.value = true
-  unavailable.value = false
+  unavailable.value = ''
   requestAnimationFrame(() => document.getElementById('ks-reject')?.focus())
 }
 
 function choose(accepted) {
   const saved = saveChoice(window, accepted)
   if (!saved && accepted) {
-    unavailable.value = true
+    unavailable.value = 'Your browser couldn’t save that choice.'
     return
   }
   stored.value = accepted
+  syncAnalytics(window)
+  if (!saved) {
+    automatic.value = false
+    unavailable.value = 'Analytics is off on this page. Your browser couldn’t remember your choice for future visits.'
+    return
+  }
   visible.value = false
-  if (saved) syncAnalytics(window)
-  else if (document.getElementById('ks-analytics')) window.location.reload()
   trigger?.focus()
 }
 
@@ -79,7 +83,7 @@ watch(() => page.value.relativePath, refresh, { flush: 'post' })
       <a href="/privacy#optional-analytics" target="_blank" rel="noopener">Privacy policy</a></p>
     <p v-if="stored !== null">You previously {{ stored ? 'allowed' : 'declined' }} analytics.</p>
     <p v-if="limited">Analytics is off on this page or in this browser.</p>
-    <p v-if="unavailable" role="alert">Your browser couldn’t save that choice. Analytics is off.</p>
+    <p v-if="unavailable" role="alert">{{ unavailable }}</p>
     <div>
       <button id="ks-reject" type="button" @click="choose(false)">Decline</button>
       <button type="button" @click="choose(true)">Allow analytics</button>
