@@ -44,6 +44,43 @@ async function checkSections(width) {
     }, id)
   }
   const length = () => page.evaluate(() => history.length)
+  if (dist && width === 1440) {
+    async function followWhileLoading(chunk, id, visit, { cancel = false } = {}) {
+      const pattern = '**/assets/chunks/' + chunk + '.*.js'
+      const gate = Promise.withResolvers()
+      await page.route(pattern, async route => {
+        await gate.promise
+        await route.fallback()
+      }, { times: 1 })
+      try {
+        await Promise.all([page.waitForRequest(pattern), visit()])
+        await hash(id)
+        assert.equal(await page.locator('#' + id).count(), 0)
+        if (cancel) await page.keyboard.press('Home')
+      } finally {
+        gate.resolve()
+      }
+      if (cancel) {
+        await page.locator('#' + id).waitFor()
+        await hash('')
+        assert.equal(await page.evaluate(() => scrollY), 0)
+      } else await landed(id)
+    }
+    const openCli = async () => {
+      await page.locator('a.title[href="/"]').click()
+      await page.locator('header a[href="#cli"]').click()
+    }
+    await go('/intro')
+    await followWhileLoading('HomeExamples', 'cli', openCli, { cancel: true })
+    await go('/intro')
+    await followWhileLoading('HomeExamples', 'cli', openCli)
+    await followWhileLoading('Places', 'map', () => page.locator('a[href="/examples/places#map"]').click())
+    await followWhileLoading('ProductDemo', 'catalog', () =>
+      page.locator('a[href="/examples/playground"]').first().evaluate(link => {
+        link.hash = 'catalog'
+        link.click()
+      }))
+  }
   await go('/?pm=pnpm')
   const nearby = page.locator('.nearby-panel .ranked button').first()
   await nearby.filter({ hasText: 'Jazz club' }).waitFor()

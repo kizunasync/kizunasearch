@@ -37,7 +37,7 @@ export function trackSections(root, { initial = true } = {}) {
   const { signal } = events
   let frame
   let timer
-  let landing = null
+  let landingHash = ''
   let settledY
 
   function update() {
@@ -60,13 +60,15 @@ export function trackSections(root, { initial = true } = {}) {
 
   function resume() {
     clearTimeout(timer)
-    landing = null
+    landingHash = ''
     settledY = undefined
   }
 
   function onScroll() {
     if (settledY !== undefined && scrollY !== settledY) resume()
-    if (landing) {
+    if (landingHash) {
+      // A lazy example can add the requested target after the first layout.
+      if (!fragmentTarget()) return
       clearTimeout(timer)
       timer = setTimeout(() => { settledY = scrollY }, 150)
     } else {
@@ -75,14 +77,16 @@ export function trackSections(root, { initial = true } = {}) {
   }
 
   function alignLanding() {
-    if (!landing || location.pathname !== path || landing !== fragmentTarget() || !root.contains(landing)) return
-    landing.scrollIntoView({ block: 'start', behavior: 'instant' })
+    if (!landingHash || location.pathname !== path || location.hash !== landingHash) return
+    const target = fragmentTarget()
+    if (!target || !root.contains(target)) return
+    target.scrollIntoView({ block: 'start', behavior: 'instant' })
     if (settledY !== undefined) settledY = scrollY
   }
 
   // Browsers can restore the old offset after pageshow or a quick Back and Forward.
   function alignAfterRestore() {
-    if (!landing) return
+    if (!landingHash) return
     clearTimeout(timer)
     settledY = undefined
     cancelAnimationFrame(frame)
@@ -100,8 +104,8 @@ export function trackSections(root, { initial = true } = {}) {
     if (location.hash === '#keep-drafts-out-of-search' && root.querySelector('#apply-a-fixed-filter')) {
       history.replaceState(history.state, '', '#apply-a-fixed-filter')
     }
-    landing = fragmentTarget()
-    if (!landing) return
+    landingHash = location.hash
+    if (!landingHash) return
     if (event?.type === 'hashchange' && !history.state?.scrollPosition) alignAfterRestore()
     else onScroll()
   }
