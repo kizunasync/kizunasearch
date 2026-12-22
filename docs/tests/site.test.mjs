@@ -267,7 +267,26 @@ test('declining with read-only storage overrides an old grant without reloading 
   assert.deepEqual(b.navigation, ['reload'])
 })
 
-test('analytics respects browser signals, expired choices and region defaults when storage is blocked', () => {
+test('an unreadable saved decline never becomes a fresh visit', () => {
+  for (const name of ['America/New_York', 'Europe/Rome', undefined]) {
+    const b = browser('/intro')
+    b.Intl = zone(name)
+    assert(saveChoice(b, false))
+    const read = b.localStorage.getItem
+    b.localStorage.getItem = () => { throw Error('Storage blocked') }
+    assert.equal(readChoice(b), undefined)
+    assert.equal(promptForConsent(b), false)
+    syncAnalytics(b)
+    assert.equal(b.tags.size, 0)
+    assert.equal(b.dataLayer, undefined)
+    b.localStorage.getItem = read
+    assert.equal(readChoice(b), false)
+    syncAnalytics(b)
+    assert.equal(b.tags.size, 0)
+  }
+})
+
+test('analytics respects browser signals, expired choices and blocked storage', () => {
   for (const settings of [{globalPrivacyControl: true}, {doNotTrack: '1'}]) {
     const b = browser()
     b.navigator = settings
@@ -279,10 +298,14 @@ test('analytics respects browser signals, expired choices and region defaults wh
   const b = browser()
   saveChoice(b, true)
   const [key] = b.preferences.keys()
-  for (const value of ['not json', '{}', JSON.stringify({ accepted: true, until: 1 })]) {
+  for (const value of ['not json', '{}', 'null', JSON.stringify({ accepted: false, until: 'invalid' })]) {
     b.preferences.set(key, value)
-    assert.equal(readChoice(b), null)
+    assert.equal(readChoice(b), undefined)
+    syncAnalytics(b)
+    assert.equal(b.tags.size, 0)
   }
+  b.preferences.set(key, JSON.stringify({ accepted: true, until: 1 }))
+  assert.equal(readChoice(b), null)
   Object.defineProperty(b, 'localStorage', { get() { throw Error('unavailable') } })
   Object.defineProperty(b.document, 'cookie', { get() { throw Error('unavailable') } })
   b.Intl = zone('Europe/Rome')
@@ -293,10 +316,10 @@ test('analytics respects browser signals, expired choices and region defaults wh
   Object.defineProperty(open, 'localStorage', { get() { throw Error('unavailable') } })
   Object.defineProperty(open.document, 'cookie', { get() { throw Error('unavailable') } })
   syncAnalytics(open)
-  assert.equal(open.tags.size, 1)
+  assert.equal(open.tags.size, 0)
   assert.equal(saveChoice(open, false), false)
   syncAnalytics(open)
   assert.equal(readChoice(open), false)
-  assert.equal(open.dataLayer.at(-1)[2].analytics_storage, 'denied')
+  assert.equal(open.dataLayer, undefined)
   assert.deepEqual(open.navigation, [])
 })

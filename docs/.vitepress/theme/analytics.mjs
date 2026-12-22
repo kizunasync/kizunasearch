@@ -66,13 +66,16 @@ export function publicPage(url) {
 
 function storedChoice(browser) {
   try {
-    const saved = JSON.parse(browser.localStorage.getItem(key))
-    const remaining = saved?.until - Date.now()
-    if (remaining > 0 && remaining <= expiry * 1000 && typeof saved.accepted === 'boolean') {
-      return saved.accepted
-    }
+    const value = browser.localStorage.getItem(key)
+    if (value === null) return null
+    const saved = JSON.parse(value)
+    if (typeof saved?.accepted !== 'boolean' || !Number.isSafeInteger(saved.until)) return undefined
+    const remaining = saved.until - Date.now()
+    if (remaining <= 0) return null
+    if (remaining <= expiry * 1000) return saved.accepted
   } catch {}
-  return null
+  // A failed read can hide a saved decline. Only a missing or expired choice uses the default.
+  return undefined
 }
 
 export function readChoice(browser) {
@@ -122,9 +125,7 @@ export function grantChoice(browser) {
 function tracking(browser) {
   if (!analyticsAllowed(browser)) return false
   const choice = readChoice(browser)
-  if (choice === false) return false
-  if (choice === true) return true
-  return !consentRegion(browser)
+  return choice === true || (choice === null && !consentRegion(browser))
 }
 
 export function syncAnalytics(browser) {

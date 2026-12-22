@@ -58,6 +58,18 @@ async function checkDefaultAnalytics() {
     await Promise.all([visit.waitForNavigation({ waitUntil: 'networkidle' }), visit.locator('#ks-reject').click()])
     assert.equal(await visit.locator('#ks-analytics').count(), 0)
     assert.equal(analytics.length, before + 1)
+    await visit.addInitScript(() => {
+      const read = Storage.prototype.getItem
+      Storage.prototype.getItem = function (key) {
+        if (key === 'kizunasearch:analytics:v1') throw new DOMException('Storage blocked', 'SecurityError')
+        return read.call(this, key)
+      }
+    })
+    await visit.reload({ waitUntil: 'networkidle' })
+    await visit.getByRole('button', { name: 'Cookie settings' }).click()
+    await visit.locator('.cookie-choice').getByText(/couldn’t read your cookie settings/).waitFor()
+    assert.equal(await visit.locator('#ks-analytics').count(), 0)
+    assert.equal(analytics.length, before + 1)
   } finally {
     await other.unrouteAll({ behavior: 'wait' })
     await other.close()

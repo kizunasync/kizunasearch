@@ -88,7 +88,8 @@ watch(() => page.value.relativePath, refresh, { flush: 'post' })
       Analytics stays off in Studio and on the example pages.
       <a href="/privacy#optional-analytics" target="_blank" rel="noopener">Privacy policy</a></p>
     <p v-if="!limited && !automatic && stored === null">Analytics is on by default in this browser. Select Decline to turn it off.</p>
-    <p v-if="stored !== null && !unavailable">You previously {{ stored ? 'allowed' : 'declined' }} analytics.</p>
+    <p v-if="stored === undefined && !limited && !unavailable">Analytics is off because we couldn’t read your cookie settings.</p>
+    <p v-if="typeof stored === 'boolean' && !unavailable">You previously {{ stored ? 'allowed' : 'declined' }} analytics.</p>
     <p v-if="limited">Analytics is off on this page or in this browser.</p>
     <p v-if="unavailable" role="alert">{{ unavailable }}</p>
     <div>

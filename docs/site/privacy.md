@@ -33,7 +33,7 @@ Google Tag Manager loads Google Analytics on public pages. Smart Squad uses the 
 
 We use the time zone your browser reports to choose the initial setting. If it matches our list of time zones for the European Union, the European Economic Area, the United Kingdom or Switzerland, analytics waits until you choose **Allow analytics**. If the time zone is missing or isn’t on the list, analytics loads unless you decline. Your browser’s time zone can differ from your location.
 
-Global Privacy Control and Do Not Track keep analytics off even if you previously allowed it.
+Global Privacy Control and Do Not Track keep analytics off even if you previously allowed it. Analytics also stays off if we can’t read your cookie settings.
 
 We disable advertising storage, advertising personalization and Google signals. We keep these tags out of Studio, the interactive example pages and the standalone command palette.
 
