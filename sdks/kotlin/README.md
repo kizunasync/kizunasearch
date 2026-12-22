@@ -16,6 +16,8 @@ dependencies {
 
 The SDK works with Android and JVM apps. It uses Supabase Kotlin 3.9.0. Keep the PostgREST plugin and the [Ktor engine for your platform](https://supabase.com/docs/reference/kotlin/installing). You can also [call the function directly](https://search.kizunasync.com/clients/kotlin?client=supabase) without adding KizunaSearch to your app.
 
+If you build the SDK from `main`, use Kotlin 2.5.0 to match the SDK and its test app. Kotlin 2.3 and earlier can’t read the metadata in this build. Kotlin 2.4 may work under Kotlin’s [binary compatibility rules](https://kotlinlang.org/docs/kotlin-evolution-principles.html#evolving-the-binary-format), but we test with 2.5.0.
+
 ## Query a table
 
 The example uses a `products` table with `name` enabled for search and visible in results. Create the client once with the URL and publishable key from the Connect dialog, or use your existing signed-in client. Sign in before calling a function limited to authenticated users.
