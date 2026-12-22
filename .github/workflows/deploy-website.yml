@@ -181,7 +181,7 @@ jobs:
           npm --prefix examples/cmdk ci --ignore-scripts --no-audit --no-fund
           npm --prefix docs run prepare:example
           node docs/scripts/stage.mjs "$RUNNER_TEMP/site"
-          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit vercel@69.5.1
+          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit vercel@69.6.0
           npm install --prefix "$RUNNER_TEMP/builder" --no-fund --no-audit vercel@59.26.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Authenticate for this job
