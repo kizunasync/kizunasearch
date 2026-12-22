@@ -15,17 +15,18 @@ const context = await browser.newContext({
 const analytics = []
 const external = []
 const failures = []
-const page = await context.newPage()
-await page.addInitScript(() => {
+function clearPrivacySignals() {
   Object.defineProperty(navigator, 'globalPrivacyControl', { value: false })
   Object.defineProperty(navigator, 'doNotTrack', { value: null })
-})
+}
+const page = await context.newPage()
+await page.addInitScript(clearPrivacySignals)
 page.setDefaultTimeout(7500)
 page.on('pageerror', err => failures.push(err.message))
 page.on('console', message => {
   if (/hydration.*mismatch/i.test(message.text())) failures.push(message.text())
 })
-await context.route('**/*', async route => {
+async function routePreview(route) {
   const url = new URL(route.request().url())
   if (url.origin === origin) {
     const response = await route.fetch({ url: local + url.pathname + url.search })
@@ -37,7 +38,30 @@ await context.route('**/*', async route => {
   }
   external.push(url.origin)
   return route.abort()
-})
+}
+await context.route('**/*', routePreview)
+
+async function checkDefaultAnalytics() {
+  const before = analytics.length
+  const other = await browser.newContext({ timezoneId: 'America/New_York', serviceWorkers: 'block' })
+  try {
+    await other.route('**/*', routePreview)
+    const visit = await other.newPage()
+    visit.setDefaultTimeout(7500)
+    visit.on('pageerror', err => failures.push(err.message))
+    await visit.addInitScript(clearPrivacySignals)
+    await visit.goto(origin + '/privacy', { waitUntil: 'networkidle' })
+    assert.equal(analytics.length, before + 1)
+    assert.equal(await visit.locator('.cookie-choice').count(), 0)
+    await visit.getByRole('button', { name: 'Cookie settings' }).click()
+    await visit.locator('.cookie-choice').getByText(/Analytics is on by default/).waitFor()
+    await Promise.all([visit.waitForNavigation({ waitUntil: 'networkidle' }), visit.locator('#ks-reject').click()])
+    assert.equal(await visit.locator('#ks-analytics').count(), 0)
+    assert.equal(analytics.length, before + 1)
+  } finally {
+    await other.close()
+  }
+}
 
 const go = async route => {
   await page.goto(origin + route, { waitUntil: 'networkidle' })
@@ -123,7 +147,8 @@ try {
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), click('#ks-reject')])
   assert.equal(await page.evaluate(() => window.ksTestTag), undefined)
   assert.equal(analytics.length, 2)
-  console.log('Consent, private routes and withdrawal passed')
+  await checkDefaultAnalytics()
+  console.log('Consent, regional defaults, private routes and withdrawal passed')
 
   await go('/setup/schema')
   const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
@@ -547,7 +572,7 @@ try {
   assert.deepEqual(Object.values(audit).flat(), [], 'Found accessibility violations')
   assert.deepEqual(external, [])
   assert.deepEqual(failures, [])
-  assert.equal(analytics.length, 2)
+  assert.equal(analytics.length, 3)
   console.log('Mobile overflow and external request checks passed')
 } finally {
   if (process.env.KS_SHOTS) await writeFile(process.env.KS_SHOTS + '/axe.json', JSON.stringify(audit, null, 2))

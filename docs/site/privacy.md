@@ -31,11 +31,13 @@ This site uses local storage for your appearance, code examples and package mana
 
 Google Tag Manager loads Google Analytics on public pages. Smart Squad uses the same Analytics property for KizunaSync and KizunaSearch to understand which pages developers use. Google can process page addresses, browser and device details, approximate location and identifiers from analytics cookies.
 
-In the European Union, the European Economic Area, the United Kingdom and Switzerland, analytics loads only after you choose **Allow analytics**. Everywhere else, analytics loads unless you decline, or your browser sends Global Privacy Control or Do Not Track. Those signals keep analytics off in every country, even if you already allowed it.
+We use the time zone your browser reports to choose the initial setting. If it matches our list of time zones for the European Union, the European Economic Area, the United Kingdom or Switzerland, analytics waits until you choose **Allow analytics**. If the time zone is missing or isn’t on the list, analytics loads unless you decline. Your browser’s time zone can differ from your location.
+
+Global Privacy Control and Do Not Track keep analytics off even if you previously allowed it.
 
 We disable advertising storage, advertising personalization and Google signals. We keep these tags out of Studio, the interactive example pages and the standalone command palette.
 
-You can decline and still use every feature. Open **Cookie settings** at the bottom of a guide to withdraw consent. Withdrawing stops future collection in this browser without affecting the lawfulness of processing before you withdrew. If you clear site data, the site asks again on your next visit from the European Union, the European Economic Area, the United Kingdom or Switzerland. Everywhere else, clearing site data lets analytics load until you decline.
+You can decline and still use every feature. Open **Cookie settings** at the bottom of a guide and select **Decline**. Withdrawing consent stops future collection in this browser without affecting the lawfulness of processing before you withdrew. If your browser can’t save your choice, declining still turns analytics off on the current page. Clearing site data restores the default for your browser’s time zone.
 
 We remember your analytics choice for 180 days and request the same lifetime for the analytics cookie. Google applies the property’s [data retention settings](https://support.google.com/analytics/answer/7667196) to individual events and user data. Aggregate reports can last longer. Read [how Google processes information from partner sites](https://policies.google.com/technologies/partner-sites).
 

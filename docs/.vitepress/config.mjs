@@ -91,6 +91,7 @@ export default defineConfig({
   head: [
     ['script', { src: '/assets/appearance.js' }],
     ['link', { rel: 'stylesheet', href: '/assets/appearance.css' }],
+    ['link', { rel: 'icon', href: '/mark.png', type: 'image/png', sizes: '44x44' }],
     ['link', { rel: 'icon', href: '/mark.svg', type: 'image/svg+xml' }],
     ['link', { rel: 'alternate', href: '/llms.txt', type: 'text/plain', title: 'Agent documentation' }],
     ['meta', { name: 'theme-color', content: '#CF3F80' }],

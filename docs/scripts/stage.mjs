@@ -8,7 +8,7 @@ if (!process.argv[2]) throw Error('Provide a new output directory')
 const target = resolve(process.argv[2])
 if (target.startsWith(source)) throw Error('Stage outside the documentation tree')
 mkdirSync(target, { mode: 0o700 })
-const assets = ['assets/appearance.js', 'assets/appearance.css', 'demos/cmdk.html', 'demos/cmdk.js', 'demos/cmdk.css', 'images', 'catalog.sql', 'cmdk.png', 'downloads/kizunasearch-skill.zip', 'downloads/kizunasearch-places.zip','downloads/kizunasearch-catalog.zip', 'downloads/kizunasearch-cmdk.zip', 'downloads/kizunasearch-platforms.zip', 'mark.svg', 'robots.txt']
+const assets = ['assets/appearance.js', 'assets/appearance.css', 'demos/cmdk.html', 'demos/cmdk.js', 'demos/cmdk.css', 'images', 'catalog.sql', 'cmdk.png', 'downloads/kizunasearch-skill.zip', 'downloads/kizunasearch-places.zip', 'downloads/kizunasearch-catalog.zip', 'downloads/kizunasearch-cmdk.zip', 'downloads/kizunasearch-platforms.zip', 'mark.svg', 'mark.png', 'robots.txt']
 const paths = [
   '.vitepress/config.mjs', '.vitepress/theme', 'navigation.mjs',
   'package.json', 'package-lock.json', 'vercel.json', 'api/search.js', 'api/catalog.js', 'api/places.js',

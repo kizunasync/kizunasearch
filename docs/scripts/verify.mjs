@@ -20,8 +20,14 @@ for (const path of list.filter(path => privatePath.test(path))) {
 for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'catalog.sql', 'mark.svg']) {
   assert.ok(file(name).trim().length, name)
 }
-for (const [name, width, height] of [['og.png', 1200, 630], ['github.png', 1280, 640], ['og-animated.gif', 1200, 630]]) {
-  const bytes = readFileSync(dist + 'images/' + name)
+assert(file('index.html').includes('href="/mark.png"'), 'Missing PNG icon link')
+for (const [name, width, height] of [
+  ['mark.png', 44, 44],
+  ['images/og.png', 1200, 630],
+  ['images/github.png', 1280, 640],
+  ['images/og-animated.gif', 1200, 630],
+]) {
+  const bytes = readFileSync(dist + name)
   assert(bytes.length < 1_000_000, name)
   if (name.endsWith('.png')) {
     assert.equal(bytes.toString('ascii', 1, 4), 'PNG', name)
