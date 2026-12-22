@@ -132,6 +132,26 @@ test('rejects invalid clients, malformed hits, out-of-order highlights and lossy
   }
 })
 
+test('renders one source character when PGroonga matches two normalized words', async () => {
+  for (const [name, ranges, expected] of [
+    ['㌖', [[0, 1], [0, 1]], [{ text: '㌖', matched: true }]],
+    ['🚉2㌖先', [[2, 1], [0, 3]], [
+      { text: '🚉2', matched: false }, { text: '㌖', matched: true }, { text: '先', matched: false },
+    ]],
+    ['キロメートル', [[0, 2], [2, 4]], [{ text: 'キロ', matched: true }, { text: 'メートル', matched: true }]],
+  ]) {
+    const hit = { id: '1', score: 1, fields: { name }, positions: { name: ranges } }
+    const page = { ...emptyPage, total: 1, groups: 1, hits: [hit] }
+    const source = withSearch({ rpc: fn => ({ data: fn.endsWith('_page') ? page : page.hits }) }).from('products')
+    assert.deepEqual(await source.search('キロ メートル'), [hit])
+    assert.deepEqual(await source.page('キロ メートル'), page)
+    assert.deepEqual(segments(name, ranges), expected)
+  }
+  assert.throws(() => segments('a', [[0, 1], [0, 1]]), /Invalid highlight range/)
+  assert.throws(() => segments('㌖', [[0, 1], [-1, 2]]), /Invalid highlight range/)
+  assert.throws(() => segments('㌖a', [[0, 1], [0, 2]]), /Invalid highlight range/)
+})
+
 test('rejects malformed scores, distances and highlight spans before rendering', async () => {
   const hit = fixture.hits[0]
   const invalid = [

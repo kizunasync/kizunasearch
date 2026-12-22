@@ -19,8 +19,15 @@ function walkRanges(text, positions, output) {
   for (const pair of positions) {
     if (!Array.isArray(pair) || pair.length !== 2) return false
     const [start, length] = pair
-    if (!Number.isSafeInteger(start) || start < point ||
+    if (!Number.isSafeInteger(start) || start < 0 ||
         !Number.isSafeInteger(length) || length < 1) return false
+    if (start < point) {
+      // PGroonga can match both キロ and メートル in ㌖. Its second span can reach back into the prefix.
+      if (length !== point - start) return false
+      const last = [...text.slice(Math.max(0, offset - 2), offset)].at(-1)
+      if ([...last.normalize('NFKC')].length < 2) return false
+      continue
+    }
     const from = advance(text, offset, start - point)
     if (from < 0) return false
     const to = advance(text, from, length)

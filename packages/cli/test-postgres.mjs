@@ -6,6 +6,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { diagnose, diagnosticSQL } from './checks.mjs'
 import { fragmentInputSQL } from './fragments.mjs'
 import { catalogSQL, fromCatalog, fieldType, plan } from './planner.mjs'
+import { segments } from '../../sdks/javascript/index.mjs'
 
 const docker = (args, input) => execFileSync('docker', args, {
   input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe']
@@ -46,6 +47,9 @@ try {
   const hit = query('headphones')[0]
   assert.deepEqual(hit.fields, { name: 'Wireless Headphones', brand: 'Audio' })
   assert.deepEqual(hit.positions.name, [[9, 10]])
+  const spans = JSON.parse(sql(`set search_path = pg_catalog, extensions, public;
+    select to_jsonb(pgroonga_match_positions_character('㌖', array['キロ', 'メートル']));`))
+  assert.deepEqual(segments('㌖', spans), [{ text: '㌖', matched: true }])
   console.log('Verified schema discovery, two search fields, grants, RLS, query limits, typo and literal positions.')
   const uid = sql('select gen_random_uuid()')
   const columns = [
