@@ -21,19 +21,23 @@ function walkRanges(text, positions, output) {
     const [start, length] = pair
     if (!Number.isSafeInteger(start) || start < 0 ||
         !Number.isSafeInteger(length) || length < 1) return false
-    if (start < point) {
-      // PGroonga can match both キロ and メートル in ㌖. Its second span can reach back into the prefix.
-      if (length !== point - start) return false
+    const overlap = Math.max(0, point - start)
+    if (overlap) {
+      // PGroonga can match both キロ and メートル in ㌖. Only the suffix past that character is new.
+      if (length < overlap) return false
       const last = [...text.slice(Math.max(0, offset - 2), offset)].at(-1)
       if ([...last.normalize('NFKC')].length < 2) return false
-      continue
+      if (length === overlap) continue
     }
-    const from = advance(text, offset, start - point)
+    const from = overlap ? offset : advance(text, offset, start - point)
     if (from < 0) return false
-    const to = advance(text, from, length)
+    const to = advance(text, from, length - overlap)
     if (to < 0) return false
-    if (from > offset) output?.push({ text: text.slice(offset, from), matched: false })
-    output?.push({ text: text.slice(from, to), matched: true })
+    if (output) {
+      if (from > offset) output.push({ text: text.slice(offset, from), matched: false })
+      if (overlap) output.at(-1).text += text.slice(from, to)
+      else output.push({ text: text.slice(from, to), matched: true })
+    }
     offset = to
     point = start + length
   }

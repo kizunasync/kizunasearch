@@ -132,11 +132,18 @@ test('rejects invalid clients, malformed hits, out-of-order highlights and lossy
   }
 })
 
-test('renders one source character when PGroonga matches two normalized words', async () => {
+test('renders shared source characters once when PGroonga matches normalized words', async () => {
   for (const [name, ranges, expected] of [
     ['㌖', [[0, 1], [0, 1]], [{ text: '㌖', matched: true }]],
     ['🚉2㌖先', [[2, 1], [0, 3]], [
       { text: '🚉2', matched: false }, { text: '㌖', matched: true }, { text: '先', matched: false },
+    ]],
+    ['㌖先', [[0, 1], [0, 2]], [{ text: '㌖先', matched: true }]],
+    ['🚉2㌖先', [[2, 1], [0, 3], [0, 4]], [
+      { text: '🚉2', matched: false }, { text: '㌖先', matched: true },
+    ]],
+    ['㌖先㌖先', [[0, 1], [0, 2], [2, 1], [0, 4]], [
+      { text: '㌖先', matched: true }, { text: '㌖先', matched: true },
     ]],
     ['キロメートル', [[0, 2], [2, 4]], [{ text: 'キロ', matched: true }, { text: 'メートル', matched: true }]],
   ]) {
@@ -149,7 +156,8 @@ test('renders one source character when PGroonga matches two normalized words', 
   }
   assert.throws(() => segments('a', [[0, 1], [0, 1]]), /Invalid highlight range/)
   assert.throws(() => segments('㌖', [[0, 1], [-1, 2]]), /Invalid highlight range/)
-  assert.throws(() => segments('㌖a', [[0, 1], [0, 2]]), /Invalid highlight range/)
+  assert.throws(() => segments('㌖a', [[0, 1], [0, 3]]), /Invalid highlight range/)
+  assert.throws(() => segments('a㌖', [[0, 2], [0, 1]]), /Invalid highlight range/)
 })
 
 test('rejects malformed scores, distances and highlight spans before rendering', async () => {

@@ -47,9 +47,12 @@ try {
   const hit = query('headphones')[0]
   assert.deepEqual(hit.fields, { name: 'Wireless Headphones', brand: 'Audio' })
   assert.deepEqual(hit.positions.name, [[9, 10]])
-  const spans = JSON.parse(sql(`set search_path = pg_catalog, extensions, public;
-    select to_jsonb(pgroonga_match_positions_character('㌖', array['キロ', 'メートル']));`))
-  assert.deepEqual(segments('㌖', spans), [{ text: '㌖', matched: true }])
+  for (const suffix of ['', '先']) {
+    const name = '㌖' + suffix
+    const spans = JSON.parse(sql(`set search_path = pg_catalog, extensions, public;
+      select to_jsonb(pgroonga_match_positions_character('${name}', array['キロ', 'メートル${suffix}']));`))
+    assert.deepEqual(segments(name, spans), [{ text: name, matched: true }])
+  }
   console.log('Verified schema discovery, two search fields, grants, RLS, query limits, typo and literal positions.')
   const uid = sql('select gen_random_uuid()')
   const columns = [
