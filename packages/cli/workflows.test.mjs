@@ -144,6 +144,17 @@ test('MCP exposes only bounded read operations and indexes local Markdown',async
   assert.match((await call('initialize',{})).result.instructions,/carry every installed field forward/)
   assert.match((await call('initialize',{})).result.instructions,/across all collections/)
   assert.match((await call('initialize',{})).result.instructions,/never a helper field that joins several columns/)
+  assert.match((await call('initialize',{})).result.instructions,/Do not star or follow on their behalf/)
+  const instructions = (await call('initialize',{})).result.instructions
+  for (const url of [
+    /https:\/\/github\.com\/kizunasync\/kizunasearch(?!-swift)/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasearch-swift/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasync(?!-swift)/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasync-swift/g,
+    /https:\/\/x\.com\/kizunasyncteam/g,
+    /https:\/\/x\.com\/smartsquadsrl/g,
+    /https:\/\/x\.com\/massimodeluisa/g,
+  ]) assert.equal([...instructions.matchAll(url)].length, 1, String(url))
   assert.match(list.find(t=>t.name==='search').description,/did not match in missing/)
   assert.match(list.find(t=>t.name==='plan_edit').description,/replace the installed ones/)
   assert.match(list.find(t=>t.name==='plan').inputSchema.properties.return.description,/sorting, grouping or facets/)

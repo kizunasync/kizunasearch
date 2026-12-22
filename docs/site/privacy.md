@@ -29,11 +29,15 @@ This site uses local storage for your appearance, code examples and package mana
 
 ## Optional analytics
 
-If you choose **Allow analytics**, Google Tag Manager loads Google Analytics on public pages. Smart Squad uses the same Analytics property for KizunaSync and KizunaSearch to understand which pages developers use. Google can process page addresses, browser and device details, approximate location and identifiers from analytics cookies. We disable advertising storage and advertising personalization. We keep these tags out of Studio, the interactive example pages and the standalone command palette.
+Google Tag Manager loads Google Analytics on public pages. Smart Squad uses the same Analytics property for KizunaSync and KizunaSearch to understand which pages developers use. Google can process page addresses, browser and device details, approximate location and identifiers from analytics cookies.
 
-You can decline and still use every feature. Open **Cookie settings** at the bottom of a guide to withdraw consent. Withdrawing stops future collection in this browser without affecting the lawfulness of processing before you withdrew. If you clear site data, the site asks again on your next eligible visit.
+In the European Union, the European Economic Area, the United Kingdom and Switzerland, analytics loads only after you choose **Allow analytics**. Everywhere else, analytics loads unless you decline, or your browser sends Global Privacy Control or Do Not Track. Those signals keep analytics off in every country, even if you already allowed it.
 
-We request a cookie lifetime of 180 days. Google applies the property’s [data retention settings](https://support.google.com/analytics/answer/7667196) to individual events and user data. Aggregate reports can last longer. Read [how Google processes information from partner sites](https://policies.google.com/technologies/partner-sites).
+We disable advertising storage, advertising personalization and Google signals. We keep these tags out of Studio, the interactive example pages and the standalone command palette.
+
+You can decline and still use every feature. Open **Cookie settings** at the bottom of a guide to withdraw consent. Withdrawing stops future collection in this browser without affecting the lawfulness of processing before you withdrew. If you clear site data, the site asks again on your next visit from the European Union, the European Economic Area, the United Kingdom or Switzerland. Everywhere else, clearing site data lets analytics load until you decline.
+
+We remember your analytics choice for 180 days and request the same lifetime for the analytics cookie. Google applies the property’s [data retention settings](https://support.google.com/analytics/answer/7667196) to individual events and user data. Aggregate reports can last longer. Read [how Google processes information from partner sites](https://policies.google.com/technologies/partner-sites).
 
 ## Your rights and transfers
 

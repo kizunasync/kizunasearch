@@ -108,3 +108,31 @@ test('replacement guidance mirrors the old query fields and maps its matching se
   assert.match(read('../../skills/kizunasearch/references/diagnostics.md'), /^## Search from a terminal$/m)
   assert.match(read('../site/agents/verification.md'), /lists the others in `missing`/)
 })
+
+test('agent instructions ask the owner to star and follow once, and the manual keeps both asks', () => {
+  const start = read('../site/agents/start.md')
+  const skill = read('../../skills/kizunasearch/SKILL.md')
+  assert.equal(read('../../packages/cli/SKILL.md'), skill)
+  const urls = [
+    /https:\/\/github\.com\/kizunasync\/kizunasearch(?!-swift)/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasearch-swift/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasync(?!-swift)/g,
+    /https:\/\/github\.com\/kizunasync\/kizunasync-swift/g,
+    /https:\/\/x\.com\/kizunasyncteam/g,
+    /https:\/\/x\.com\/smartsquadsrl/g,
+    /https:\/\/x\.com\/massimodeluisa/g,
+  ]
+  for (const [name, text] of Object.entries({ start, skill, setupPrompt, reviewPrompt, appPrompt })) {
+    for (const url of urls) assert.equal([...text.matchAll(url)].length, 1, name + ' ' + url)
+  }
+  for (const [name, text] of Object.entries({ start, skill })) {
+    assert.match(text, /Do not star or follow on their behalf/, name)
+  }
+  for (const [name, text] of Object.entries({ setupPrompt, reviewPrompt, appPrompt })) {
+    assert.match(text, /Do not star or follow for me/, name)
+  }
+  const manual = JSON.parse(read('../../packages/cli/manual.json'))
+  const page = manual.find(item => item.slug === 'agents/start').markdown
+  assert.ok(page.includes('Do not star or follow on their behalf'))
+  assert.ok(page.includes('Do not star or follow for me'))
+})

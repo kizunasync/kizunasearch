@@ -5,6 +5,56 @@ const temporaryDeclines = new WeakSet()
 const expiry = 180 * 24 * 60 * 60
 const container = 'GTM-W2QCD4RM'
 const measurement = 'G-TS25NJHNXS'
+/**
+ * EU, EEA (Iceland, Liechtenstein, Norway), the UK and Switzerland.
+ * A Europe/ prefix is not enough, and a missing Intl stays outside.
+ */
+const consentZones = new Set([
+  'Africa/Ceuta',
+  'America/Cayenne',
+  'America/Guadeloupe',
+  'America/Marigot',
+  'America/Martinique',
+  'Asia/Nicosia',
+  'Atlantic/Azores',
+  'Atlantic/Canary',
+  'Atlantic/Madeira',
+  'Atlantic/Reykjavik',
+  'Europe/Amsterdam',
+  'Europe/Athens',
+  'Europe/Berlin',
+  'Europe/Bratislava',
+  'Europe/Brussels',
+  'Europe/Bucharest',
+  'Europe/Budapest',
+  'Europe/Busingen',
+  'Europe/Copenhagen',
+  'Europe/Dublin',
+  'Europe/Helsinki',
+  'Europe/Lisbon',
+  'Europe/Ljubljana',
+  'Europe/London',
+  'Europe/Luxembourg',
+  'Europe/Madrid',
+  'Europe/Malta',
+  'Europe/Mariehamn',
+  'Europe/Oslo',
+  'Europe/Paris',
+  'Europe/Prague',
+  'Europe/Riga',
+  'Europe/Rome',
+  'Europe/Sofia',
+  'Europe/Stockholm',
+  'Europe/Tallinn',
+  'Europe/Vaduz',
+  'Europe/Vienna',
+  'Europe/Vilnius',
+  'Europe/Warsaw',
+  'Europe/Zagreb',
+  'Europe/Zurich',
+  'Indian/Mayotte',
+  'Indian/Reunion',
+])
 const publicPaths = new Set(pages
   .filter(({ slug }) => slug !== 'studio' && !slug.startsWith('examples/'))
   .map(({ slug }) => slug === 'index' ? '/' : '/' + slug))
@@ -43,16 +93,44 @@ export function saveChoice(browser, accepted) {
   return false
 }
 
+export function privacySignal(browser) {
+  return Boolean(browser.navigator.globalPrivacyControl) || browser.navigator.doNotTrack === '1'
+}
+
 export function analyticsAllowed(browser) {
-  return publicPage(browser.location) && !browser.navigator.globalPrivacyControl &&
-    browser.navigator.doNotTrack !== '1'
+  return publicPage(browser.location) && !privacySignal(browser)
+}
+
+export function consentRegion(browser) {
+  try {
+    const zone = browser.Intl.DateTimeFormat().resolvedOptions().timeZone
+    return typeof zone === 'string' && consentZones.has(zone)
+  } catch {
+    return false
+  }
+}
+
+export function promptForConsent(browser) {
+  return consentRegion(browser) && analyticsAllowed(browser) && readChoice(browser) === null
+}
+
+export function grantChoice(browser) {
+  if (privacySignal(browser)) return false
+  return saveChoice(browser, true)
+}
+
+function tracking(browser) {
+  if (!analyticsAllowed(browser)) return false
+  const choice = readChoice(browser)
+  if (choice === false) return false
+  if (choice === true) return true
+  return !consentRegion(browser)
 }
 
 export function syncAnalytics(browser) {
   const { document, location } = browser
   const loaded = document.getElementById('ks-analytics')
-  const accepted = readChoice(browser)
-  if (accepted !== true || !analyticsAllowed(browser)) {
+  if (!tracking(browser)) {
     try {
       for (const cookie of document.cookie.split(';')) {
         const name = cookie.trim().split('=')[0]

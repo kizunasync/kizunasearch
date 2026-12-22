@@ -8,12 +8,20 @@
 </p>
 
 <p align="center">
+  <a href="https://search.kizunasync.com"><img src="https://img.shields.io/badge/Live-search.kizunasync.com-B12665" alt="KizunaSearch website" /></a>
   <a href="https://www.npmjs.com/package/kizunasearch"><img src="https://img.shields.io/npm/v/kizunasearch" alt="npm version" /></a>
-  <a href="skills/kizunasearch/SKILL.md"><img src="https://img.shields.io/badge/skills.sh-kizunasearch-CF3F80" alt="Agent skill" /></a>
+  <a href="https://github.com/kizunasync/kizunasearch-swift"><img src="https://img.shields.io/github/v/tag/kizunasync/kizunasearch-swift?include_prereleases&amp;label=SwiftPM" alt="Swift package version" /></a>
+  <a href="https://central.sonatype.com/artifact/com.kizunasync/kizunasearch"><img src="https://img.shields.io/maven-central/v/com.kizunasync/kizunasearch?label=Kotlin" alt="Kotlin version on Maven Central" /></a>
+  <a href="https://skills.sh/kizunasync/kizunasearch"><img src="https://img.shields.io/badge/dynamic/xml?url=https://www.skills.sh/kizunasync/kizunasearch&amp;query=//span[contains(.,%27total%20installs%27)]/text()[1]&amp;label=Skills&amp;logo=vercel&amp;labelColor=000000&amp;color=0a0a0a" alt="KizunaSearch installs on skills.sh" /></a>
+  <br />
+  <a href="https://github.com/kizunasync/kizunasearch/actions/workflows/release-npm.yml"><img src="https://github.com/kizunasync/kizunasearch/actions/workflows/release-npm.yml/badge.svg?branch=main" alt="npm release status" /></a>
+  <a href="https://github.com/kizunasync/kizunasearch/actions/workflows/deploy-website.yml"><img src="https://github.com/kizunasync/kizunasearch/actions/workflows/deploy-website.yml/badge.svg?branch=main" alt="Website deployment status" /></a>
+  <a href="https://npm-stat.com/charts.html?package=kizunasearch"><img src="https://img.shields.io/npm/dm/kizunasearch" alt="Monthly npm downloads" /></a>
+  <a href="https://github.com/kizunasync/kizunasearch"><img src="https://img.shields.io/github/stars/kizunasync/kizunasearch" alt="GitHub stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kizunasync/kizunasearch" alt="Apache License 2.0" /></a>
 </p>
 
 <p align="center">
-  <a href="https://search.kizunasync.com">Website</a> ·
   <a href="https://search.kizunasync.com/examples/playground">Playground</a> ·
   <a href="https://search.kizunasync.com/studio">Studio</a> ·
   <a href="#get-started">Get started</a> ·
@@ -123,10 +131,10 @@ Before you deploy, [test with two accounts](https://search.kizunasync.com/recipe
 
 ## Set up search with an agent
 
-Install the [KizunaSearch skill](skills/kizunasearch/SKILL.md) with the [skills.sh CLI](https://skills.sh/docs/cli) in your app’s directory.
+Review the [skill instructions](skills/kizunasearch/SKILL.md), then install the [KizunaSearch skill](https://skills.sh/kizunasync/kizunasearch) from GitHub in your app’s directory.
 
 ```sh
-npx skills add https://search.kizunasync.com --skill kizunasearch
+npx skills add kizunasync/kizunasearch --skill kizunasearch
 ```
 
 Give your agent the table, the fields to search, and an example of who should see a result.

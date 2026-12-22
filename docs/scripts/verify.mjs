@@ -93,6 +93,12 @@ for (const page of index.pages) {
   }
   assert(file('llms.txt').includes(page.source))
   const html = file(slug.replace('.md', '.html'))
+  if (slug !== 'index.md' && slug !== 'studio.md') {
+    const edit = 'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/' + slug
+    assert(html.includes('href="' + edit + '"'), page.id + ' needs the correct source link')
+    assert(html.includes('Find an error? Edit this page'), page.id)
+    assert(html.includes('Star on GitHub'), page.id)
+  }
   if (page.id === 'sdk/javascript') {
     const examples = [...md.matchAll(/^\| `([a-z_]+): [^`]+` \| /gm)].map(match => match[1])
     assert.deepEqual(examples.sort(), Object.keys(tuningDefaults).sort(), 'Document each request setting in the SDK guide')
@@ -209,6 +215,8 @@ assert.match(front, /aria-label="Search nearby cafés"/)
 assert.match(front, /href="\/examples\/places#map"/)
 assert(file('examples/places.html').includes('id="map"'))
 assert(file('index.html').includes('https://kizunasync.com/'))
+assert.match(file('index.html'), /<a [^>]*(?:href="https:\/\/github\.com\/kizunasync\/kizunasearch"[^>]*class="sister"|class="sister"[^>]*href="https:\/\/github\.com\/kizunasync\/kizunasearch")/)
+assert(file('index.html').includes('Star on GitHub'))
 assert(file('index.html').includes('Wireless'))
 const visible = file('index.html').replace(/<!--[\s\S]*?-->/g,'').replace(/<\/?mark>/g,'')
 assert(visible.includes('Wireless Headphones'))

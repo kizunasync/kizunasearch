@@ -134,6 +134,11 @@ try {
   await page.setViewportSize({ width: 320, height: 740 })
   const brand = page.locator('.VPNavBarTitle .title span')
   assert(await brand.evaluate(label => label.scrollWidth <= label.clientWidth + 1))
+  const header = page.locator('header.VPNav')
+  await header.getByRole('button', { name: 'Menu', exact: true }).click()
+  const star = header.getByRole('link', { name: 'Star on GitHub' })
+  await star.waitFor()
+  assert.equal(await star.getAttribute('href'), 'https://github.com/kizunasync/kizunasearch')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log('Guide assets and small-screen navigation passed')
 

@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 import { X } from '@lucide/vue'
-import { analyticsAllowed, readChoice, saveChoice, syncAnalytics } from './analytics.mjs'
+import { analyticsAllowed, grantChoice, privacySignal, promptForConsent, readChoice, saveChoice, syncAnalytics } from './analytics.mjs'
 
 const { page } = useData()
 const visible = ref(false)
@@ -16,7 +16,7 @@ function refresh() {
   const allowed = analyticsAllowed(window)
   stored.value = readChoice(window)
   limited.value = !allowed
-  automatic.value = allowed && stored.value === null
+  automatic.value = promptForConsent(window)
   visible.value = automatic.value
   syncAnalytics(window)
 }
@@ -29,8 +29,14 @@ function open(event) {
 }
 
 function choose(accepted) {
-  const saved = saveChoice(window, accepted)
+  const saved = accepted ? grantChoice(window) : saveChoice(window, false)
   if (!saved && accepted) {
+    if (privacySignal(window)) {
+      visible.value = false
+      syncAnalytics(window)
+      trigger?.focus()
+      return
+    }
     unavailable.value = 'Your browser couldn’t save that choice.'
     return
   }

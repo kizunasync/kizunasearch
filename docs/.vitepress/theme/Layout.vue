@@ -101,7 +101,13 @@ watch(() => page.value.relativePath, async () => {
     <DocsSearch class="compact-doc-search" />
   </Studio>
   <DocsLayout v-else-if="!frontmatter.home">
-    <template #nav-bar-content-after><ks-appearance class="docs-appearance" /></template>
+    <template #nav-bar-content-after>
+      <a class="star-nav" href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub</a>
+      <ks-appearance class="docs-appearance" />
+    </template>
+    <template #nav-screen-content-after>
+      <a class="star-mobile" href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub <ArrowUpRight :size="16" /></a>
+    </template>
     <template #doc-after>
       <div class="legal-links">
         <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
@@ -118,6 +124,7 @@ watch(() => page.value.relativePath, async () => {
       </div>
     </template>
     <template #aside-outline-after>
+      <a class="edit-page" :href="'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/' + page.relativePath" target="_blank" rel="noopener">Find an error? Edit this page</a>
       <div class="doc-extra">
         <a href="/examples/playground"><Search :size="16"/>Try the playground</a>
         <a href="/studio"><ArrowRight :size="16"/>Configure search</a>
@@ -141,7 +148,7 @@ watch(() => page.value.relativePath, async () => {
         <a href="/examples/platforms" class="reference">Examples</a>
         <a class="reference" href="/agents/start">For agents</a>
       </div>
-      <a href="https://kizunasync.com/" class="sister">KizunaSync <ArrowUpRight :size="16"/></a>
+      <a href="https://github.com/kizunasync/kizunasearch" class="sister" aria-label="KizunaSearch on GitHub">GitHub <ArrowUpRight :size="16"/></a>
       <div class="nav-tools"><DocsSearch class="compact-doc-search" /><ks-appearance /></div>
     </nav>
   </header>
@@ -190,7 +197,7 @@ watch(() => page.value.relativePath, async () => {
   </main>
   <footer><div class="wrap">
     <a href="/" class="brand"><img alt="Home" width="28" height="28" src="/mark.svg">KizunaSearch</a>
-    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a>
+    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub</a>
     <div class="legal-links">
       <span>Built by <a href="https://smartsquad.io/">Smart Squad</a></span>
       <span><a href="mailto:team@smartsquad.io">Contact</a></span>

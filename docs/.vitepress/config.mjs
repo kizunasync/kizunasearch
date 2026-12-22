@@ -79,6 +79,7 @@ export default defineConfig({
       { text: 'For agents', link: '/agents/start', activeMatch: '^/agents/' },
       { text: 'KizunaSync', link: 'https://kizunasync.com/' }
     ],
+    editLink: { pattern: 'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/:path', text: 'Find an error? Edit this page' },
     outline: { level: [2, 3], label: 'On this page' },
     search: { provider: 'local', options: { miniSearch: { searchOptions: { fuzzy: 0.22, prefix: true } } } },
     docFooter: { prev: 'Previous', next: 'Next' }
