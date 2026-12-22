@@ -92,7 +92,20 @@ async function checkSections(width) {
   await hash(question)
   await page.mouse.wheel(0, 24)
   await page.waitForFunction(() => document.querySelector('.faq-card').open)
-  await page.reload({ waitUntil: 'networkidle' })
+  // Let layout settle before Chromium restores the old scroll position on page show.
+  const icon = Promise.withResolvers()
+  await page.route(origin + '/mark.svg', async route => {
+    await icon.promise
+    await route.fallback()
+  }, { times: 1 })
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await landed(question)
+  } finally {
+    icon.resolve()
+  }
+  await page.waitForLoadState('networkidle')
   await landed(question)
   assert(await answer.locator('p').isVisible())
   await answer.locator('summary').click()

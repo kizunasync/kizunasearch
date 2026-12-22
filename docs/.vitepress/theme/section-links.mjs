@@ -80,6 +80,19 @@ export function trackSections(root, { initial = true } = {}) {
     if (settledY !== undefined) settledY = scrollY
   }
 
+  // Browsers can restore the old offset after pageshow or a quick Back and Forward.
+  function alignAfterRestore() {
+    if (!landing) return
+    clearTimeout(timer)
+    settledY = undefined
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => {
+      frame = undefined
+      alignLanding()
+      onScroll()
+    })
+  }
+
   function navigate(event) {
     cancelAnimationFrame(frame)
     frame = undefined
@@ -89,14 +102,8 @@ export function trackSections(root, { initial = true } = {}) {
     }
     landing = fragmentTarget()
     if (!landing) return
-    onScroll()
-    // A previous route can restore its scroll position after a quick Back and Forward.
-    if (event?.type === 'hashchange' && !history.state?.scrollPosition) {
-      frame = requestAnimationFrame(() => {
-        frame = undefined
-        alignLanding()
-      })
-    }
+    if (event?.type === 'hashchange' && !history.state?.scrollPosition) alignAfterRestore()
+    else onScroll()
   }
 
   function onResize() {
@@ -110,6 +117,9 @@ export function trackSections(root, { initial = true } = {}) {
   navigate()
   const observer = new ResizeObserver(onResize)
   observer.observe(root)
+  if (initial && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+    window.addEventListener('pageshow', alignAfterRestore, { once: true, signal })
+  }
   window.addEventListener('scroll', onScroll, { passive: true, signal })
   window.addEventListener('hashchange', navigate, { signal })
   window.addEventListener('popstate', navigate, { signal })
