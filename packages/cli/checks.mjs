@@ -1,27 +1,35 @@
 import { features } from './advanced.mjs'
 import { marker, searchIndex, signature } from './lifecycle.mjs'
-import { fieldType, plan } from './planner.mjs'
+import { fieldType, isGeography, isVector, plan } from './planner.mjs'
 import { wordColumn } from './tiers.mjs'
 
 const inputColumns = c => [...new Set([c.key, ...c.search, ...c.return, ...Object.keys(c.where ?? {}), c.vector, c.geo].filter(Boolean))]
 const check = (id, ok, hint) => ({ id, status: ok ? 'passed' : 'failed', ...(ok ? {} : { hint }) })
 
-export function schemaChecks(table, config) {
+export function columnChecks(table, config) {
   const columns = new Map(table.columns.map(c => [c.name, c.type]))
-  const checks = [
+  return inputColumns(config).map(name => {
+    const type = columns.get(name)
+    const id = 'column.' + name
+    if (!columns.has(name)) return check(id, false, 'The catalog has no column named ' + name + '.')
+    if (config.search.includes(name) && fieldType(type)?.type !== config.types[name]) {
+      return check(id, false, 'The search type for ' + name + ' differs from the catalog. Check the column type and refresh the schema.')
+    }
+    if (Object.hasOwn(config.where ?? {}, name) && fieldType(type)?.type !== 'bool') {
+      return check(id, false, 'The fixed filter needs a boolean column named ' + name + '.')
+    }
+    if (name === config.vector && !isVector(type)) return check(id, false, 'Choose a vector column for ' + name + '.')
+    if (name === config.geo && !isGeography(type)) return check(id, false, 'Choose a geography point for ' + name + '.')
+    return check(id, true)
+  })
+}
+
+export function schemaChecks(table, config) {
+  return [
     check('row_security', table.rls === true, 'Inspect the read policies and use the SQL Editor schema export.'),
     check('primary_key', table.key === config.key, 'Check the single primary key.'),
+    ...columnChecks(table, config),
   ]
-  for (const name of inputColumns(config)) {
-    const type = columns.get(name)
-    let ok = columns.has(name)
-    if (config.search.includes(name)) ok = ok && fieldType(type)?.type === config.types[name]
-    if (Object.hasOwn(config.where ?? {}, name)) ok = ok && fieldType(type)?.type === 'bool'
-    if (name === config.vector) ok = ok && /^(extensions\.)?vector(\(|$)/i.test(type)
-    if (name === config.geo) ok = ok && /^(extensions\.)?geography(\(|$)/i.test(type)
-    checks.push(check('column.' + name, ok, 'Review the current column name and type.'))
-  }
-  return checks
 }
 
 export function diagnosticSQL(input) {

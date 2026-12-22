@@ -9,7 +9,11 @@ Use [the setup procedure](/agents/start) to prepare the SQL. Record which projec
 
 ## Check the plan
 
-Read the CLI’s `version` and `config`. Confirm that every indexed field and every returned field was approved. If the app already had search, compare `config` with the agent’s list of the queries the app sends. The plan fails this check when a field from that list is missing from `config` and has no written exclusion that names its file and reason. For an edit, the plan also fails when `diff.unindexed` or `diff.removed` names a field the owner didn’t ask to remove, or when `config.return` leaves out an installed returned field without the owner’s request. `diff.removed` doesn’t list a returned field that stays searched. Compare the field types to the current schema. Check for existing indexes and function names, an explicit `security invoker` clause and a restricted execution grant. Default access should include `authenticated` only.
+Read the CLI’s `version` and `config`. Confirm that every indexed field and every returned field was approved. If the app already had search, compare `config` with the agent’s list of the queries the app sends. The plan fails this check when a field from that list is missing from `config` and has no written exclusion that names its file and reason.
+
+For an edit, reject any unapproved removal from `diff.unindexed`, `diff.returnRemoved` or `diff.removed`. Check `diff.returnAdded` for values a screen would receive for the first time. Compare `config.return` with the installed list if the CLI lacks these return changes.
+
+Compare the field types to the current schema. Check for existing indexes and function names, an explicit `security invoker` clause and a restricted execution grant. Default access should include `authenticated` only.
 
 ## Check the installed function
 

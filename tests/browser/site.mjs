@@ -10,17 +10,23 @@ const local = 'http://127.0.0.1:64420'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 }, colorScheme: 'light', serviceWorkers: 'block',
+  timezoneId: 'Europe/Rome',
 })
 const analytics = []
 const external = []
 const failures = []
+function clearPrivacySignals() {
+  Object.defineProperty(navigator, 'globalPrivacyControl', { value: false })
+  Object.defineProperty(navigator, 'doNotTrack', { value: null })
+}
 const page = await context.newPage()
+await page.addInitScript(clearPrivacySignals)
 page.setDefaultTimeout(7500)
 page.on('pageerror', err => failures.push(err.message))
 page.on('console', message => {
   if (/hydration.*mismatch/i.test(message.text())) failures.push(message.text())
 })
-await context.route('**/*', async route => {
+async function routePreview(route) {
   const url = new URL(route.request().url())
   if (url.origin === origin) {
     const response = await route.fetch({ url: local + url.pathname + url.search })
@@ -32,7 +38,43 @@ await context.route('**/*', async route => {
   }
   external.push(url.origin)
   return route.abort()
-})
+}
+await context.route('**/*', routePreview)
+
+async function checkDefaultAnalytics() {
+  const before = analytics.length
+  const other = await browser.newContext({ timezoneId: 'America/New_York', serviceWorkers: 'block' })
+  try {
+    await other.route('**/*', routePreview)
+    const visit = await other.newPage()
+    visit.setDefaultTimeout(7500)
+    visit.on('pageerror', err => failures.push(err.message))
+    await visit.addInitScript(clearPrivacySignals)
+    await visit.goto(origin + '/privacy', { waitUntil: 'networkidle' })
+    assert.equal(analytics.length, before + 1)
+    assert.equal(await visit.locator('.cookie-choice').count(), 0)
+    await visit.getByRole('button', { name: 'Cookie settings' }).click()
+    await visit.locator('.cookie-choice').getByText(/Analytics is on by default/).waitFor()
+    await Promise.all([visit.waitForNavigation({ waitUntil: 'networkidle' }), visit.locator('#ks-reject').click()])
+    assert.equal(await visit.locator('#ks-analytics').count(), 0)
+    assert.equal(analytics.length, before + 1)
+    await visit.addInitScript(() => {
+      const read = Storage.prototype.getItem
+      Storage.prototype.getItem = function (key) {
+        if (key === 'kizunasearch:analytics:v1') throw new DOMException('Storage blocked', 'SecurityError')
+        return read.call(this, key)
+      }
+    })
+    await visit.reload({ waitUntil: 'networkidle' })
+    await visit.getByRole('button', { name: 'Cookie settings' }).click()
+    await visit.locator('.cookie-choice').getByText(/couldn’t read your cookie settings/).waitFor()
+    assert.equal(await visit.locator('#ks-analytics').count(), 0)
+    assert.equal(analytics.length, before + 1)
+  } finally {
+    await other.unrouteAll({ behavior: 'wait' })
+    await other.close()
+  }
+}
 
 const go = async route => {
   await page.goto(origin + route, { waitUntil: 'networkidle' })
@@ -72,6 +114,14 @@ async function checkPaletteFooter() {
 }
 
 try {
+  const privatePage = await context.newPage()
+  await privatePage.addInitScript(() =>
+    Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
+  await privatePage.goto(origin + '/', { waitUntil: 'networkidle' })
+  assert.equal(await privatePage.locator('.cookie-choice, #ks-analytics').count(), 0)
+  assert.equal(analytics.length, 0)
+  await privatePage.close()
+
   await go('/')
   await page.locator('.cookie-choice').waitFor()
   const contact = '.legal-links a[href="mailto:team@smartsquad.io"]'
@@ -97,10 +147,38 @@ try {
   await go('/privacy')
   assert.equal(analytics.length, 2)
   await click('.legal-links button')
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = write
+      throw new DOMException('Storage is read only', 'QuotaExceededError')
+    }
+  })
+  await click('#ks-reject')
+  await page.getByRole('alert').filter({ hasText: 'Analytics is off on this page' }).waitFor()
+  assert.equal(await page.evaluate(() => window.dataLayer.at(-1)[2].analytics_storage), 'denied')
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), click('#ks-reject')])
   assert.equal(await page.evaluate(() => window.ksTestTag), undefined)
   assert.equal(analytics.length, 2)
-  console.log('Consent, private routes and withdrawal passed')
+  await checkDefaultAnalytics()
+  console.log('Consent, regional defaults, private routes and withdrawal passed')
+
+  await go('/setup/schema')
+  const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.endsWith('.js')).map(entry => new URL(entry.name).pathname))
+  assert(scripts.length > 0)
+  assert(!scripts.some(name => /\/(?:QuickExamples|FullExamples|SearchComparison|HomeExamples|Studio)\./.test(name)))
+  assert.equal(await page.locator('link[rel="prefetch"]').count(), 0)
+  await page.setViewportSize({ width: 320, height: 740 })
+  const brand = page.locator('.VPNavBarTitle .title span')
+  assert(await brand.evaluate(label => label.scrollWidth <= label.clientWidth + 1))
+  const header = page.locator('header.VPNav')
+  await header.getByRole('button', { name: 'Menu', exact: true }).click()
+  const star = header.getByRole('link', { name: 'Star on GitHub' })
+  await star.waitFor()
+  assert.equal(await star.getAttribute('href'), 'https://github.com/kizunasync/kizunasearch')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  console.log('Guide assets and small-screen navigation passed')
 
   await go('/')
   await accessibility('home-light')
@@ -462,7 +540,10 @@ try {
   await page.locator('summary').filter({ hasText: 'Matching mode' }).click()
   await page.getByLabel('Enable custom matching').check()
   await accessibility('studio-settings')
-  console.log('Linked map and result hover, Studio import and column editor passed')
+  await page.getByRole('button', { name: 'Review SQL' }).click()
+  await page.getByRole('region', { name: 'Generated migration SQL' }).waitFor()
+  await accessibility('studio-review')
+  console.log('Linked map and result hover, Studio import, column editor and migration review passed')
 
   await page.setViewportSize({ width: 390, height: 844 })
   for (const route of ['/', '/compare', '/faq', '/studio', '/intro', '/clients/swift', '/examples/playground', '/examples/places', '/examples/cmdk', '/demos/cmdk']) {
@@ -504,10 +585,11 @@ try {
   assert.deepEqual(Object.values(audit).flat(), [], 'Found accessibility violations')
   assert.deepEqual(external, [])
   assert.deepEqual(failures, [])
-  assert.equal(analytics.length, 2)
+  assert.equal(analytics.length, 3)
   console.log('Mobile overflow and external request checks passed')
 } finally {
   if (process.env.KS_SHOTS) await writeFile(process.env.KS_SHOTS + '/axe.json', JSON.stringify(audit, null, 2))
   if (failures.length || external.length) console.log({ failures, external })
+  await context.unrouteAll({ behavior: 'wait' })
   await browser.close()
 }

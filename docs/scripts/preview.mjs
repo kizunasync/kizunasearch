@@ -1,11 +1,13 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { extname } from 'node:path'
+import { extname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { demoApi } from './demo-api.mjs'
 import { placesEndpoint } from '../api/places.js'
 import { localEncoder } from './embed.mjs'
 import { catalogEndpoint } from '../api/catalog.js'
 
+const dist = process.env.KIZUNASEARCH_PREVIEW_DIST || fileURLToPath(new URL('../.vitepress/dist/', import.meta.url))
 let serve = demoApi()
 if (process.argv.includes('--database')) {
   const { startFixture } = await import('../../examples/cmdk/demo/database.mjs')
@@ -37,7 +39,7 @@ const server = createServer(async(req,res)=>{
     await serve(req, res, async () => {
       if (!/^\/[a-z0-9_@./-]*$/i.test(path) || path.includes('..')) return res.writeHead(404).end()
       const file = path === '/' ? '/index.html' : extname(path) ? path : path + '.html'
-      const data = await readFile(new URL('../.vitepress/dist'+file,import.meta.url))
+      const data = await readFile(join(dist, file))
       res.setHeader('Content-Type',types[extname(file).slice(1)] ?? 'text/plain')
       res.end(data)
     })

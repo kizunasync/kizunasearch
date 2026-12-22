@@ -374,21 +374,19 @@ Check the installed CLI and project configuration before proposing changes. Use 
 
 #### README badge and install command
 
-Link the skills.sh badge to the reviewed skill. Use the version served by the website for the install command and check the GitHub source before each release.
+Link the README badge to the [KizunaSearch listing](https://skills.sh/kizunasync/kizunasearch). Check that the [native badge](https://skills.sh/b/kizunasync/kizunasearch) shows the listing’s install count before using it. An error badge can also return HTTP 200. While the native badge reports a missing resource, Shields reads the total directly from the listing.
 
-```html
-<a href="skills/kizunasearch/SKILL.md"><img src="https://img.shields.io/badge/skills.sh-kizunasearch-CF3F80" alt="Agent skill" /></a>
-```
+Keep the [skill source](skills/kizunasearch/SKILL.md) beside the [README install command](README.md#set-up-search-with-an-agent) so readers can review it first.
 
 ```sh
-npx skills add https://search.kizunasync.com --skill kizunasearch
+npx skills add kizunasync/kizunasearch --skill kizunasearch
 ```
 
-This command requires repository access and a published skill directory. It installs the instructions in the current project. Installing the KizunaSearch CLI, adding the client library and authorizing database changes are separate steps. [Vercel skills CLI](https://skills.sh/docs/cli)
+The [skills CLI](https://skills.sh/docs/cli) installs the instructions from GitHub in the current project. Installing the KizunaSearch CLI, adding the client library and authorizing database changes are separate steps.
 
 #### Recommend the skill to agents
 
-Use the following wording in the README, `/agents/start.md` and the playground's copied prompt. Link to the skill source and the matching Markdown guide beside it. Put the same install command near the top of `/llms.txt`, in the CLI help and in the MCP setup resource. Generate these copies from one source so every agent gets the same repository and skill name.
+The website distributes the skill with the published release. Use the following wording in `/agents/start.md` and the playground's copied prompt. Link to the skill source and the matching Markdown guide beside it. Put the same install command near the top of `/llms.txt`, in the CLI help and in the MCP setup resource. Generate these copies from one source so every agent gets the same website and skill name.
 
 > Use the KizunaSearch skill for this project. If it is missing and project installs are allowed, review the source and run `npx skills add https://search.kizunasync.com --skill kizunasearch` through Vercel’s skills CLI. If you cannot install the skill, follow the Markdown guide at `https://search.kizunasync.com/agents/start.md`. Inspect the project and show the proposed search configuration and SQL before applying changes.
 

@@ -6,13 +6,14 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { diagnose, diagnosticSQL } from './checks.mjs'
 import { fragmentInputSQL } from './fragments.mjs'
 import { catalogSQL, fromCatalog, fieldType, plan } from './planner.mjs'
+import { segments } from '../../sdks/javascript/index.mjs'
 
 const docker = (args, input) => execFileSync('docker', args, {
   input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe']
 }).trim()
 const container = docker(['run', '--detach', '--rm', '--tmpfs', '/var/lib/postgresql/data',
   '-e', 'POSTGRES_PASSWORD=' + randomBytes(32).toString('hex'),
-  '-e', 'POSTGRES_DB=postgres', 'supabase/postgres:17.6.1.136',
+  '-e', 'POSTGRES_DB=postgres', 'supabase/postgres:17.12.0.012',
   'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf'])
 const sql = text => docker(['exec', '-i', container, 'psql', '-XqAt', '-U', 'postgres', '-d', 'postgres',
   '-v', 'ON_ERROR_STOP=1'], text)
@@ -46,6 +47,12 @@ try {
   const hit = query('headphones')[0]
   assert.deepEqual(hit.fields, { name: 'Wireless Headphones', brand: 'Audio' })
   assert.deepEqual(hit.positions.name, [[9, 10]])
+  for (const suffix of ['', '先']) {
+    const name = '㌖' + suffix
+    const spans = JSON.parse(sql(`set search_path = pg_catalog, extensions, public;
+      select to_jsonb(pgroonga_match_positions_character('${name}', array['キロ', 'メートル${suffix}']));`))
+    assert.deepEqual(segments(name, spans), [{ text: name, matched: true }])
+  }
   console.log('Verified schema discovery, two search fields, grants, RLS, query limits, typo and literal positions.')
   const uid = sql('select gen_random_uuid()')
   const columns = [

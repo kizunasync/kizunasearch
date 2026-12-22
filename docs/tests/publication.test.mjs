@@ -6,7 +6,7 @@ import test from 'node:test'
 import { version } from '../generated/release.mjs'
 import { publishedPages } from '../scripts/publication.mjs'
 import { publicHtml } from '../scripts/public-html.mjs'
-import { skillArchive } from '../scripts/skill-references.mjs'
+import { archive } from '../scripts/archive.mjs'
 import { organization } from '../shared/organization.mjs'
 
 const page = (name, app = 'new', content = 'current') =>
@@ -85,21 +85,27 @@ test('protects every published package command and legal contact from email rewr
   }
 })
 
-test('skill archive bytes depend on content and ignore checkout timestamps and modes', () => {
+for (const compress of [true, false]) test('archive ignores checkout timestamps and modes with compression ' + compress, () => {
   const root = mkdtempSync(join(tmpdir(), 'ks-skill-archive-'))
   const source = join(root, 'source')
   mkdirSync(join(source, 'references'), { recursive: true })
   const files = ['SKILL.md', 'references/setup.md']
   for (const name of files) writeFileSync(join(source, name), name + '\n')
-  const original = skillArchive(files, source, join(root, 'original'))
+  const build = name => archive(join(root, name), [
+    [source, [files[0]]], [source, [files[1]]],
+  ], { compress })
+  const original = build('original')
   for (const [index, [year, mode]] of [[1985, 0o600], [2005, 0o644], [2030, 0o755]].entries()) {
     const modified = new Date(Date.UTC(year, 0, 1))
     for (const name of files) {
       chmodSync(join(source, name), mode)
       utimesSync(join(source, name), modified, modified)
     }
-    assert.deepEqual(skillArchive(files, source, join(root, String(index))), original)
+    assert.deepEqual(build(String(index)), original)
   }
   writeFileSync(join(source, files[1]), 'changed\n')
-  assert.notDeepEqual(skillArchive(files, source, join(root, 'changed')), original)
+  assert.notDeepEqual(build('changed'), original)
+  for (const names of [['../outside'], ['/absolute'], ['-r'], [files[0], files[0]]]) {
+    assert.throws(() => archive(join(root, 'invalid'), [[source, names]]), /Invalid or repeated/)
+  }
 })

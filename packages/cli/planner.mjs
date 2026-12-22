@@ -61,6 +61,12 @@ export function fieldType(name) {
   if (spec?.type !== 'numeric' || !raw.includes('(')) return spec
 }
 const scalarText = type => type === 'text' || type === 'varchar'
+// Catalogs that omit type modifiers leave dimensions and SRID to the migration.
+export const isGeography = type => /^(?:extensions\.)?geography(?:\(\s*point\s*(?:,\s*4326\s*)?\))?$/i.test(type)
+export function isVector(type) {
+  const match = /^(?:extensions\.)?vector(?:\(([1-9]\d*)\))?$/i.exec(type)
+  return !!match && (!match[1] || Number(match[1]) <= 2000)
+}
 const ordered = type => ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'timestamp', 'timestamptz'].includes(type)
 
 // PGroonga 3.2.5 writes eight bytes to a four-byte float4 index. Widen both sides losslessly.
@@ -116,6 +122,10 @@ export function fromCatalog(value) {
     Array.isArray(t.columns) && t.columns.every(c =>
       typeof c?.name === 'string' && typeof c.type === 'string'))) {
     throw Error('Copy the tables JSON from the schema query. It must contain at least one public table.')
+  }
+  if (new Set(tables.map(t => t.name)).size !== tables.length ||
+      tables.some(t => new Set(t.columns.map(c => c.name)).size !== t.columns.length)) {
+    throw Error('The catalog repeats a table or column name. Export the schema again.')
   }
   return tables.map(t => {
     const table = {
@@ -238,17 +248,20 @@ export function plan(input, operation = 'setup', previous = null) {
   const {table, key, search} = config
   const old = operation === 'setup' ? null : canonical(previous ?? (operation === 'delete' ? input : {})).config
   if (old && old.table !== table) throw Error('Choose the same table for both configurations.')
-  const {fields, highlights, added, removed, changed} = compile(config, old)
+  const {fields, highlights, added, removed, indexed, unindexed, returnAdded, returnRemoved, changed} = compile(config, old)
   const extra = features(config)
   const args = signature()
   const diff = {
-    added, removed, changed: changed || JSON.stringify(config) !== JSON.stringify(old),
-    indexed: search.filter(field => !old?.search.includes(field)),
-    unindexed: old?.search.filter(field => !search.includes(field)) ?? []
+    added, removed, indexed, unindexed, returnAdded, returnRemoved,
+    changed: changed || JSON.stringify(config) !== JSON.stringify(old)
   }
   const cleanup = old ? removal(old, features(old)) : ''
   const opening = "begin;\nset local lock_timeout = '3s';\nset local search_path = pg_catalog, extensions;"
-  if (operation === 'delete') return { config: old, rpc, operation, diff: {added: [], removed: [...new Set([...old.search,...old.return])], indexed: [], unindexed: old.search, changed: true},
+  if (operation === 'delete') return { config: old, rpc, operation,
+    diff: {
+      added: [], removed: [...new Set([...old.search, ...old.return])],
+      indexed: [], unindexed: old.search, returnAdded: [], returnRemoved: old.return, changed: true
+    },
     sql: opening + '\n' + cleanup + '\ncommit;\n', snippet: '' }
   const indexes = specs.map(s => {
     const expression = indexedValue('"' + s.name + '"', s.type)

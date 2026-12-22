@@ -71,7 +71,17 @@ bunx kizunasearch edit --catalog latest.json --table products \
 
 :::
 
-The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Before you review the SQL, check that `diff.unindexed` lists only the fields you stopped searching and `diff.removed` only the fields you dropped from both lists. A field you still search but no longer return appears in neither, so compare the `return` list in the plan’s `config` with the one `info` shows. After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
+The list after `--search` replaces the previous selection, and the list after `--return` works the same way. Omit a flag to keep its current fields. Review the field changes in Studio or add `--json` to inspect the CLI’s `diff`.
+
+| What changes | Added fields | Removed fields |
+| --- | --- | --- |
+| A query can match the field. | `diff.indexed` | `diff.unindexed` |
+| Each hit includes the field in `fields`. | `diff.returnAdded` | `diff.returnRemoved` |
+| The field belongs to at least one of the two lists. | `diff.added` | `diff.removed` |
+
+If you keep `brand` in Search and clear **In results**, only `diff.returnRemoved` lists `brand`. A shopper can still find a product by brand, but a screen that reads `hit.fields.brand` loses its label. With an older CLI, compare `config.return` with the installed `return` list yourself.
+
+After you apply the change, search for a word that only appears in a brand, then try a product name that worked before. Use a second account to check that private rows stay private.
 
 ## Upgrade an earlier installation
 

@@ -54,6 +54,10 @@ pub struct Plan {
     highlights: Vec<ColumnName>,
     added: Vec<ColumnName>,
     removed: Vec<ColumnName>,
+    indexed: Vec<ColumnName>,
+    unindexed: Vec<ColumnName>,
+    return_added: Vec<ColumnName>,
+    return_removed: Vec<ColumnName>,
     changed: bool,
 }
 
@@ -92,6 +96,30 @@ impl Plan {
     #[must_use]
     pub fn removed(&self) -> &[ColumnName] {
         &self.removed
+    }
+
+    /// Newly searchable columns in the current search order.
+    #[must_use]
+    pub fn indexed(&self) -> &[ColumnName] {
+        &self.indexed
+    }
+
+    /// Columns that stop matching queries, in the previous search order.
+    #[must_use]
+    pub fn unindexed(&self) -> &[ColumnName] {
+        &self.unindexed
+    }
+
+    /// Fields each hit gains, including columns that were already searchable.
+    #[must_use]
+    pub fn return_added(&self) -> &[ColumnName] {
+        &self.return_added
+    }
+
+    /// Fields each hit loses, including columns that remain searchable.
+    #[must_use]
+    pub fn return_removed(&self) -> &[ColumnName] {
+        &self.return_removed
     }
 
     /// Whether this draft differs from the previous one.
@@ -159,6 +187,7 @@ struct Options {
     tuning: Option<tuning::Tuning>,
 }
 
+#[derive(Eq, PartialEq)]
 struct Validated {
     table: TableName,
     key: ColumnName,
@@ -182,12 +211,38 @@ struct IndexBody<'a> {
 #[derive(Serialize)]
 struct SuccessBody<'a> {
     ok: bool,
-    indexes: Vec<IndexBody<'a>>,
-    fields: Vec<&'a str>,
-    highlights: Vec<&'a str>,
-    added: Vec<&'a str>,
-    removed: Vec<&'a str>,
+    #[serde(serialize_with = "serialize_indexes")]
+    indexes: &'a [Index],
+    fields: Names<'a>,
+    highlights: Names<'a>,
+    added: Names<'a>,
+    removed: Names<'a>,
+    indexed: Names<'a>,
+    unindexed: Names<'a>,
+    #[serde(rename = "returnAdded")]
+    return_added: Names<'a>,
+    #[serde(rename = "returnRemoved")]
+    return_removed: Names<'a>,
     changed: bool,
+}
+
+struct Names<'a>(&'a [ColumnName]);
+
+impl Serialize for Names<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(ColumnName::as_str))
+    }
+}
+
+fn serialize_indexes<S: serde::Serializer>(
+    indexes: &[Index],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(indexes.iter().map(|index| IndexBody {
+        column: index.column().as_str(),
+        data_type: index.data_type().as_str(),
+        weight: (index.weight() != 1).then_some(index.weight()),
+    }))
 }
 
 /// Validates planner input and returns the projection and diff.
@@ -254,7 +309,8 @@ pub fn plan(input: &[u8]) -> Result<Plan, PlanError> {
 ///
 /// # Allocation
 ///
-/// Allocates the response string. When the serialized plan would exceed
+/// Serializes borrowed lists directly into the response string.
+/// When the serialized plan would exceed
 /// [`MAX_RESPONSE_BYTES`], the response is an error object instead.
 #[must_use]
 pub fn response_json(input: &[u8]) -> String {
@@ -279,29 +335,20 @@ fn bounded_json(json: String) -> String {
 }
 
 fn serialize_plan(plan: &Plan) -> String {
-    let indexes = plan
-        .indexes()
-        .iter()
-        .map(|index| IndexBody {
-            column: index.column().as_str(),
-            data_type: index.data_type().as_str(),
-            weight: (index.weight() != 1).then_some(index.weight()),
-        })
-        .collect();
     let body = SuccessBody {
         ok: true,
-        indexes,
-        fields: name_refs(plan.fields()),
-        highlights: name_refs(plan.highlights()),
-        added: name_refs(plan.added()),
-        removed: name_refs(plan.removed()),
+        indexes: plan.indexes(),
+        fields: Names(plan.fields()),
+        highlights: Names(plan.highlights()),
+        added: Names(plan.added()),
+        removed: Names(plan.removed()),
+        indexed: Names(plan.indexed()),
+        unindexed: Names(plan.unindexed()),
+        return_added: Names(plan.return_added()),
+        return_removed: Names(plan.return_removed()),
         changed: plan.changed(),
     };
     serde_json::to_string(&body).unwrap_or_else(|_| FALLBACK_JSON.to_owned())
-}
-
-fn name_refs(names: &[ColumnName]) -> Vec<&str> {
-    names.iter().map(ColumnName::as_str).collect()
 }
 
 fn classify_de(error: &serde_json::Error) -> ErrorKind {
@@ -559,27 +606,32 @@ fn into_plan(current: Validated, previous: Option<Validated>) -> Plan {
     }
     debug_assert_eq!(indexes.len(), current.search.len());
     let highlights = highlights_of(&current);
-    let current_columns = diff_columns(&current);
-    let (added, removed, changed) = match &previous {
-        None => (current_columns, Vec::new(), true),
+    let changed = previous.as_ref() != Some(&current);
+    let (added, removed) = match &previous {
+        None => (diff_columns(&current), Vec::new()),
+        Some(prev)
+            if prev.search == current.search && prev.return_fields == current.return_fields =>
+        {
+            (Vec::new(), Vec::new())
+        }
         Some(prev) => {
+            let current_columns = diff_columns(&current);
             let previous_columns = diff_columns(prev);
             let added = difference(&current_columns, &previous_columns);
             let removed = difference(&previous_columns, &current_columns);
-            let changed = !added.is_empty()
-                || !removed.is_empty()
-                || current.key != prev.key
-                || current.search != prev.search
-                || current.types != prev.types
-                || current.weights != prev.weights
-                || current.options != prev.options
-                || current.return_fields != prev.return_fields
-                || current.roles != prev.roles;
-            (added, removed, changed)
+            (added, removed)
         }
+    };
+    let (old_search, old_return) = match &previous {
+        Some(prev) => (prev.search.as_slice(), prev.return_fields.as_slice()),
+        None => (&[][..], &[][..]),
     };
     Plan {
         indexes,
+        indexed: difference(&current.search, old_search),
+        unindexed: difference(old_search, &current.search),
+        return_added: difference(&current.return_fields, old_return),
+        return_removed: difference(old_return, &current.return_fields),
         fields: current.return_fields,
         highlights,
         added,
@@ -616,6 +668,9 @@ fn diff_columns(config: &Validated) -> Vec<ColumnName> {
 }
 
 fn difference(source: &[ColumnName], other: &[ColumnName]) -> Vec<ColumnName> {
+    if source == other {
+        return Vec::new();
+    }
     let mut names = Vec::with_capacity(source.len());
     for name in source {
         if !other.contains(name) {

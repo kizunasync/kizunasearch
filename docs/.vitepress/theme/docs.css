@@ -43,6 +43,11 @@
 .vp-doc img { border-radius: 14px; border: 1px solid var(--vp-c-divider) }
 .vp-doc th, .vp-doc td { vertical-align: top; padding: 10px 14px }
 .vp-doc .custom-block { border-radius: 10px; font-size: 15px }
+.edit-page { display: flex; align-items: center; gap: 7px; margin-top: 18px; color: var(--vp-c-brand-1); font-weight: 690; font-size: 13px }
+.star-nav { margin-inline-start: 20px; color: var(--vp-c-text-1); font-size: 13px; font-weight: 680; white-space: nowrap; }
+.star-mobile { display: flex; align-items: center; gap: 6px; padding-block: 14px; font-weight: 650; }
+.star-nav:hover, .star-mobile:hover { color: var(--vp-c-brand-1); }
+@media (max-width: 767px) { .star-nav { display: none } }
 .doc-toolbar, .doc-toolbar > *, .doc-extra a { display: flex; align-items: center; gap: 7px }
 .doc-toolbar { flex-wrap:wrap;row-gap:12px;margin-bottom: 22px; justify-content: space-between; font-size: 13px; font-weight: 660 }
 .doc-toolbar span { border-radius: 6px; background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); padding: 4px 9px }
@@ -104,6 +109,7 @@
 @media(max-width:580px){ .doc-toolbar{column-gap:12px} .doc-toolbar > span{display:none} }
 
 @media (max-width: 374px) {
+  .VPNavBar .wrapper > .container { max-width: 100% }
   .VPNavBarTitle .title { font-size:16px }
   .VPNavBarTitle .title .logo { height:24px; margin-inline-end:6px }
   .vp-doc .vp-code-group .tabs label { padding-inline:7px; font-size:12px }

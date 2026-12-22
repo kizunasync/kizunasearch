@@ -1,4 +1,5 @@
-import { prepareSkill, skillArchive } from './skill-references.mjs'
+import { prepareSkill } from './skill-references.mjs'
+import { archive } from './archive.mjs'
 import { preparePlaces } from './places.mjs'
 import { productConfig, tunedProductConfig, priceFor } from '../shared/product-config.mjs'
 import { plan } from '../../packages/cli/planner.mjs'
@@ -42,10 +43,9 @@ copyFileSync(client + 'index.mjs', root + 'docs/generated/sdk.mjs')
 for (const file of ['index.mjs', 'index.d.ts']) {
   copyFileSync(client + file, root + 'packages/cli/' + file)
 }
-const archive = execFileSync('zip', ['-X', '-q', '-', ...files], { cwd: example })
-const target = assets + 'downloads/kizunasearch-cmdk.zip'
-writeFileSync(target, archive)
-execFileSync('zip', ['-X', '-q', '-j', target, root + 'LICENSE'])
+const stage = root + 'docs/generated/archives/'
+writeFileSync(assets + 'downloads/kizunasearch-cmdk.zip',
+  archive(stage + 'cmdk', [[example, files], [root, ['LICENSE']]]))
 copyFileSync(example + 'preview.png', assets + 'cmdk.png')
 
 const demoPath = root + 'docs/generated/catalog/'
@@ -64,9 +64,8 @@ for (const [name, config] of [['products', productConfig], ['products-tuned', tu
 }
 copyFileSync(root + 'LICENSE', demoPath + 'LICENSE')
 copyFileSync(root + 'docs/shared/catalog-readme.md', demoPath + 'README.md')
-writeFileSync(assets + 'downloads/kizunasearch-catalog.zip', execFileSync('zip', [
-  '-X', '-q', '-', 'README.md', 'LICENSE', 'catalog.sql', 'products.sql', 'products.json', 'products-tuned.sql', 'products-tuned.json',
-], { cwd: demoPath }))
+const catalogFiles = ['README.md', 'LICENSE', 'catalog.sql', 'products.sql', 'products.json', 'products-tuned.sql', 'products-tuned.json']
+writeFileSync(assets + 'downloads/kizunasearch-catalog.zip', archive(stage + 'catalog', [[demoPath, catalogFiles]]))
 
 preparePlaces(root, assets)
 
@@ -98,9 +97,9 @@ for (const { id } of platforms) {
   writeFileSync(download + folder + file, source + '\n')
   setupFiles.push(folder + file)
 }
-writeFileSync(bundle, execFileSync('zip', ['-X', '-q', '-', ...platformFiles], { cwd: platformRoot }))
-execFileSync('zip', ['-X', '-q', bundle, ...setupFiles], { cwd: download })
-execFileSync('zip', ['-X', '-q', '-j', bundle, root + 'LICENSE'])
+writeFileSync(bundle, archive(stage + 'platforms', [
+  [platformRoot, platformFiles], [download, setupFiles], [root, ['LICENSE']],
+]))
 
 copyFileSync(root + 'skills/kizunasearch/SKILL.md', cli + 'SKILL.md')
 const manual = pages.map(({slug,label}) => {
@@ -111,4 +110,4 @@ writeFileSync(cli + 'manual.json', JSON.stringify(manual) + '\n')
 
 const skillFiles = prepareSkill(manual, JSON.parse(readFileSync(cli + 'package.json', 'utf8')).version, process.argv.includes('--write-skill'))
 writeFileSync(assets + 'downloads/kizunasearch-skill.zip',
-  skillArchive(skillFiles, root + 'skills/kizunasearch', root + 'docs/generated/agent-skill'))
+  archive(stage + 'skill', [[root + 'skills/kizunasearch', skillFiles]], { compress: false }))

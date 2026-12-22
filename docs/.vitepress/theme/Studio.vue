@@ -10,7 +10,7 @@ import RefreshPanel from './RefreshPanel.vue'
 import FrameworkTabs from './FrameworkTabs.vue'
 import { computed, nextTick, ref, watch, onMounted } from 'vue'
 import { ArrowRight, ArrowLeft, Copy, Database, Table2, KeyRound, CircleAlert, ShieldCheck, Download, Lock, Search, Check, Box, ChevronRight, SquareTerminal } from '@lucide/vue'
-import { catalogSQL, inspect, fieldType, plan, fromCatalog, projectURL } from '../../generated/planner.mjs'
+import { catalogSQL, inspect, fieldType, isGeography, isVector, plan, fromCatalog, projectURL } from '../../generated/planner.mjs'
 import { version } from '../../generated/release.mjs'
 
 const ready = ref(false)
@@ -130,6 +130,18 @@ const editor = computed(() => source.value.endsWith('.supabase.co')
   ? 'https://supabase.com/dashboard/project/' + new URL(source.value).hostname.split('.')[0] + '/sql/new'
   : 'https://supabase.com/dashboard')
 const extraFeatures = computed(() => [fragments.value, geo.value, vector.value, proximity.value, filters.value].filter(Boolean).length)
+const missingColumns = computed(() => {
+  const available = new Set(active.value?.columns.map(column => column.name))
+  return [...new Set([...search.value, ...fields.value])].filter(name => !available.has(name))
+})
+
+async function omitMissingColumns() {
+  const missing = new Set(missingColumns.value)
+  search.value = search.value.filter(name => !missing.has(name))
+  fields.value = fields.value.filter(name => !missing.has(name))
+  await nextTick()
+  await focusSetting('search-columns')
+}
 
 async function focusSetting(id) {
   if (id.startsWith('weight-') && !showWeights.value) {
@@ -154,6 +166,15 @@ function configurationIssues(table) {
     add('Studio cannot use “' + table.name + '”. Choose a table whose name starts with a lowercase letter and uses up to 38 lowercase letters, digits or underscores.')
   }
   if (!key.value) add('Select the table’s primary key.', 'primary-key')
+  else if (table.key && key.value !== table.key) add('The schema lists ' + table.key + ' as the primary key. Check your selection.', 'primary-key')
+  else if (!table.columns.some(c => c.name === key.value)) add('The selected key is missing from the schema.', 'primary-key')
+  if (missingColumns.value.length) add('The schema is missing ' + missingColumns.value.join(', ') + '. Check the export or update the draft.', 'omit-missing')
+  if (geo.value && !table.columns.some(c => c.name === geo.value && isGeography(c.type))) {
+    add('Choose a geography point for location search or turn it off.', 'geo')
+  }
+  if (vector.value && !table.columns.some(c => c.name === vector.value && isVector(c.type))) {
+    add('Choose a vector column with 1 to 2,000 dimensions or turn off embeddings.', 'vector')
+  }
   if (!search.value.length) add('Select at least one column under Search.', 'search-columns')
   const columns = new Set([...search.value, ...fields.value])
   if (columns.size > 16) add('Search and In results cover ' + columns.size + ' distinct columns. The limit is 16. Review the field list before continuing.', 'search-columns')
@@ -188,6 +209,19 @@ const draft = computed(() => {
       tuning: tuning.value },
       action.value, active.value.installed)
   } catch (e) { return { issues: [{ text: e.message }] } }
+})
+const hiddenMatches = computed(() => action.value === 'edit' && draft.value.diff
+  ? draft.value.diff.returnRemoved.filter(field => draft.value.config.search.includes(field))
+  : [])
+const fieldChanges = computed(() => {
+  const { diff } = draft.value
+  if (!diff) return []
+  return [
+    { label: 'Added to Search', fields: diff.indexed },
+    { label: 'Removed from Search', fields: diff.unindexed, removed: true },
+    { label: 'Added to results', fields: diff.returnAdded },
+    { label: 'Removed from results', fields: diff.returnRemoved, removed: true },
+  ].filter(row => row.fields.length)
 })
 const drafts = new Map()
 function choose(t) {
@@ -440,7 +474,7 @@ watch(draft, () => { copied.value = '' })
                 <td><ColumnTip v-model="tip" accent :text="columnHelp(column.type)"
                   :label="'Display only for ' + column.name">Display only</ColumnTip></td>
               </template>
-              <td><input type="checkbox" :aria-label="'Search '+column.name" v-model="search" :value="column.name" :disabled="!fieldType(column.type)"></td>
+              <td><input type="checkbox" :aria-label="'Search '+column.name" v-model="search" :value="column.name" :disabled="!fieldType(column.type) && !search.includes(column.name)"></td>
               <td><input v-if="column.name===key" type="checkbox" :aria-label="'Include in results '+column.name" checked disabled>
                 <input v-else v-model="fields" :aria-label="'Include in results '+column.name" type="checkbox" :value="column.name"></td>
               <td v-if="showWeights" class="weight-cell">
@@ -452,6 +486,11 @@ watch(draft, () => { copied.value = '' })
               </td>
             </tr></tbody>
           </table></div>
+          <div v-if="missingColumns.length" class="notice">
+            The installed search uses columns missing from this schema ({{ missingColumns.join(', ') }}).
+            Check the export before removing them from this draft.
+            <button id="omit-missing" type="button" class="subtle" @click="omitMissingColumns">Remove missing columns from draft</button>
+          </div>
           <p v-if="search.some(n => n!==key && !fields.includes(n))" class="notice">A match can reveal a value even when you leave it out of the results. Only index columns the caller may read.</p>
           <h2>Search configuration</h2>
           <p class="settings-intro">Choose what the SQL function supports. Your app can then <a href="/search/matching#override-one-request">set matching rules per request</a>.</p>
@@ -489,13 +528,13 @@ watch(draft, () => { copied.value = '' })
                   <div><label for="geo">Location column</label>
                     <p>Choose a PostGIS geography point. Your app can then find cafés within 500 metres of a customer. <a href="/search/geo">Location search</a></p>
                   </div>
-                  <select id="geo" v-model="geo"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/geography/i.test(c.type))" :key="c.name">{{ c.name }}</option></select>
+                  <select id="geo" v-model="geo"><option value="">Off</option><option v-for="c in active.columns.filter(c=>isGeography(c.type))" :key="c.name">{{ c.name }}</option></select>
                 </div>
                 <div class="feature-option">
                   <div><label for="vector">Embedding column</label>
                     <p>Choose a vector column so a search for “quiet workspace” can find “peaceful study room”. Your app supplies the query embedding. <a href="/search/hybrid">Vector search</a></p>
                   </div>
-                  <select id="vector" v-model="vector"><option value="">Off</option><option v-for="c in active.columns.filter(c=>/^(extensions[.])?vector(\(|$)/i.test(c.type))" :key="c.name">{{ c.name }}</option></select>
+                  <select id="vector" v-model="vector"><option value="">Off</option><option v-for="c in active.columns.filter(c=>isVector(c.type))" :key="c.name">{{ c.name }}</option></select>
                 </div>
                 <div class="feature-option">
                   <div><label for="proximity">Word proximity</label>
@@ -556,8 +595,22 @@ watch(draft, () => { copied.value = '' })
           </div>
         </template>
         <template v-else>
-          <h1>Review your migration</h1>
-          <p>{{ source }} · public.{{ active.name }} · {{ search.length }} {{ search.length === 1 ? 'index' : 'indexes' }} · {{ roles.join(', ') }}</p>
+          <h1>{{ action === 'delete' ? 'Review search removal' : 'Review your migration' }}</h1>
+          <p>{{ source }} · public.{{ active.name }} · {{ draft.config.roles.join(', ') }}</p>
+          <p v-if="action === 'delete'" class="notice">This removes the installed functions and indexes. The table, rows and row policies stay in place.</p>
+          <div v-if="fieldChanges.length" class="field-changes" role="region" aria-labelledby="field-changes-heading">
+            <h2 id="field-changes-heading">{{ action === 'setup' ? 'Fields in this search' : 'Field changes' }}</h2>
+            <dl>
+              <div v-for="change in fieldChanges" :key="change.label" :class="{ removal: change.removed }">
+                <dt>{{ change.label }}</dt>
+                <dd><code v-for="field in change.fields" :key="field">{{ field }}</code></dd>
+              </div>
+            </dl>
+          </div>
+          <p v-else>The search and result field lists have the same members as before.</p>
+          <p v-if="hiddenMatches.length" class="notice">
+            Values in <code>{{ hiddenMatches.join(', ') }}</code> still match queries. Check which screens need those values in results.
+          </p>
           <p v-if="conditionLabel && action!=='delete'">Only rows where {{ conditionLabel }}</p>
           <p v-if="draft.config?.weights && action!=='delete'">Field weights · {{ Object.entries(selectedWeights).map(([field, weight]) => field + ' × ' + weight).join(', ') }}</p>
           <p v-if="draft.config?.tuning && action!=='delete'">This function accepts custom matching rules. {{ active.installed?.tuning ? 'It keeps the installed defaults for the columns still in Search.' : 'Your app can choose the rules for each request.' }}</p>
@@ -569,7 +622,7 @@ watch(draft, () => { copied.value = '' })
             <button @click="download(draft.rpc+'.sql',draft.sql)"><Download :size="15"/>Download SQL</button>
             <button class="primary" @click="copy(draft.sql,'sql')"><Copy :size="15"/>{{ copied==='sql'?'Copied':'Copy SQL' }}</button>
           </div>
-          <pre>{{ draft.sql }}</pre>
+          <pre role="region" aria-label="Generated migration SQL" tabindex="0">{{ draft.sql }}</pre>
           <p v-if="source==='Sample project'">You are reviewing a sample. Connect your own project to generate a migration for your actual columns.</p>
           <PairedReview v-else-if="connectedTarget" :key="active.name" :project="paired" :before="active" :draft="draft"
             :reload-error="reloadError" @download="download" @reload="refreshTable" @lock="locked=$event" />

@@ -1,9 +1,9 @@
 import { reviewFile } from './review.mjs'
 import { approval, applyWithReceipt } from './operations.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { inspect, fromCatalog, parseSearch, plan, fieldType } from './planner.mjs'
+import { inspect, fromCatalog, parseSearch, plan } from './planner.mjs'
 import { connection } from './connections.mjs'
-import { diagnose, schemaChecks } from './checks.mjs'
+import { columnChecks, diagnose, schemaChecks } from './checks.mjs'
 
 export const readJSON = async file => JSON.parse(await readFile(file, 'utf8'))
 export const split = s => s ? s.split(',').map(x => x.trim()) : []
@@ -109,15 +109,8 @@ export function prepare(operation, flags, table, config) {
     result.snippets = [chosen]
   }
   if (table) {
-    const cfg = result.config
-    for (const field of Object.keys(cfg.where ?? {})) {
-      if (fieldType(detected.find(c => c.name === field)?.type)?.type !== 'bool') {
-        throw Error('The fixed filter needs a boolean column named ' + field + '.')
-      }
-    }
-    for (const name of [key, ...cfg.search, ...cfg.return, cfg.geo, cfg.vector].filter(Boolean)) {
-      if (!detected.some(c => c.name === name)) throw Error('A configured column is missing from the table.')
-    }
+    const problem = columnChecks(table, result.config).find(item => item.status === 'failed')
+    if (problem) throw Error(problem.hint)
   }
   return result
 }

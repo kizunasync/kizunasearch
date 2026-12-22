@@ -38,6 +38,13 @@ test('standalone Studio serves the manual, examples and the same agent Markdown'
   }
   assert.match(html.get('clients/react'), /src="\/assets\/reader\.js"/)
   assert.match((await request('/assets/reader.js')).headers.get('content-type'), /javascript/)
+  const planner = readFileSync(new URL('./wasm.mjs', import.meta.url), 'utf8')
+  const module = await request('/assets/wasm.js')
+  assert.match(module.headers.get('content-type'), /javascript/)
+  assert(await module.text() === planner, 'Studio should serve the CLI planner unchanged')
+  const studio = await (await request('/assets/studio.js')).text()
+  assert(/['"]\.\/wasm\.js['"]/.test(studio), 'Studio should import the CLI planner')
+  assert(!studio.includes(planner.slice(128, 256)), 'The Studio bundle embeds a second planner')
   assert.match(html.get('clients/vue'), /createClient\(url, key\)/)
   const development = html.get('contributing/development')
   for (const image of ['og.png', 'og-animated.gif', 'github.png']) {

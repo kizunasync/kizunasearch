@@ -56,6 +56,10 @@ Each call returns up to 20 matches. With the indexed default `matching: 'fill'`,
 
 Hits arrive in [ranked order](/search/ranking#how-results-are-ordered), and the primary key breaks ties. For [nearby results](/search/geo), you can sort by distance instead. The function runs with the caller’s [existing permissions](/setup/permissions). Handle an error separately from an empty array, which means the search ran and found no visible matches.
 
+The JavaScript client on `main` rejects hits with a missing score or highlight positions outside the returned text. The client published as `0.1.1-alpha.5` can accept both, so check those fields before rendering results if you use that version.
+
+If you mock a [page](/search/pages) in a test, include `hits`, `total`, `groups`, `count_scope`, `facets` and `next_cursor`. Use `null` for the last page’s cursor.
+
 ## Check the database directly
 
 After applying the reviewed SQL, you can check that the function resolves in SQL Editor.

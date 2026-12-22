@@ -44,6 +44,43 @@ async function checkSections(width) {
     }, id)
   }
   const length = () => page.evaluate(() => history.length)
+  if (dist && width === 1440) {
+    async function followWhileLoading(chunk, id, visit, { cancel = false } = {}) {
+      const pattern = '**/assets/chunks/' + chunk + '.*.js'
+      const gate = Promise.withResolvers()
+      await page.route(pattern, async route => {
+        await gate.promise
+        await route.fallback()
+      }, { times: 1 })
+      try {
+        await Promise.all([page.waitForRequest(pattern), visit()])
+        await hash(id)
+        assert.equal(await page.locator('#' + id).count(), 0)
+        if (cancel) await page.keyboard.press('Home')
+      } finally {
+        gate.resolve()
+      }
+      if (cancel) {
+        await page.locator('#' + id).waitFor()
+        await hash('')
+        assert.equal(await page.evaluate(() => scrollY), 0)
+      } else await landed(id)
+    }
+    const openCli = async () => {
+      await page.locator('a.title[href="/"]').click()
+      await page.locator('header a[href="#cli"]').click()
+    }
+    await go('/intro')
+    await followWhileLoading('HomeExamples', 'cli', openCli, { cancel: true })
+    await go('/intro')
+    await followWhileLoading('HomeExamples', 'cli', openCli)
+    await followWhileLoading('Places', 'map', () => page.locator('a[href="/examples/places#map"]').click())
+    await followWhileLoading('ProductDemo', 'catalog', () =>
+      page.locator('a[href="/examples/playground"]').first().evaluate(link => {
+        link.hash = 'catalog'
+        link.click()
+      }))
+  }
   await go('/?pm=pnpm')
   const nearby = page.locator('.nearby-panel .ranked button').first()
   await nearby.filter({ hasText: 'Jazz club' }).waitFor()
@@ -70,10 +107,14 @@ async function checkSections(width) {
     await landed('cli')
     assert.equal(page.url(), origin + '/?pm=pnpm#cli')
     assert.equal(await length(), initial + 1)
-    await page.goBack()
-    await landed('cmdk')
-    await page.goForward()
-    await landed('cli')
+    for (let visit = 0; visit < 3; visit++) {
+      await page.goBack()
+      await landed('cmdk')
+      await page.goForward()
+      // Allow the previous route's queued scroll to run before checking the final position.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await landed('cli')
+    }
     await page.locator('#cli .cli-intro a').click()
     await page.waitForURL(origin + '/setup/cli')
     await scroll('_1-start-the-cli')
@@ -88,7 +129,20 @@ async function checkSections(width) {
   await hash(question)
   await page.mouse.wheel(0, 24)
   await page.waitForFunction(() => document.querySelector('.faq-card').open)
-  await page.reload({ waitUntil: 'networkidle' })
+  // Let layout settle before Chromium restores the old scroll position on page show.
+  const icon = Promise.withResolvers()
+  await page.route(origin + '/mark.svg', async route => {
+    await icon.promise
+    await route.fallback()
+  }, { times: 1 })
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await landed(question)
+  } finally {
+    icon.resolve()
+  }
+  await page.waitForLoadState('networkidle')
   await landed(question)
   assert(await answer.locator('p').isVisible())
   await answer.locator('summary').click()

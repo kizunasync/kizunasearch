@@ -64,6 +64,8 @@ export default defineConfig({
   description: productDescription,
   srcDir: 'site',
   cleanUrls: true,
+  // Prefetching each visible sidebar link downloads dozens of unrelated guides.
+  router: { prefetchLinks: false },
   appearance: false,
   vue: { template: { compilerOptions: { isCustomElement: tag => tag === 'ks-appearance' } } },
   themeConfig: {
@@ -77,6 +79,7 @@ export default defineConfig({
       { text: 'For agents', link: '/agents/start', activeMatch: '^/agents/' },
       { text: 'KizunaSync', link: 'https://kizunasync.com/' }
     ],
+    editLink: { pattern: 'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/:path', text: 'Find an error? Edit this page' },
     outline: { level: [2, 3], label: 'On this page' },
     search: { provider: 'local', options: { miniSearch: { searchOptions: { fuzzy: 0.22, prefix: true } } } },
     docFooter: { prev: 'Previous', next: 'Next' }
@@ -88,6 +91,7 @@ export default defineConfig({
   head: [
     ['script', { src: '/assets/appearance.js' }],
     ['link', { rel: 'stylesheet', href: '/assets/appearance.css' }],
+    ['link', { rel: 'icon', href: '/mark.png', type: 'image/png', sizes: '44x44' }],
     ['link', { rel: 'icon', href: '/mark.svg', type: 'image/svg+xml' }],
     ['link', { rel: 'alternate', href: '/llms.txt', type: 'text/plain', title: 'Agent documentation' }],
     ['meta', { name: 'theme-color', content: '#CF3F80' }],

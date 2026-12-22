@@ -163,7 +163,7 @@ console.log(data.map(hit => hit.fields.name))
 
 ## What we measured
 
-We used the [public product list](/examples/cmdk), the local KizunaSearch build, Supabase JS 2.120.0 and PostgREST 14.18. Two copies of the catalog have standard matching, one with partial words enabled. Two more use custom matching, with and without partial words. The interactive comparison shows these last two copies. We ran all 27 queries on each with Full tolerance on and off. All four use the same visibility policy.
+We used the [public product list](/examples/cmdk), the local KizunaSearch build, Supabase JS 2.120.1 and PostgREST 16.8. Two copies of the catalog have standard matching, one with partial words enabled. Two more use custom matching, with and without partial words. The interactive comparison shows these last two copies. We ran all 27 queries on each with Full tolerance on and off. All four use the same visibility policy.
 
 The tests check product IDs, highlight ranges, uppercase `OR`, a native prefix query and an unpublished row. They also compare the SDK response with the direct RPC. Query latency, index size and relevance on your data will depend on the catalog, language, indexes and workload.
 

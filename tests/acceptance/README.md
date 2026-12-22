@@ -36,20 +36,20 @@ Each comparison asserts explicit expected results for both engines. The fixture 
 
 The setup and test commands take one or more runner names. Omitting them selects every language. Python and its asynchronous client share one installation. The CLI, JavaScript and TypeScript share the npm installation.
 
-| Runners | Tools used for this release | What the consumer exercises |
+| Runners | Local test environment | What the consumer exercises |
 | --- | --- | --- |
-| `cli` | Node 24 | The installed `search` command, including `--options`, `--field` and `--page` |
-| `javascript`, `typescript` | Node 24, supabase-js 2.120.0 | The npm export, table selection, parameters and response shape |
-| `python`, `python-async` | Python with `supabase==2.34.1` | Both sync and async transports, plus the product example |
-| `dart` | Dart 3.14 | The Dart adapter and Supabase client that Flutter uses |
-| `csharp` | .NET 8 SDK | The .NET client and typed product example |
-| `kotlin` | JDK 25, Gradle 9.6, Kotlin 2.4.21 | A separate JVM application consuming the Maven artifact and README examples |
+| `cli` | Node 24 or 26 | The installed `search` command, including `--options`, `--field` and `--page` |
+| `javascript`, `typescript` | Node 24 or 26, supabase-js 2.120.1 | The npm export, table selection, parameters and response shape |
+| `python`, `python-async` | Python 3.11 or later with `supabase==2.34.3` | Both sync and async transports, plus the product example |
+| `dart` | Dart 3.14, Supabase 2.16.6 | The Dart adapter and Supabase client that Flutter uses |
+| `csharp` | .NET 8 SDK, Supabase 8.19.0 | The .NET client and typed product example |
+| `kotlin` | JDK 21, Gradle 9.8.1, Kotlin 2.5.0 | A separate JVM application consuming the Maven artifact and README examples |
 | `swift` | macOS, Swift 6.4 | Swift Package Manager, the SwiftUI view and both README examples |
 
 Set `GRADLE_BIN` to the executable if Gradle is outside `PATH`. Use an isolated Python environment. Install Docker’s images before working offline.
 
 ```sh
-python3 -m pip install 'supabase==2.34.1'
+python3 -m pip install 'supabase==2.34.3'
 node tests/acceptance/setup.mjs python dart csharp swift kotlin
 node tests/acceptance/run.mjs
 ```

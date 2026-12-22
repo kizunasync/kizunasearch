@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { archive } from './archive.mjs'
 import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
 import { coordinates, places, placesConfig, queries } from '../shared/places.mjs'
 import embeddings from '../shared/vectors.json' with { type: 'json' }
@@ -53,5 +53,5 @@ commit;
   copyFileSync(root + 'LICENSE', directory + 'LICENSE')
   const files = ['places.sql', 'search.sql', 'queries.json', 'places.json', 'encode.py', 'README.md', 'LICENSE']
   writeFileSync(assets + 'downloads/kizunasearch-places.zip',
-    execFileSync('zip', ['-X', '-q', '-', ...files], { cwd: directory }))
+    archive(root + 'docs/generated/archives/places', [[directory, files]]))
 }

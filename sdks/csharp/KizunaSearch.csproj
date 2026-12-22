@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Supabase" Version="8.16.0" />
+    <PackageReference Include="Supabase" Version="8.19.0" />
   </ItemGroup>
 </Project>

@@ -1,9 +1,60 @@
 import { origin, pages } from '../../navigation.mjs'
 
 const key = 'kizunasearch:analytics:v1'
+const temporaryDeclines = new WeakSet()
 const expiry = 180 * 24 * 60 * 60
 const container = 'GTM-W2QCD4RM'
 const measurement = 'G-TS25NJHNXS'
+/**
+ * EU, EEA (Iceland, Liechtenstein, Norway), the UK and Switzerland.
+ * A Europe/ prefix is not enough, and a missing Intl stays outside.
+ */
+const consentZones = new Set([
+  'Africa/Ceuta',
+  'America/Cayenne',
+  'America/Guadeloupe',
+  'America/Marigot',
+  'America/Martinique',
+  'Asia/Nicosia',
+  'Atlantic/Azores',
+  'Atlantic/Canary',
+  'Atlantic/Madeira',
+  'Atlantic/Reykjavik',
+  'Europe/Amsterdam',
+  'Europe/Athens',
+  'Europe/Berlin',
+  'Europe/Bratislava',
+  'Europe/Brussels',
+  'Europe/Bucharest',
+  'Europe/Budapest',
+  'Europe/Busingen',
+  'Europe/Copenhagen',
+  'Europe/Dublin',
+  'Europe/Helsinki',
+  'Europe/Lisbon',
+  'Europe/Ljubljana',
+  'Europe/London',
+  'Europe/Luxembourg',
+  'Europe/Madrid',
+  'Europe/Malta',
+  'Europe/Mariehamn',
+  'Europe/Oslo',
+  'Europe/Paris',
+  'Europe/Prague',
+  'Europe/Riga',
+  'Europe/Rome',
+  'Europe/Sofia',
+  'Europe/Stockholm',
+  'Europe/Tallinn',
+  'Europe/Vaduz',
+  'Europe/Vienna',
+  'Europe/Vilnius',
+  'Europe/Warsaw',
+  'Europe/Zagreb',
+  'Europe/Zurich',
+  'Indian/Mayotte',
+  'Indian/Reunion',
+])
 const publicPaths = new Set(pages
   .filter(({ slug }) => slug !== 'studio' && !slug.startsWith('examples/'))
   .map(({ slug }) => slug === 'index' ? '/' : '/' + slug))
@@ -13,37 +64,74 @@ export function publicPage(url) {
     (!url.hash || /^#[a-z0-9-]+$/i.test(url.hash))
 }
 
-export function readChoice(browser) {
+function storedChoice(browser) {
   try {
-    const saved = JSON.parse(browser.localStorage.getItem(key))
-    const remaining = saved?.until - Date.now()
-    if (remaining > 0 && remaining <= expiry * 1000 && typeof saved.accepted === 'boolean') {
-      return saved.accepted
-    }
+    const value = browser.localStorage.getItem(key)
+    if (value === null) return null
+    const saved = JSON.parse(value)
+    if (typeof saved?.accepted !== 'boolean' || !Number.isSafeInteger(saved.until)) return undefined
+    const remaining = saved.until - Date.now()
+    if (remaining <= 0) return null
+    if (remaining <= expiry * 1000) return saved.accepted
   } catch {}
-  return null
+  // A failed read can hide a saved decline. Only a missing or expired choice uses the default.
+  return undefined
+}
+
+export function readChoice(browser) {
+  return temporaryDeclines.has(browser) ? false : storedChoice(browser)
 }
 
 export function saveChoice(browser, accepted) {
   try {
     const until = Date.now() + expiry * 1000
     browser.localStorage.setItem(key, JSON.stringify({ accepted, until }))
-    return readChoice(browser) === accepted
+    if (storedChoice(browser) === accepted) {
+      temporaryDeclines.delete(browser)
+      return true
+    }
+  } catch {}
+  // A read-only store can still contain an older grant.
+  if (!accepted) temporaryDeclines.add(browser)
+  return false
+}
+
+export function privacySignal(browser) {
+  return Boolean(browser.navigator.globalPrivacyControl) || browser.navigator.doNotTrack === '1'
+}
+
+export function analyticsAllowed(browser) {
+  return publicPage(browser.location) && !privacySignal(browser)
+}
+
+export function consentRegion(browser) {
+  try {
+    const zone = browser.Intl.DateTimeFormat().resolvedOptions().timeZone
+    return typeof zone === 'string' && consentZones.has(zone)
   } catch {
     return false
   }
 }
 
-export function analyticsAllowed(browser) {
-  return publicPage(browser.location) && !browser.navigator.globalPrivacyControl &&
-    browser.navigator.doNotTrack !== '1'
+export function promptForConsent(browser) {
+  return consentRegion(browser) && analyticsAllowed(browser) && readChoice(browser) === null
+}
+
+export function grantChoice(browser) {
+  if (privacySignal(browser)) return false
+  return saveChoice(browser, true)
+}
+
+function tracking(browser) {
+  if (!analyticsAllowed(browser)) return false
+  const choice = readChoice(browser)
+  return choice === true || (choice === null && !consentRegion(browser))
 }
 
 export function syncAnalytics(browser) {
   const { document, location } = browser
   const loaded = document.getElementById('ks-analytics')
-  const accepted = readChoice(browser)
-  if (accepted !== true || !analyticsAllowed(browser)) {
+  if (!tracking(browser)) {
     try {
       for (const cookie of document.cookie.split(';')) {
         const name = cookie.trim().split('=')[0]
@@ -57,11 +145,14 @@ export function syncAnalytics(browser) {
     if (loaded) {
       browser['ga-disable-' + measurement] = true
       browser.gtag('consent', 'update', { analytics_storage: 'denied' })
-      location.reload()
+      if (!temporaryDeclines.has(browser)) location.reload()
     }
     return
   }
-  if (loaded) return
+  if (loaded) {
+    if (browser['ga-disable-' + measurement]) location.reload()
+    return
+  }
   const layer = browser.dataLayer ??= []
   browser.gtag = function () { layer.push(arguments) }
   browser.gtag('consent', 'default', {

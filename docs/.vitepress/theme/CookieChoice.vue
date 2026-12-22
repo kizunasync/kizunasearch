@@ -2,21 +2,21 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 import { X } from '@lucide/vue'
-import { analyticsAllowed, readChoice, saveChoice, syncAnalytics } from './analytics.mjs'
+import { analyticsAllowed, grantChoice, privacySignal, promptForConsent, readChoice, saveChoice, syncAnalytics } from './analytics.mjs'
 
 const { page } = useData()
 const visible = ref(false)
 const stored = ref(null)
 const automatic = ref(false)
 const limited = ref(false)
-const unavailable = ref(false)
+const unavailable = ref('')
 let trigger
 
 function refresh() {
   const allowed = analyticsAllowed(window)
   stored.value = readChoice(window)
   limited.value = !allowed
-  automatic.value = allowed && stored.value === null
+  automatic.value = promptForConsent(window)
   visible.value = automatic.value
   syncAnalytics(window)
 }
@@ -24,20 +24,30 @@ function refresh() {
 function open(event) {
   trigger = event.target
   visible.value = true
-  unavailable.value = false
+  unavailable.value = ''
   requestAnimationFrame(() => document.getElementById('ks-reject')?.focus())
 }
 
 function choose(accepted) {
-  const saved = saveChoice(window, accepted)
+  const saved = accepted ? grantChoice(window) : saveChoice(window, false)
   if (!saved && accepted) {
-    unavailable.value = true
+    if (privacySignal(window)) {
+      visible.value = false
+      syncAnalytics(window)
+      trigger?.focus()
+      return
+    }
+    unavailable.value = 'Your browser couldn’t save that choice.'
     return
   }
   stored.value = accepted
+  syncAnalytics(window)
+  if (!saved) {
+    automatic.value = false
+    unavailable.value = 'Analytics is off on this page. Your browser couldn’t remember your choice for future visits.'
+    return
+  }
   visible.value = false
-  if (saved) syncAnalytics(window)
-  else if (document.getElementById('ks-analytics')) window.location.reload()
   trigger?.focus()
 }
 
@@ -74,12 +84,14 @@ watch(() => page.value.relativePath, refresh, { flush: 'post' })
     <button class="dismiss" type="button" :aria-label="automatic ? 'Decline analytics' : 'Close'" @click="dismiss">
       <X :size="17" />
     </button>
-    <p>With your permission, Smart Squad uses Google Analytics to see which guides people read.
+    <p>Smart Squad uses Google Analytics to see which guides people read.
       Analytics stays off in Studio and on the example pages.
       <a href="/privacy#optional-analytics" target="_blank" rel="noopener">Privacy policy</a></p>
-    <p v-if="stored !== null">You previously {{ stored ? 'allowed' : 'declined' }} analytics.</p>
+    <p v-if="!limited && !automatic && stored === null">Analytics is on by default in this browser. Select Decline to turn it off.</p>
+    <p v-if="stored === undefined && !limited && !unavailable">Analytics is off because we couldn’t read your cookie settings.</p>
+    <p v-if="typeof stored === 'boolean' && !unavailable">You previously {{ stored ? 'allowed' : 'declined' }} analytics.</p>
     <p v-if="limited">Analytics is off on this page or in this browser.</p>
-    <p v-if="unavailable" role="alert">Your browser couldn’t save that choice. Analytics is off.</p>
+    <p v-if="unavailable" role="alert">{{ unavailable }}</p>
     <div>
       <button id="ks-reject" type="button" @click="choose(false)">Decline</button>
       <button type="button" @click="choose(true)">Allow analytics</button>

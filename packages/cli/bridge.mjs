@@ -73,7 +73,8 @@ export function bridge({ clientId, secret, port = 64421, operator }) {
         res.writeHead(200, { 'Content-Type': type + (type.startsWith('text/') ? '; charset=utf-8' : '') })
         return res.end(content)
       }
-      const data = await readFile(new URL('studio/' + file,import.meta.url))
+      const asset = file === 'assets/wasm.js' ? 'wasm.mjs' : 'studio/' + file
+      const data = await readFile(new URL(asset, import.meta.url))
       res.writeHead(200, {'Content-Type':{html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',woff2:'font/woff2'}[file.split('.').pop()]})
       res.end(data)
     } catch { end(502,{error:'The request failed. Check your connection and project access.'}) }

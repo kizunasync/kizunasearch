@@ -20,8 +20,14 @@ for (const path of list.filter(path => privatePath.test(path))) {
 for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'catalog.sql', 'mark.svg']) {
   assert.ok(file(name).trim().length, name)
 }
-for (const [name, width, height] of [['og.png', 1200, 630], ['github.png', 1280, 640], ['og-animated.gif', 1200, 630]]) {
-  const bytes = readFileSync(dist + 'images/' + name)
+assert(file('index.html').includes('href="/mark.png"'), 'Missing PNG icon link')
+for (const [name, width, height] of [
+  ['mark.png', 44, 44],
+  ['images/og.png', 1200, 630],
+  ['images/github.png', 1280, 640],
+  ['images/og-animated.gif', 1200, 630],
+]) {
+  const bytes = readFileSync(dist + name)
   assert(bytes.length < 1_000_000, name)
   if (name.endsWith('.png')) {
     assert.equal(bytes.toString('ascii', 1, 4), 'PNG', name)
@@ -93,6 +99,12 @@ for (const page of index.pages) {
   }
   assert(file('llms.txt').includes(page.source))
   const html = file(slug.replace('.md', '.html'))
+  if (slug !== 'index.md' && slug !== 'studio.md') {
+    const edit = 'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/' + slug
+    assert(html.includes('href="' + edit + '"'), page.id + ' needs the correct source link')
+    assert(html.includes('Find an error? Edit this page'), page.id)
+    assert(html.includes('Star on GitHub'), page.id)
+  }
   if (page.id === 'sdk/javascript') {
     const examples = [...md.matchAll(/^\| `([a-z_]+): [^`]+` \| /gm)].map(match => match[1])
     assert.deepEqual(examples.sort(), Object.keys(tuningDefaults).sort(), 'Document each request setting in the SDK guide')
@@ -209,6 +221,8 @@ assert.match(front, /aria-label="Search nearby cafés"/)
 assert.match(front, /href="\/examples\/places#map"/)
 assert(file('examples/places.html').includes('id="map"'))
 assert(file('index.html').includes('https://kizunasync.com/'))
+assert.match(file('index.html'), /<a [^>]*(?:href="https:\/\/github\.com\/kizunasync\/kizunasearch"[^>]*class="sister"|class="sister"[^>]*href="https:\/\/github\.com\/kizunasync\/kizunasearch")/)
+assert(file('index.html').includes('Star on GitHub'))
 assert(file('index.html').includes('Wireless'))
 const visible = file('index.html').replace(/<!--[\s\S]*?-->/g,'').replace(/<\/?mark>/g,'')
 assert(visible.includes('Wireless Headphones'))

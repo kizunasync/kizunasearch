@@ -2,26 +2,23 @@
 import DefaultTheme from 'vitepress/theme-without-fonts'
 import { useData } from 'vitepress'
 import DocsSearch from 'vitepress/dist/client/theme-default/components/VPNavBarSearch.vue'
-import { ArrowUpRight, ArrowRight, Download, BookOpen, Search } from '@lucide/vue'
+import { ArrowUpRight, ArrowRight, BookOpen, Check, Copy, Download, Search } from '@lucide/vue'
 import { defineAsyncComponent, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { version } from '../../generated/release.mjs'
 import { clientLabels, clientPreference, preference } from './preferences.mjs'
 import { trackSections } from './section-links.mjs'
 import PromptButton from './PromptButton.vue'
-import { Check, Copy } from '@lucide/vue'
-import PlatformExamples from './PlatformExamples.vue'
-import CliExample from './Terminal.vue'
-import Playground from './Playground.vue'
 import Blueprint from './Blueprint.vue'
 import CookieChoice from './CookieChoice.vue'
-import Nearby from './Nearby.vue'
 import HomeFaq from './HomeFaq.vue'
+import Playground from './Playground.vue'
 
 function manageCookies(event) {
   event.currentTarget.dispatchEvent(new Event('kizuna:cookies', { bubbles: true }))
 }
 
 const Studio = defineAsyncComponent(() => import('./Studio.vue'))
+const HomeExamples = defineAsyncComponent(() => import('./HomeExamples.vue'))
 const { frontmatter, page, isDark } = useData()
 function syncAppearance() {
   isDark.value = document.documentElement.classList.contains('dark')
@@ -104,7 +101,13 @@ watch(() => page.value.relativePath, async () => {
     <DocsSearch class="compact-doc-search" />
   </Studio>
   <DocsLayout v-else-if="!frontmatter.home">
-    <template #nav-bar-content-after><ks-appearance class="docs-appearance" /></template>
+    <template #nav-bar-content-after>
+      <a class="star-nav" href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub</a>
+      <ks-appearance class="docs-appearance" />
+    </template>
+    <template #nav-screen-content-after>
+      <a class="star-mobile" href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub <ArrowUpRight :size="16" /></a>
+    </template>
     <template #doc-after>
       <div class="legal-links">
         <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
@@ -121,6 +124,7 @@ watch(() => page.value.relativePath, async () => {
       </div>
     </template>
     <template #aside-outline-after>
+      <a class="edit-page" :href="'https://github.com/kizunasync/kizunasearch/edit/main/docs/site/' + page.relativePath" target="_blank" rel="noopener">Find an error? Edit this page</a>
       <div class="doc-extra">
         <a href="/examples/playground"><Search :size="16"/>Try the playground</a>
         <a href="/studio"><ArrowRight :size="16"/>Configure search</a>
@@ -144,7 +148,7 @@ watch(() => page.value.relativePath, async () => {
         <a href="/examples/platforms" class="reference">Examples</a>
         <a class="reference" href="/agents/start">For agents</a>
       </div>
-      <a href="https://kizunasync.com/" class="sister">KizunaSync <ArrowUpRight :size="16"/></a>
+      <a href="https://github.com/kizunasync/kizunasearch" class="sister" aria-label="KizunaSearch on GitHub">GitHub <ArrowUpRight :size="16"/></a>
       <div class="nav-tools"><DocsSearch class="compact-doc-search" /><ks-appearance /></div>
     </nav>
   </header>
@@ -186,50 +190,14 @@ watch(() => page.value.relativePath, async () => {
           <div><span>03</span><h3>Search as your user</h3><p>Call the function from your app and test it with two accounts. Each should see the records its existing policies allow.</p><a href="/examples/platforms">Connect your app →</a></div>
         </div>
       </section>
-      <CliExample/>
-      <section class="wrap how" id="example">
-        <div>
-          <h2>Keep your Supabase client</h2>
-          <p>Pass your existing client to the KizunaSearch SDK and search by table name. Switch to Supabase RPC to call the function directly. Both use the same session and return the same ranked rows.</p>
-          <a href="/clients/overview" class="inline">Choose your client <ArrowRight :size="17"/></a><br>
-          <a href="/examples/platforms" class="inline">See all platform examples <ArrowRight :size="17"/></a>
-        </div>
-        <PlatformExamples />
-      </section>
-      <div class="home-band">
-        <section class="wrap how example-card" id="cmdk">
-          <div>
-            <div class="preview">React · cmdk</div>
-            <h2>Search from the keyboard</h2>
-            <p>Connect a command palette to your own table. Keep the database ranking, highlight the matching letters and open a result with Enter.</p>
-            <a class="inline" href="/demos/cmdk" target="_blank" rel="noopener">Try it in a new tab <ArrowRight :size="17"/></a>
-            <br>
-            <a class="inline" href="/examples/cmdk">Build the command palette <ArrowRight :size="17"/></a>
-          </div>
-          <a href="/demos/cmdk" target="_blank" rel="noopener" aria-label="Try the command palette in a new tab"><img src="/cmdk.png" width="1200" height="675" loading="lazy" alt="A React command palette showing four headphone matches"/></a>
-        </section>
-      </div>
-      <div class="home-band">
-        <Nearby />
-      </div>
-      <div class="home-band">
-        <section class="wrap compare-home" id="compare" aria-label="Supabase search comparison">
-          <h2>When is Supabase search enough?</h2>
-          <p>For a single text filter, Supabase can handle the query in one call. If people misspell names or expect ranked results with highlights, KizunaSearch generates the SQL for you. Choose one of 27 queries to compare the same 128 products.</p>
-          <SearchComparison compact />
-          <div class="compare-actions">
-            <a class="primary compare-link" href="/compare">Check the complete comparison <ArrowRight :size="17" aria-hidden="true"/></a>
-            <a class="inline" href="/compare#kizunasearch-settings">Explore KizunaSearch settings <ArrowRight :size="16" aria-hidden="true"/></a>
-          </div>
-        </section>
-      </div>
+      <HomeExamples />
       <div class="home-band">
         <HomeFaq :entries="frontmatter.homeFaq" />
       </div>
   </main>
   <footer><div class="wrap">
     <a href="/" class="brand"><img alt="Home" width="28" height="28" src="/mark.svg">KizunaSearch</a>
-    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a>
+    <a href="/intro">Docs</a><a href="/guide">Quick start</a><a href="/faq">FAQ</a><a href="/compare">Compare</a><a href="/examples/cmdk">Command palette</a><a href="/examples/places">Nearby cafés</a><a href="/search/geo">Geosearch</a><a href="/agents/start">Agent docs</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/kizunasync/kizunasearch" target="_blank" rel="noopener">Star on GitHub</a>
     <div class="legal-links">
       <span>Built by <a href="https://smartsquad.io/">Smart Squad</a></span>
       <span><a href="mailto:team@smartsquad.io">Contact</a></span>
