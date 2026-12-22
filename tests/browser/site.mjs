@@ -59,6 +59,7 @@ async function checkDefaultAnalytics() {
     assert.equal(await visit.locator('#ks-analytics').count(), 0)
     assert.equal(analytics.length, before + 1)
   } finally {
+    await other.unrouteAll({ behavior: 'wait' })
     await other.close()
   }
 }
@@ -577,5 +578,6 @@ try {
 } finally {
   if (process.env.KS_SHOTS) await writeFile(process.env.KS_SHOTS + '/axe.json', JSON.stringify(audit, null, 2))
   if (failures.length || external.length) console.log({ failures, external })
+  await context.unrouteAll({ behavior: 'wait' })
   await browser.close()
 }
