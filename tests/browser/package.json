@@ -14,7 +14,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-native-web": "0.22.0",
-    "svelte": "5.62.0",
+    "svelte": "5.63.0",
     "vue": "3.5.48"
   }
 }

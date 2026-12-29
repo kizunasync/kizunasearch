@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "KizunaSearch", targets: ["KizunaSearch"])
     ],
     dependencies: [
-        .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.55.9")
+        .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.56.0")
     ],
     targets: [
         .target(
